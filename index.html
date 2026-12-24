@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Pickleball จอกับไม้</title>
+<meta name="claude:search" content="A fast 3D pickleball game in Thai played on two devices: an iPad or computer shows the court, ball and score, and a phone is held as the paddle, read through its gyroscope and accelerometer. Swing the phone to serve and return. Modes: a normal match to 11 against the computer, a two-player multiplayer match against a friend who has their own iPad and phone, serve practice where a new ball is ready one second after each serve, and a ball machine. Three paddles (normal, spin with curving balls, power) and adjustable ball speed. Motion-controlled sports game, similar to Wii Sports tennis.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f66c7">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,400;0,500;0,600;0,700;1,800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3.6v16H7zM13.4 4H17v16h-3.6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-aim" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></g><circle cx="12" cy="12" r="1.8"/></symbol>
+  <symbol id="i-paddle" viewBox="0 0 48 72"><path d="M10 1h28a9 9 0 019 9v30c0 5-3 8-8 9l-9 2.5V65a6 6 0 01-12 0V51.5L9 49c-5-1-8-4-8-9V10a9 9 0 019-9z"/></symbol>
+  <symbol id="i-spin" viewBox="0 0 48 72"><path d="M24 0a24 24 0 019.5 46L30 50v15a6 6 0 01-12 0V50l-3.5-4A24 24 0 0124 0z"/><path d="M24 11.500A12.500 12.500 0 1111.800 21M24 19a5 5 0 11-4.800 3.600" fill="none" style="stroke:var(--cut,#fff)" stroke-width="3.600" stroke-linecap="round"/></symbol>
+  <symbol id="i-power" viewBox="0 0 48 72"><path d="M15 0h18a8 8 0 018 8v35c0 4-2 6.500-6 7.500L30 52v14a6 6 0 01-12 0V52l-5-1.500c-4-1-6-3.500-6-7.500V8a8 8 0 018-8z"/><path d="M14.500 21l9.500-9 9.500 9M14.500 32l9.500-9 9.500 9M14.500 43l9.500-9 9.500 9" fill="none" style="stroke:var(--cut,#fff)" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ball" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#e4ff3a"/><g fill="#0f2342" opacity=".72"><circle cx="20" cy="9" r="2.6"/><circle cx="10.5" cy="16" r="2.6"/><circle cx="29.5" cy="16" r="2.6"/><circle cx="20" cy="21" r="2.6"/><circle cx="13" cy="28" r="2.6"/><circle cx="27" cy="28" r="2.6"/></g></symbol>
+</svg>
+
+<div id="boot">
+  <h1>Pickleball</h1>
+  <p id="boot-text">กำลังเตรียมสนาม</p>
+  <div class="bar" role="progressbar" aria-label="ความคืบหน้าการโหลด" aria-valuemin="0" aria-valuemax="100"><i id="boot-bar"></i></div>
+  <button type="button" id="boot-again" class="main" hidden>ลองอีกครั้ง</button>
+</div>
+
+<!-- ======== the screen: iPad ======== -->
+<main id="screen" data-v="menu" hidden>
+  <canvas id="court" aria-label="สนามพิกเคิลบอล ปัดขึ้นเพื่อตี"></canvas>
+
+  <div id="hud" hidden>
+    <div id="chip" data-on="0"><svg><use href="#i-paddle"/></svg><span id="chip-text"></span></div>
+
+    <div id="board" role="group" aria-label="คะแนน" data-serve="0">
+      <div class="me"><span>คุณ</span><b id="s0">0</b></div>
+      <div class="cpu"><b id="s1">0</b><span id="them">คอม</span></div>
+      <p id="stage"></p>
+    </div>
+
+    <div id="drill" hidden>
+      <div class="run"><b id="streak">0</b><span>ลงติดกัน</span></div>
+      <div class="more"><p id="rate"></p><div id="dots" aria-hidden="true"></div><p id="record"></p></div>
+      <div id="depth" aria-hidden="true"><span class="z1">สั้น</span><span class="z2">ลงกรอบ</span><span class="z3">ยาว</span><i id="depth-dot"></i></div>
+    </div>
+
+    <div id="tools">
+      <button type="button" id="b-unmute" class="wide" hidden>แตะเพื่อเปิดเสียง</button>
+      <button type="button" id="b-side" class="wide" data-do="side" hidden>สลับฝั่งเสิร์ฟ</button>
+      <button type="button" id="b-sound" aria-label="เสียง" aria-pressed="true"><svg class="on"><use href="#i-sound"/></svg><svg class="off"><use href="#i-mute"/></svg></button>
+      <button type="button" class="b-full" aria-label="เต็มจอ" hidden><svg><use href="#i-full"/></svg></button>
+      <button type="button" data-do="pause" aria-label="พักเกม"><svg><use href="#i-pause"/></svg></button>
+    </div>
+
+    <div id="talk"><p id="call" aria-live="polite"></p><p id="shot"></p>
+      <div id="meter" hidden aria-hidden="true"><span>เร็ว</span><div><i id="meter-dot"></i></div><span>ช้า</span></div></div>
+    <p id="prompt"></p>
+  </div>
+
+  <section id="menu" aria-label="เมนู">
+    <div class="panel">
+      <header><button type="button" id="b-back" class="ghost" data-do="menu" aria-label="กลับเมนู" hidden><svg><use href="#i-back"/></svg></button><h1 id="title">Pickleball</h1><span class="grow"></span>
+        <button type="button" class="b-full ghost" aria-label="เต็มจอ" hidden><svg><use href="#i-full"/></svg></button><claude-share></claude-share></header>
+
+      <div id="home">
+      <div class="modes">
+        <button type="button" class="match" data-do="start" data-arg="match">
+          <b>แข่งปกติ</b><span>เจอคอม นับแต้มตามกติกา</span>
+          <svg viewBox="0 0 120 60" aria-hidden="true"><use href="#i-paddle" x="22" y="2" width="38" height="56" fill="#cf3b26" transform="rotate(-24 41 30)"/><use href="#i-paddle" x="60" y="2" width="38" height="56" fill="#123a72" transform="rotate(24 79 30)"/><use href="#i-ball" x="50" y="0" width="20" height="20"/></svg>
+        </button>
+        <button type="button" class="friend" id="m-friend" data-do="friend">
+          <b>แข่งกับเพื่อน</b><span id="m-friend-text"></span>
+          <svg viewBox="0 0 120 60" aria-hidden="true"><path d="M30 26C44 6 76 6 90 26" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/><rect x="2" y="26" width="46" height="32" rx="6" fill="#fff"/><rect x="7" y="31" width="36" height="22" rx="2" fill="#f0563f"/><path d="M25 31v22" stroke="#fff" stroke-width="2.500"/><rect x="72" y="26" width="46" height="32" rx="6" fill="#fff"/><rect x="77" y="31" width="36" height="22" rx="2" fill="#2f77d8"/><path d="M95 31v22" stroke="#fff" stroke-width="2.500"/><use href="#i-ball" x="51" y="2" width="18" height="18"/></svg>
+        </button>
+        <button type="button" class="serve" data-do="start" data-arg="serve">
+          <b>ฝึกเสิร์ฟ</b><span>เสิร์ฟแล้ว 1 วินาที ลูกใหม่มาเอง</span>
+          <svg viewBox="0 0 120 60" aria-hidden="true"><ellipse cx="92" cy="48" rx="24" ry="9" fill="none" stroke="#e4ff3a" stroke-width="4"/><ellipse cx="92" cy="48" rx="8" ry="3" fill="#e4ff3a"/><path d="M16 44C34 4 66-4 90 34" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/><use href="#i-ball" x="3" y="36" width="22" height="22"/></svg>
+        </button>
+        <button type="button" class="rally" data-do="start" data-arg="rally">
+          <b>ฝึกตีโต้</b><span>เครื่องยิงลูกให้ตีไปเรื่อย ๆ</span>
+          <svg viewBox="0 0 120 60" aria-hidden="true"><rect x="78" y="20" width="36" height="30" rx="6" fill="#fff"/><rect x="66" y="26" width="18" height="9" rx="3" fill="#ffc531"/><circle cx="87" cy="53" r="6" fill="#123a72"/><circle cx="106" cy="53" r="6" fill="#123a72"/><use href="#i-ball" x="84" y="7" width="13" height="13"/><use href="#i-ball" x="97" y="7" width="13" height="13"/><use href="#i-ball" x="40" y="22" width="16" height="16"/><use href="#i-ball" x="12" y="30" width="22" height="22"/></svg>
+        </button>
+      </div>
+
+      <div id="set-menu" class="sets"></div>
+      <details><summary>ตั้งค่าเพิ่ม</summary><div id="set-more" class="sets"></div></details>
+      <p id="best" hidden></p>
+      <button type="button" class="text" data-role="paddle">ใช้เครื่องนี้เป็นไม้ตีแทน</button>
+      </div>
+
+      <div id="lobby" hidden>
+        <div class="table">
+          <div class="half them" data-s="off"><svg aria-hidden="true"><use id="vs-pic1" href="#i-paddle"/></svg><p><b id="vs-name">เพื่อน</b><span id="vs-they" aria-live="polite"></span></p></div>
+          <div class="half us" data-s="on"><svg aria-hidden="true"><use id="vs-pic0" href="#i-paddle"/></svg><p><b>คุณ</b><span id="vs-we"></span></p></div>
+        </div>
+        <button type="button" id="vs-up" class="main" data-do="up" hidden>พร้อมแล้ว</button>
+        <div id="vs-picks" hidden></div>
+        <div id="vs-how">
+          <h2>ชวนเพื่อนเข้าสนาม</h2>
+          <div id="vs-room"><ol><li>กด Share ข้างบน เชิญเพื่อนด้วยอีเมล เลือกสิทธิ์ <b>Editor</b> (ถ้าดูได้อย่างเดียวจะเล่นไม่ได้)</li><li>เพื่อนเปิดลิงก์เดียวกันนี้บน iPad และบนโทรศัพท์ของเขา</li><li>เพื่อนแตะ "แข่งกับเพื่อน" แล้วสองจอจะเจอกันเอง</li></ol><p>ทั้งสี่เครื่องล็อกอินบัญชีเดียวกันอยู่แล้ว ข้ามข้อแรกได้</p></div>
+          <div id="vs-peer" hidden><ol><li>ส่งลิงก์นี้ให้เพื่อนเปิดบน iPad ของเขา หรือบอกรหัส <b id="vs-mycode"></b></li><li>เพื่อนใช้โทรศัพท์ของเขาสแกนคิวอาร์บนจอของเขาเอง</li></ol><button type="button" id="vs-copy" class="plain">คัดลอกลิงก์ให้เพื่อน</button>
+            <form id="vs-code"><label for="vs-code-in">หรือใส่รหัสของเพื่อน</label><input id="vs-code-in" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="5"><button class="plain">เข้าสนาม</button></form></div>
+        </div>
+        <div id="set-lobby" class="sets"></div>
+      </div>
+    </div>
+
+    <aside id="join" data-s="wait">
+      <div id="mini" hidden><i></i></div>
+      <div class="body">
+        <h2 id="join-title">ต่อโทรศัพท์เป็นไม้ตี</h2><p id="join-tag" hidden></p>
+        <div id="join-on" hidden><p id="join-text"></p></div>
+        <div id="join-how">
+          <p id="join-off" hidden></p>
+          <div id="join-steps"><div id="qr" hidden></div>
+            <ol><li>เปิดลิงก์เดียวกันนี้ใน Safari หรือ Chrome บนโทรศัพท์</li><li>แตะ "เปิดเซ็นเซอร์" แล้วอนุญาต</li><li>ยังไม่ต่อก็เล่นบนจอนี้ได้ ปัดขึ้นเพื่อตี</li></ol></div>
+          <p id="join-code"></p>
+          <button type="button" id="copy" class="plain" hidden>คัดลอกลิงก์</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <section id="sheet" role="dialog" aria-labelledby="sheet-title" hidden>
+    <div>
+      <h2 id="sheet-title"></h2><p id="sheet-big"></p><p id="sheet-text"></p>
+      <div class="acts">
+        <button type="button" id="z-resume" class="main" data-do="resume">เล่นต่อ</button>
+        <button type="button" id="z-again" class="plain" data-do="again">เริ่มใหม่</button>
+        <button type="button" id="z-side" class="plain" data-do="side">สลับฝั่งเสิร์ฟ</button>
+        <button type="button" class="plain" data-do="menu">กลับเมนู</button>
+      </div>
+      <div id="set-pause" class="sets"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ======== the paddle: phone ======== -->
+<main id="paddle" hidden>
+  <section id="p-start">
+    <h1>โทรศัพท์เครื่องนี้คือไม้ตี</h1>
+    <svg class="art" viewBox="0 0 320 190" aria-hidden="true">
+      <path d="M0 146h320v44H0z" fill="#a92f1d"/><path d="M12 158h176l14 9H26z" fill="#8a2415"/>
+      <rect x="16" y="40" width="168" height="120" rx="13" fill="#0f2342"/><rect x="23.5" y="47.5" width="153" height="105" rx="6" fill="#8fd0ea"/><path d="M23.5 98h153v48.5a6 6 0 0 1-6 6h-141a6 6 0 0 1-6-6z" fill="#cf6a4e"/><path d="M66 95h68l27 54H39z" fill="#1f66c7" stroke="#fff" stroke-width="2.5"/><path d="M54 117h92" stroke="#fff" stroke-width="3"/><circle cx="19.8" cy="100" r="1.5" fill="#5d7bad"/>
+      <path d="M176 168c34-10 52-46 50-96" fill="none" stroke="#e4ff3a" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>
+      <g transform="rotate(20 256 92)"><rect x="224" y="26" width="64" height="118" rx="12" fill="#0f2342"/><rect x="229" y="33" width="54" height="104" rx="7" fill="#f0563f"/><rect x="236" y="42" width="40" height="52" rx="10" fill="none" stroke="#fff" stroke-width="3"/><path d="M222 112c-9 2-14 12-10 22l10 20c4 9 14 14 26 14h22c12 0 22-8 24-20l3-26c1-8-9-11-12-3l-3 9V112z" fill="#e3a87c"/><path d="M226 116h36c7 0 7 10 0 10h-30M228 130h34c7 0 7 10 0 10h-28M232 144h28c7 0 7 10 0 10h-20" fill="none" stroke="#b87850" stroke-width="2.5" stroke-linecap="round"/></g>
+      <use href="#i-ball" x="150" y="112" width="26" height="26"/>
+    </svg>
+    <p id="p-link2" class="link" data-s="start"></p>
+    <div id="p-picks" hidden></div>
+    <form id="p-code" hidden><label for="p-code-in">รหัสบน iPad</label><input id="p-code-in" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="5"><button class="plain">ต่อ</button></form>
+    <button type="button" id="p-go" class="main">เปิดเซ็นเซอร์</button>
+    <p id="p-note" role="status"></p>
+    <div id="p-help" role="alert" hidden><h2 id="p-help-title"></h2><p id="p-help-text"></p><button type="button" id="p-copy" class="plain" hidden>คัดลอกลิงก์</button></div>
+    <ul id="p-tips"><li>กำขอบล่างของเครื่องให้แน่น และเว้นที่ว่างรอบตัวสองเมตร</li><li>เปิดล็อกหมุนหน้าจอ จอจะได้ไม่พลิกตอนเหวี่ยง</li></ul>
+    <div class="alt"><button type="button" id="p-swipe" class="text">ใช้การปัดหน้าจอแทน</button><button type="button" class="text" data-role="screen">ใช้เครื่องนี้เป็นจอสนาม</button></div>
+  </section>
+
+  <section id="p-aim" hidden>
+    <h1>หันหน้าเข้าหา iPad</h1>
+    <svg class="art" viewBox="0 0 320 220" aria-hidden="true">
+      <path d="M0 104h320v116H0z" fill="#a92f1d"/><path d="M72 120h176l14 9H58z" fill="#8a2415"/>
+      <rect x="76" y="4" width="168" height="118" rx="13" fill="#0f2342"/><rect x="83.5" y="11.5" width="153" height="103" rx="6" fill="#8fd0ea"/><path d="M83.5 60h153v48.5a6 6 0 0 1-6 6h-141a6 6 0 0 1-6-6z" fill="#cf6a4e"/><path d="M126 57h68l27 54H99z" fill="#1f66c7" stroke="#fff" stroke-width="2.5"/><path d="M114 79h92" stroke="#fff" stroke-width="3"/><circle cx="79.8" cy="63" r="1.5" fill="#5d7bad"/>
+      <path d="M160 146v-14" stroke="#e4ff3a" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 11"/>
+      <rect x="133" y="146" width="54" height="70" rx="10" fill="#0f2342"/><rect x="138" y="152" width="44" height="64" rx="6" fill="#f0563f"/><rect x="144" y="159" width="32" height="36" rx="8" fill="none" stroke="#fff" stroke-width="3"/>
+    </svg>
+    <p>ยกโทรศัพท์ขึ้นตรงหน้า ให้ iPad อยู่ด้านหลังมันพอดี แล้วแตะปุ่ม</p>
+    <div id="p-aim-set" class="sets"></div>
+    <button type="button" id="p-aim-ok" class="main">ตรงแล้ว</button>
+    <p id="p-aim-note" role="status"></p>
+  </section>
+
+  <section id="p-face" hidden>
+    <div id="p-touch" aria-hidden="true"></div>
+    <div id="p-flash" aria-hidden="true"></div>
+    <header><button type="button" id="p-pause" aria-label="พักเกม"><svg><use href="#i-pause"/></svg></button><button type="button" id="p-link" class="link" data-s="start"></button><button type="button" id="p-again" aria-label="ตั้งทิศใหม่"><svg><use href="#i-aim"/></svg></button></header>
+    <div id="p-mid" aria-live="polite"><b id="p-big"></b><span id="p-sub"></span><p id="p-score"></p></div>
+    <div id="p-menu" class="list four" hidden>
+      <button type="button" data-do="start" data-arg="match"><b>แข่งปกติ</b><span>เจอคอม</span></button>
+      <button type="button" data-do="friend" id="p-friend"><b>แข่งกับเพื่อน</b><span id="p-friend-text"></span></button>
+      <button type="button" data-do="start" data-arg="serve"><b>ฝึกเสิร์ฟ</b><span>ลูกใหม่มาเอง</span></button>
+      <button type="button" data-do="start" data-arg="rally"><b>ฝึกตีโต้</b><span>เครื่องยิงลูก</span></button>
+    </div>
+    <div id="p-lobby" class="list" hidden><h2 id="p-lobby-title"></h2><p id="p-lobby-text"></p>
+      <button type="button" id="p-up" data-do="up"><b id="p-up-text"></b></button>
+      <button type="button" data-do="menu"><b>กลับเมนู</b></button>
+    </div>
+    <div id="p-paused" class="list" hidden><h2 id="p-why"></h2>
+      <button type="button" id="p-resume" data-do="resume"><b>เล่นต่อ</b></button>
+      <button type="button" id="p-restart" data-do="again"><b>เริ่มใหม่</b></button>
+      <button type="button" data-do="menu"><b>กลับเมนู</b></button>
+    </div>
+    <div id="p-over" class="list" hidden><h2 id="p-over-title"></h2><p id="p-over-score"></p><p id="p-over-text"></p>
+      <button type="button" id="p-rematch" data-do="again"><b id="p-rematch-text"></b></button>
+      <button type="button" data-do="menu"><b>กลับเมนู</b></button>
+    </div>
+    <div id="p-set" class="sets" hidden></div>
+    <div id="p-screens" class="list" hidden><h2>เล่นกับจอไหน</h2><div id="p-screens-list"></div><button type="button" id="p-screens-close"><b>ปิด</b></button></div>
+    <footer aria-hidden="true"><span>จับตรงนี้</span></footer>
+  </section>
+</main>
+
+<script src="js/physics.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/film.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/controller.js"></script>
+<script src="js/game.js"></script>
+<script src="js/world.js"></script>
+<script src="js/figure.js"></script>
+<script src="js/view.js"></script>
+<script src="js/versus.js"></script>
+<script src="js/display.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
