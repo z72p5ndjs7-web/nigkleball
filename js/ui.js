@@ -7,15 +7,16 @@
   /** One of the drawings kept at the top of the page. */
   PB.icon = name => { const s = document.createElementNS(SVG, 'svg'), u = document.createElementNS(SVG, 'use'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#' + name); s.append(u); return s; };
 
+  const KEY = (PB.APP || 'pb') + '.';        // the games share one address, so each keeps its own drawer
   /** Remembered on this device only; the game works the same without it. */
   PB.store = {
-    get(k, or) { try { const v = JSON.parse(localStorage.getItem('pb.' + k)); return v == null ? or : v; } catch { return or; } },
-    set(k, v) { try { localStorage.setItem('pb.' + k, JSON.stringify(v)); } catch { /* private window */ } }
+    get(k, or) { try { const v = JSON.parse(localStorage.getItem(KEY + k)); return v == null ? or : v; } catch { return or; } },
+    set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* private window */ } }
   };
   /** Remembered until this tab is closed. */
   PB.session = {
-    get(k) { try { return JSON.parse(sessionStorage.getItem('pb.' + k)); } catch { return null; } },
-    set(k, v) { try { if (v == null) sessionStorage.removeItem('pb.' + k); else sessionStorage.setItem('pb.' + k, JSON.stringify(v)); } catch { /* private window */ } }
+    get(k) { try { return JSON.parse(sessionStorage.getItem(KEY + k)); } catch { return null; } },
+    set(k, v) { try { if (v == null) sessionStorage.removeItem(KEY + k); else sessionStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* private window */ } }
   };
 
   PB.DEFAULTS = { paddle: 'all', speed: 1.25, level: 'easy', to: 11, hand: 1, gain: 1, drill: 'mix', sound: true };

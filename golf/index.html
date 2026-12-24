@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>สนามไดรฟ์กอล์ฟ</title>
+<meta name="claude:search" content="A solo golf driving range in Thai played on two devices: an iPad or computer shows a 3D range at dusk, and a phone gripped like a golf club is read through its gyroscope. A plain figure copies the phone's swing. Pick any of 19 clubs from driver to putter, hit balls, and read carry, total distance, ball and club speed, face angle, loft and lie at impact, spin, launch and tempo. The coloured ball trail and the follow camera can be switched on or off. Launch monitor, golf simulator, Wii Sports style motion controls.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12352a">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/golf.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-trail" viewBox="0 0 24 24"><path d="M3 20C5 9 12 4 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="8" r="2.800"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 7.500A1.500 1.500 0 014.500 6h9A1.500 1.500 0 0115 7.500v9a1.500 1.500 0 01-1.500 1.500h-9A1.500 1.500 0 013 16.500zM16.500 10.500L21 7.500v9l-4.500-3z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></g></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div id="boot">
+  <h1>สนามไดรฟ์กอล์ฟ</h1><p id="boot-t">กำลังเตรียมสนาม</p>
+  <div class="bar"><i id="boot-bar"></i></div>
+  <button type="button" id="boot-again" class="main" hidden>ลองอีกครั้ง</button>
+</div>
+
+<!-- ======== the range: iPad ======== -->
+<main id="screen" hidden>
+  <div id="view">
+    <canvas id="range" aria-label="สนามไดรฟ์ ปัดขึ้นเพื่อตี"></canvas>
+    <div id="top">
+      <div id="club"><button type="button" data-do="step" data-arg="-1" aria-label="ไม้ก่อนหน้า"><svg><use href="#i-prev"/></svg></button>
+        <button type="button" id="club-b" data-do="sheet" data-arg="bag" aria-label="เลือกไม้"><b id="club-badge"></b><span><span id="club-name"></span><small id="club-loft"></small></span></button>
+        <button type="button" data-do="step" data-arg="1" aria-label="ไม้ถัดไป"><svg><use href="#i-next"/></svg></button></div>
+      <div id="tools">
+        <button type="button" class="sw" data-do="toggle" data-arg="tracer"><svg><use href="#i-trail"/></svg>แถบสี<i></i></button>
+        <button type="button" class="sw" data-do="toggle" data-arg="follow"><svg><use href="#i-cam"/></svg>ตามลูก<i></i></button>
+        <button type="button" data-do="sheet" data-arg="log" aria-label="ประวัติการตี"><svg><use href="#i-list"/></svg></button>
+        <button type="button" data-do="sheet" data-arg="set" aria-label="ตั้งค่า"><svg><use href="#i-set"/></svg></button>
+        <button type="button" data-do="full" aria-label="เต็มจอ" hidden><svg><use href="#i-full"/></svg></button>
+      </div>
+    </div>
+    <p id="chip" data-on="0"><i></i><span id="chip-t"></span></p>
+    <div id="live" hidden><p><b id="live-n"></b><span id="live-u"></span></p><span id="live-s"></span></div>
+    <figure id="map"><svg viewBox="0 0 140 212" aria-hidden="true"><g id="map-g"></g></svg><figcaption id="map-t"></figcaption></figure>
+    <p id="prompt" aria-live="polite" hidden></p>
+    <aside id="join">
+      <h2>ต่อโทรศัพท์เป็นไม้กอล์ฟ</h2>
+      <p id="join-off" hidden></p>
+      <div id="join-steps">
+        <div id="qr" hidden></div>
+        <div id="join-peer"><p>สแกนด้วยกล้องโทรศัพท์ หรือเปิดหน้านี้บนโทรศัพท์แล้วใส่รหัส</p><p id="join-code"></p><small>ใช้ Wi-Fi เดียวกันทั้งสองเครื่อง</small></div>
+        <div id="join-room" hidden><p>เปิดลิงก์เดียวกันนี้ใน Safari หรือ Chrome บนโทรศัพท์ ล็อกอินบัญชีเดียวกัน แล้วแตะ "เปิดเซ็นเซอร์" สองเครื่องจะเจอกันเอง</p></div>
+      </div>
+      <div class="row"><button type="button" id="join-copy" class="plain" data-do="copy" hidden>คัดลอกลิงก์</button><button type="button" class="text" data-role="paddle">ใช้เครื่องนี้เป็นไม้แทน</button></div>
+    </aside>
+  </div>
+
+  <section id="data" aria-label="ข้อมูลลูกที่ตี">
+    <div id="main4">
+      <div class="big"><span>ระยะรวม</span><p><b id="d-total">–</b><small id="u-dist"></small></p></div>
+      <div><span>แครี่</span><p><b id="d-carry">–</b><small id="u-dist2"></small></p></div>
+      <div><span>ความเร็วลูก</span><p><b id="d-ball">–</b><small id="u-speed"></small></p></div>
+      <div><span>ความเร็วหัวไม้</span><p><b id="d-club">–</b><small id="u-speed2"></small></p></div>
+    </div>
+    <div id="impact">
+      <figure><svg viewBox="0 0 120 120" aria-hidden="true"><path class="aim" d="M60 112V6"/><g id="g-path"><path class="path" d="M60 116V34M54 43l6-10 6 10"/></g><circle class="ball" cx="60" cy="59" r="9"/><g id="g-face"><rect class="club" x="34" y="70" width="52" height="13" rx="3"/><path class="edge" d="M34 70h52"/></g></svg>
+        <figcaption><span id="t-face-w"></span><b id="t-face"></b><small id="t-path"></small></figcaption></figure>
+      <figure><svg viewBox="0 0 120 120" aria-hidden="true"><path class="earth" d="M6 96h108"/><circle class="ball" cx="74" cy="86" r="9.500"/><path class="aim" d="M52 92V24"/><g id="g-loft" ><path class="club" d="M52 92V44l-9 6v38z"/><path class="edge" d="M52 92V44"/></g></svg>
+        <figcaption><span id="t-loft-w"></span><b id="t-loft"></b><small id="t-loft-s"></small></figcaption></figure>
+      <figure><svg viewBox="0 0 120 120" aria-hidden="true"><path class="earth" d="M6 98h108"/><g id="g-hand"><g id="g-lean"><path class="shaft" d="M44 92L20 20"/><path class="club" d="M40 94l5-9 33-11q8 0 8 9v11z"/><path class="edge" d="M40 94h46"/></g></g></svg>
+        <figcaption><span id="t-lean-w"></span><b id="t-lean"></b><small id="t-lean-s"></small></figcaption></figure>
+    </div>
+    <dl id="more"></dl>
+  </section>
+
+  <section id="sheet" role="dialog" aria-modal="true" aria-label="เมนู" hidden>
+    <div data-sheet="bag" hidden><header><h2>เลือกไม้</h2><button type="button" class="plain" data-do="close">ปิด</button></header><div id="bag" class="bag"></div></div>
+    <div data-sheet="set" hidden><header><h2>ตั้งค่า</h2><button type="button" class="plain" data-do="close">ปิด</button></header><div id="set" class="sets"></div>
+      <div class="zero"><h3>ปรับศูนย์</h3><p>ถ้าตีแล้วเบี้ยวข้างเดิมทุกลูกทั้งที่วงนิ่ง ให้ตี 5 ลูกแล้วกดปุ่มนี้ เกมจะถือค่าเฉลี่ยของ 5 ลูกล่าสุดเป็นหน้าไม้ตรง</p><p id="zero-now"></p><div class="row"><button type="button" class="plain" data-do="zero">ใช้ 5 ลูกล่าสุดเป็นศูนย์</button><button type="button" id="unzero" class="text" data-do="unzero" hidden>ยกเลิกการปรับ</button></div></div></div>
+    <div data-sheet="log" hidden><header><h2>ประวัติการตี</h2><button type="button" class="plain" data-do="close">ปิด</button></header>
+      <p id="log-none">ยังไม่มีลูกที่ตี</p><div id="log-some" hidden><h3>เฉลี่ยแต่ละไม้</h3><div class="scroll"><table id="log-avg"></table></div><h3>40 ลูกล่าสุด</h3><div class="scroll"><table id="log-all"></table></div><button type="button" class="text" data-do="wipe">ล้างประวัติ</button></div></div>
+  </section>
+</main>
+
+<!-- ======== the club: phone ======== -->
+<main id="phone" hidden>
+  <section id="p-start">
+    <h1>โทรศัพท์เครื่องนี้คือไม้กอล์ฟ</h1>
+    <svg class="art" viewBox="0 0 320 200" aria-hidden="true">
+      <path d="M0 0h320v200H0z" fill="#f3b493"/><path d="M0 0h320v70H0z" fill="#c79db0"/><path d="M0 118q80-16 160-6t160-4v92H0z" fill="#3a6e41"/><path d="M0 142q90-12 320 0v58H0z" fill="#4c8f45"/>
+      <rect x="22" y="70" width="104" height="76" rx="8" fill="#12352a"/><rect x="28" y="76" width="92" height="64" rx="4" fill="#f3b493"/><path d="M28 112h92v24a4 4 0 01-4 4H32a4 4 0 01-4-4z" fill="#4c8f45"/><path d="M46 136C56 88 88 82 104 104" fill="none" stroke="#ff2f6d" stroke-width="4" stroke-linecap="round"/><path d="M60 146h28l5 12H55z" fill="#12352a"/>
+      <g transform="translate(236 78) rotate(24)"><rect x="-23" y="-34" width="46" height="92" rx="9" fill="#141c24"/><rect x="-19" y="-28" width="38" height="80" rx="5" fill="#fbf7ea"/><path d="M-30-34c-8 4-10 14-5 20l12 14c6 7 40 9 48 0l6-22c2-10-6-16-14-15z" fill="#d9a07a"/><path d="M-26-18h48M-24-6h44" stroke="#b97f59" stroke-width="3" stroke-linecap="round"/><path d="M0 66v44" stroke="#fbf7ea" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/></g>
+      <circle cx="190" cy="178" r="8" fill="#fff"/>
+    </svg>
+    <p id="p-link2" class="link" data-s="start"></p>
+    <form id="p-code" hidden><label for="p-code-in">รหัสบนจอ iPad</label><input id="p-code-in" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="5"><button class="plain">ต่อ</button></form>
+    <div id="p-hand" class="sets"></div>
+    <button type="button" id="p-go" class="main">เปิดเซ็นเซอร์</button>
+    <p id="p-note" role="status"></p>
+    <div id="p-help" role="alert" hidden><h2 id="p-help-t"></h2><p id="p-help-x"></p><button type="button" id="p-copy" class="plain" hidden>คัดลอกลิงก์</button></div>
+    <ul><li>กำปลายล่างของเครื่องด้วยสองมือให้แน่น เว้นที่ว่างรอบตัวสองเมตร</li><li>เปิดล็อกหมุนหน้าจอไว้</li></ul>
+    <div class="row"><button type="button" id="p-swipe" class="text">ใช้การปัดหน้าจอแทน</button><button type="button" class="text" data-role="screen">ใช้เครื่องนี้เป็นจอสนาม</button></div>
+  </section>
+
+  <section id="p-play" hidden>
+    <header><button type="button" id="p-link" class="link" data-p="claim" data-s="start"></button><button type="button" class="ic" data-p="sheet" data-arg="set" aria-label="ตั้งค่า"><svg><use href="#i-set"/></svg></button></header>
+    <div id="p-pick"><button type="button" class="ic" data-p="step" data-arg="-1" aria-label="ไม้ก่อนหน้า"><svg><use href="#i-prev"/></svg></button><button type="button" id="p-club-b" data-p="sheet" data-arg="bag"><b id="p-club"></b><span id="p-loft"></span></button><button type="button" class="ic" data-p="step" data-arg="1" aria-label="ไม้ถัดไป"><svg><use href="#i-next"/></svg></button></div>
+    <div id="p-tog"><button type="button" class="sw" data-p="toggle" data-arg="tracer"><svg><use href="#i-trail"/></svg>แถบสี<i></i></button><button type="button" class="sw" data-p="toggle" data-arg="follow"><svg><use href="#i-cam"/></svg>ตามลูก<i></i></button></div>
+    <div id="p-pad" aria-live="polite"><b id="p-big"></b><p id="p-n" hidden><b id="p-num"></b><span id="p-unit"></span></p><p id="p-sub"></p><p id="p-next" hidden>ชี้หัวเครื่องลงพื้นแล้วถือนิ่ง เพื่อตีลูกต่อไป</p></div>
+    <footer aria-hidden="true"><span>จับตรงนี้</span></footer>
+    <div class="sheet" data-sheet="bag" hidden><header><h2>เลือกไม้</h2><button type="button" class="plain" data-p="sheet" data-arg="">ปิด</button></header><div id="p-bag" class="bag"></div></div>
+    <div class="sheet" data-sheet="set" hidden><header><h2>ตั้งค่า</h2><button type="button" class="plain" data-p="sheet" data-arg="">ปิด</button></header><div id="p-set" class="sets"></div><button type="button" class="text" data-role="screen">ใช้เครื่องนี้เป็นจอสนาม</button></div>
+  </section>
+</main>
+
+<script>window.PB = { APP: 'golf' };</script>
+<script src="../js/motion.js"></script>
+<script src="../js/net.js"></script>
+<script src="../js/ui.js"></script>
+<script src="../js/film.js"></script>
+<script src="../js/audio.js"></script>
+<script src="js/clubs.js"></script>
+<script src="js/words.js"></script>
+<script src="js/flight.js"></script>
+<script src="js/swing.js"></script>
+<script src="js/sensors.js"></script>
+<script src="js/range.js"></script>
+<script src="js/golfer.js"></script>
+<script src="js/screen.js"></script>
+<script src="js/phone.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

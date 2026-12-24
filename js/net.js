@@ -278,7 +278,7 @@
   /* ---------- anywhere else ---------- */
 
   const PEERJS = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
-  const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', address = code => 'pickleball-' + code;
+  const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', address = code => (PB.APP || 'pickleball') + '-' + code;      // each game on this site has codes of its own
 
   /** Two channels to one other device: 'ev' keeps order and never loses anything, 'st' always carries the latest. */
   class Wire extends Link {
@@ -353,12 +353,19 @@
       p.on('connection', c => c.on('open', () => (/^v/.test(c.label) ? this.rival : this).join(c)));
     }
     dial() {
-      this.set('wait');
+      this.set('wait', this.status === 'wait' ? this.why : '');
       const p = this.broker(), id = address(this.code);
-      const call = () => {
-        for (const label of ['ev', 'st']) { const c = p.connect(id, { label, reliable: label === 'ev', serialization: 'json', metadata: { n: PB.device().name } }); c.on('open', () => this.join(c)); }
-      };
       const later = ms => { clearTimeout(this.again); this.again = setTimeout(() => { p.destroy(); if (p === this.peer) this.dial(); }, ms); };
+      // Found the screen but could not get through to it. PeerJS tells only the channel, so without this nobody would ever try again.
+      const stuck = ms => { if (p === this.peer && !this.wired && this.status === 'wait') { this.set('wait', 'path'); later(ms); } };
+      const call = () => {
+        for (const label of ['ev', 'st']) {
+          const c = p.connect(id, { label, reliable: label === 'ev', serialization: 'json', metadata: { n: PB.device().name } });
+          if (!c) return;
+          c.on('open', () => this.join(c)); c.on('error', () => stuck(1200));
+        }
+        clearTimeout(this.watch); this.watch = setTimeout(() => stuck(0), 12000);
+      };
       p.on('open', call);
       p.on('error', e => { this.set('wait', e.type); later(2500); });
       this.redial = () => later(600);
