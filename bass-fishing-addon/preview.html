@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>โมเดลปลา Largemouth bass</title>
+<meta name="claude:search" content="Interactive 3D viewer for a largemouth bass model made for Minecraft Bedrock. Drag to turn the fish, pinch to zoom, and tap a button to play each of nine animations, from cruising to striking a lure and jumping. Shown over a blocky lake bed, with slow motion, pause and a see-the-pieces view. Interface in Thai.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#0b3a3a;--panel:#0f2f2e;--line:#2c5a55;--ink:#f3efd9;--soft:#b9ccbd;--hot:#ff5a36}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--panel);color:var(--ink);font:400 16px/1.5 Kanit,"Noto Sans Thai",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#stage{position:relative;flex:1;min-height:0;background:#1f6b66}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header{position:absolute;left:0;right:0;top:0;padding:14px 16px;pointer-events:none;text-shadow:0 1px 6px #06302f}
+h1{font-weight:600;font-size:clamp(24px,4.4vw,38px);line-height:1.15;margin:0}
+header p{margin:2px 0 0;font-size:15px}
+#views{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+#msg{position:absolute;inset:auto 16px 45%;text-align:center;font-size:17px}
+#panel{padding:12px max(16px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--line)}
+#acts{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+button{font-family:inherit;font-weight:500;font-size:15px;line-height:1.2;color:var(--ink);background:#1a4643;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 8px;cursor:pointer}
+button:hover{background:#235751}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#210903}
+#views button{background:#0f2f2ed0;padding:6px 12px}
+#row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px;justify-content:space-between}
+#note{margin:0;flex:1 1 320px;min-height:3em;max-width:68ch}
+#tools{display:flex;gap:6px}
+@media(max-width:760px){#acts{grid-template-columns:repeat(3,minmax(0,1fr))}#tools{width:100%}#tools button{flex:1}#note{flex-basis:100%;min-height:4.5em}}
+@media(max-height:560px){#acts{grid-template-columns:repeat(9,minmax(0,1fr))}button{font-size:13px}#note{min-height:0}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="โมเดลปลา 3 มิติ ลากเพื่อหมุน"></canvas>
+  <header><h1>Largemouth bass</h1><p id="spec">ลากเพื่อหมุน จีบนิ้วเพื่อซูม</p></header>
+  <p id="msg">กำลังโหลดโมเดล…</p>
+  <div id="views"><button id="v-side">ข้าง</button><button id="v-front">หน้า</button><button id="v-top">บน</button></div>
+</div>
+<div id="panel">
+  <div id="acts"></div>
+  <div id="row"><p id="note"></p>
+    <div id="tools"><button id="t-slow" aria-pressed="false">ช้า ¼</button><button id="t-pause" aria-pressed="false">หยุด</button><button id="t-wire" aria-pressed="false">ดูชิ้นส่วน</button></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), RAD = Math.PI / 180;
+const ACTS = [
+  ['idle','ลอยนิ่ง','ตอนไม่มีอะไรสนใจ: ครีบอกโบกประคองตัว เหงือกขยับหายใจ หางส่ายเบา ๆ',0,'lake'],
+  ['swim','ว่ายเอื่อย','ตอนว่ายลาดตระเวนในบ่อ: คลื่นไล่จากหัวไปหาง ครีบหลังพับลงครึ่งหนึ่ง',26,'lake'],
+  ['turn','เลี้ยว','งอทั้งตัวเป็นรูปตัว C แล้วเอียงตัวเข้าโค้ง องศาการงอปรับตามความแรงของการเลี้ยว',18,'lake'],
+  ['burst','พุ่งเร็ว','ตอนไล่เหยื่อหรือตกใจหนี: หุบครีบทุกอันแนบตัว สะบัดหางถี่',120,'lake'],
+  ['stalk','จ้องเหยื่อ','ตอนเข้ามาดูเหยื่อปลอมก่อนตัดสินใจกัด: กางครีบเต็ม โบกครีบอกเบรกตัว ก้มหน้าเล็กน้อย',5,'lake'],
+  ['strike','ฮุบเหยื่อ','งอตัวสปริง อ้าปากดูดพร้อมกางเหงือก งับปิด แล้วสะบัดหัวหันหนี ลองกดช้า ¼ ดู',5,'lake'],
+  ['fight','สู้เบ็ด','ตอนติดเบ็ดแล้ว: สะบัดหัวแรง ปากอ้า ตัวพลิกไปมา กางครีบหมด',44,'lake'],
+  ['jump','กระโดดสะบัด','ตอนสู้แล้วโดดพ้นน้ำ: อ้าปากกางเหงือก สะบัดหัวเพื่อสลัดเบ็ด',0,'surface'],
+  ['flop','ดิ้นบนบก','ตอนถูกยกขึ้นฝั่ง: นอนตะแคง ดีดตัวเป็นชุด ๆ สลับกับอ้าปากหอบ',0,'shore']];
+
+// Molang, just the part the animations use, evaluated in degrees like the game.
+const FN = {sin:a=>Math.sin(a*RAD),cos:a=>Math.cos(a*RAD),abs:Math.abs,clamp:(v,a,b)=>Math.min(b,Math.max(a,v))};
+function molang(src){
+  if(typeof src==='number')return()=>src;
+  const tk=src.match(/\d*\.?\d+(?:e-?\d+)?|[a-z_][\w.]*|[-+*/(),]/gi);let i=0;
+  const sum=()=>{let a=mul();while(tk[i]==='+'||tk[i]==='-'){const o=tk[i++],l=a,r=mul();a=o==='+'?c=>l(c)+r(c):c=>l(c)-r(c)}return a};
+  const mul=()=>{let a=one();while(tk[i]==='*'||tk[i]==='/'){const o=tk[i++],l=a,r=one();a=o==='*'?c=>l(c)*r(c):c=>l(c)/r(c)}return a};
+  const one=()=>{const t=tk[i++];
+    if(t==='-'){const a=one();return c=>-a(c)}
+    if(t==='('){const a=sum();i++;return a}
+    if(/^math\./.test(t)){const f=FN[t.slice(5)],as=[];i++;do as.push(sum());while(tk[i++]===',');return c=>f(...as.map(a=>a(c)))}
+    if(/^[a-z]/i.test(t))return c=>c[t]||0;
+    const n=+t;return()=>n};
+  return sum();
+}
+function channel(v){
+  if(Array.isArray(v)){const f=v.map(molang);return c=>f.map(g=>g(c))}
+  const ks=Object.keys(v).map(Number).sort((a,b)=>a-b),vs=ks.map(k=>(v[k]||v[String(k)]).post);
+  return c=>{const t=c['query.anim_time'];if(t>=ks[ks.length-1])return vs[vs.length-1];
+    let i=0;while(ks[i+1]<=t)i++;const s=(t-ks[i])/(ks[i+1]-ks[i]);
+    const p=[vs[Math.max(0,i-1)],vs[i],vs[i+1],vs[Math.min(vs.length-1,i+2)]];
+    return[0,1,2].map(k=>{const[a,b,d,e]=p.map(q=>q[k]);return .5*(2*b+(d-a)*s+(2*a-5*b+4*d-e)*s*s+(3*b-a-3*d+e)*s*s*s)})};
+}
+
+const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,1,900);
+const hemi=new THREE.HemisphereLight(0xffffff,0x6f8f7c,.78),sun=new THREE.DirectionalLight(0xfff6dc,.5);
+sun.position.set(-.35,1,.3);scene.add(hemi,sun);
+
+// lake bed, drawn as 16px tiles the way the game would show them
+function tile(cols,seed){
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');let s=seed;
+  const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){g.fillStyle=cols[Math.floor(rnd()**1.4*cols.length)];g.fillRect(x,y,1,1)}
+  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+const BLOCK=44,SPAN=BLOCK*24;
+const ENV={lake:{sky:0x2f8079,fog:[120,520],floor:tile(['#8f8a62','#857f59','#9a956c','#7a7550'],7),y:-34},
+  surface:{sky:0xa9d3e6,fog:[260,900],floor:tile(['#2d7f86','#33888e','#2a767e','#3d959a'],5),y:-9},
+  shore:{sky:0xa9d3e6,fog:[260,900],floor:tile(['#6a9a3f','#5f8c38','#74a647','#55812f'],3),y:0}};
+const floorMat=new THREE.MeshLambertMaterial(),floor=new THREE.Mesh(new THREE.PlaneGeometry(SPAN,SPAN),floorMat);
+floor.rotation.x=-Math.PI/2;for(const e of Object.values(ENV))e.floor.repeat.set(6,6);scene.add(floor);
+const rocks=new THREE.Group(),weedTex=(()=>{const c=document.createElement('canvas');c.width=16;c.height=32;const g=c.getContext('2d');
+  [[2,9],[5,2],[8,12],[11,5],[13,15]].forEach(([x,y],k)=>{for(let j=y;j<32;j++){g.fillStyle=['#3f7d3a','#4d8f42','#356b34'][(j+k)%3];g.fillRect(x+Math.round(Math.sin(j*.5+k)),j,2,1)}});
+  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;return t})();
+const stone=tile(['#7b7f78','#6d716b','#878b84','#626661'],9);stone.repeat.set(.25,.25);
+const R=[[-3,-5],[-3,-4],[4,-7],[5,-2],[-5,1],[3.5,4],[-4,7],[6,8],[-7,-8]],W=[[-2,-3],[2.2,-6],[-1.6,2],[3,1],[2,7],[-3,5],[-2.4,-8],[4,-4],[-4.4,-1.6],[1.8,10]];
+R.forEach(([x,z],k)=>{const h=k%3?1:.5,m=new THREE.Mesh(new THREE.BoxGeometry(BLOCK,BLOCK*h,BLOCK),new THREE.MeshLambertMaterial({map:stone}));m.position.set(x*BLOCK,BLOCK*h/2,z*BLOCK);rocks.add(m)});
+W.forEach(([x,z])=>{for(const r of[.78,-.78]){const m=new THREE.Mesh(new THREE.PlaneGeometry(BLOCK*.9,BLOCK*1.5),new THREE.MeshLambertMaterial({map:weedTex,alphaTest:.5,side:THREE.DoubleSide}));m.position.set(x*BLOCK,BLOCK*.75,z*BLOCK);m.rotation.y=r;rocks.add(m)}});
+scene.add(rocks);
+const motes=(()=>{const n=130,p=new Float32Array(n*3);for(let i=0;i<n;i++)p.set([(Math.random()-.5)*240,Math.random()*100-32,(Math.random()-.5)*300],i*3);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));return new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe8d2,size:.9,transparent:true,opacity:.55}))})();
+scene.add(motes);
+
+const fish=new THREE.Group();scene.add(fish);
+const bones={},wires=[];let anims={};
+
+// Bedrock files have X mirrored against the renderer, so x and the x/y turns flip sign.
+function build(geo,tex){
+  const g=geo['minecraft:geometry'][0],{texture_width:TW,texture_height:TH}=g.description;
+  const mat=new THREE.MeshLambertMaterial({map:tex,alphaTest:.5});
+  const wire=new THREE.LineBasicMaterial({color:0xfff3c4,transparent:true,opacity:.75});
+  const FACE={north:{n:[0,0,-1],c:(x,y,z,w,h)=>[[x+w,y+h,z],[x,y+h,z],[x+w,y,z],[x,y,z]]},south:{n:[0,0,1],c:(x,y,z,w,h)=>[[x,y+h,z],[x+w,y+h,z],[x,y,z],[x+w,y,z]]}};
+  let pieces=0;
+  for(const b of g.bones){
+    const piv=new THREE.Vector3(-b.pivot[0],b.pivot[1],b.pivot[2]),o=new THREE.Group();o.rotation.order='ZYX';
+    const up=b.parent&&bones[b.parent];o.position.copy(piv);if(up)o.position.sub(up.piv);
+    (up?up.o:fish).add(o);bones[b.name]={o,piv,base:o.position.clone()};
+    const P=[],N=[],U=[],I=[],L=[],v=new THREE.Vector3(),q=new THREE.Quaternion();
+    for(const c of b.cubes||[]){
+      pieces++;const[w,h]=c.size,x=-(c.origin[0]+w),y=c.origin[1],z=c.origin[2],r=c.rotation,p=new THREE.Vector3(-c.pivot[0],c.pivot[1],c.pivot[2]);
+      q.setFromEuler(new THREE.Euler(-r[0]*RAD,-r[1]*RAD,r[2]*RAD,'ZYX'));
+      for(const f in c.uv){const F=FACE[f],{uv:[u,t],uv_size:[us,vs]}=c.uv[f],s=P.length/3;
+        const n=v.set(...F.n).applyQuaternion(q).toArray();
+        const pts=F.c(x,y,z,w,h).map(a=>v.set(...a).sub(p).applyQuaternion(q).add(p).sub(piv).toArray());
+        pts.forEach(a=>{P.push(...a);N.push(...n)});
+        U.push(u/TW,1-t/TH,(u+us)/TW,1-t/TH,u/TW,1-(t+vs)/TH,(u+us)/TW,1-(t+vs)/TH);
+        I.push(s,s+2,s+1,s+2,s+3,s+1);
+        for(const[a,d]of[[0,1],[1,3],[3,2],[2,0]])L.push(...pts[a],...pts[d]);}
+    }
+    if(!P.length)continue;
+    const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));G.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));G.setIndex(I);
+    o.add(new THREE.Mesh(G,mat));
+    const K=new THREE.BufferGeometry();K.setAttribute('position',new THREE.Float32BufferAttribute(L,3));const k=new THREE.LineSegments(K,wire);k.visible=false;o.add(k);wires.push(k);
+  }
+  $('spec').textContent=`${pieces} ชิ้น · ${g.bones.length} กระดูก · ลายผิว ${TW}×${TH} · ลากเพื่อหมุน`;
+}
+
+// blending: every playing animation adds its weighted share, as in the game
+const play=new Map();let state=ACTS[1],clock=0,since=0,slow=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,turn=0,heading=0;
+const ctx={};
+function pose(dt){
+  since+=dt;turn=state[0]==='turn'?Math.max(-1,Math.min(1,1.5*Math.sin(since*1.05))):turn*.9;
+  const want={};
+  if(state[0]==='strike'){const t=since%2.6-.8;want[t>0&&t<1.1?'strike':'stalk']=1;if(t<=0&&play.has('strike'))play.get('strike').t=0;
+    fish.position.z=t>0&&t<1.6?-13*Math.sin(Math.min(1,Math.max(0,(t-.14)/.24))*Math.PI/2)*(t<.45?1:Math.max(0,1-(t-.45)/1.1)):0}
+  else{want[state[0]]=1;fish.position.z*=.85}
+  for(const k in want)if(!play.has(k))play.set(k,{t:0,w:0});
+  const rate=dt/(state[0]==='strike'?.07:.28);
+  for(const[k,p]of play){p.t+=dt;p.w=Math.max(0,Math.min(1,p.w+(want[k]?rate:-rate)));if(!p.w&&!want[k])play.delete(k)}
+  let tot=0;for(const p of play.values())tot+=p.w;tot=Math.max(tot,1e-4);if(play.size===1)tot=1;
+  const acc={};for(const n in bones)acc[n]=[0,0,0,0,0,0,1,1,1];
+  for(const[k,p]of play){ctx['query.anim_time']=p.t;ctx['variable.turn']=turn;const w=p.w/tot;
+    for(const n in anims[k]){const a=acc[n],b=anims[k][n];
+      if(b.rotation)b.rotation(ctx).forEach((x,i)=>a[i]+=w*x);if(b.position)b.position(ctx).forEach((x,i)=>a[3+i]+=w*x);if(b.scale)b.scale(ctx).forEach((x,i)=>a[6+i]+=w*(x-1))}}
+  for(const n in bones){const a=acc[n],{o,base}=bones[n];o.rotation.set(-a[0]*RAD,-a[1]*RAD,a[2]*RAD);o.position.set(base.x-a[3],base.y+a[4],base.z+a[5]);o.scale.set(a[6],a[7],a[8])}
+  heading=state[0]==='turn'?heading+turn*dt*1.1:heading*.94;fish.rotation.y=heading;
+  if(state[0]==='jump'){const t=since%2.5,s=Math.min(1,t/1.5);fish.position.y=-34+50*4*s*(1-s);fish.rotation.x=(62-124*s)*RAD}
+  else{fish.position.y=0;fish.rotation.x=0}
+  const go=state[3]*dt;
+  if(state[4]==='lake'){floorMat.map.offset.x-=Math.sin(heading)*go*6/SPAN*-1;floorMat.map.offset.y+=Math.cos(heading)*go*6/SPAN;
+    const wrap=(v,s)=>((v+s/2)%s+s)%s-s/2;
+    for(const m of rocks.children){m.position.z=wrap(m.position.z+Math.cos(heading)*go,BLOCK*22);m.position.x=wrap(m.position.x+Math.sin(heading)*go,BLOCK*18);m.visible=Math.abs(m.position.x)>BLOCK*1.1||Math.abs(m.position.z)>BLOCK*2}
+    const a=motes.geometry.attributes.position;for(let i=0;i<a.count;i++){a.setZ(i,wrap(a.getZ(i)+Math.cos(heading)*go,300));a.setX(i,wrap(a.getX(i)+Math.sin(heading)*go,240));a.setY(i,wrap(a.getY(i)+dt*1.2-18,100)+18)}a.needsUpdate=true}
+}
+
+const orbit={yaw:-62,pitch:9,dist:94},goal={...orbit};let fitted=1;
+function look(){
+  for(const k in orbit)orbit[k]+=(goal[k]-orbit[k])*.16;
+  const y=orbit.yaw*RAD,p=orbit.pitch*RAD,d=orbit.dist*fitted*(state[4]==='surface'?1.3:1);
+  const mid=state[4]==='surface'?12:state[4]==='shore'?5:7;
+  cam.position.set(Math.sin(y)*Math.cos(p)*d*-1,Math.sin(p)*d+mid,-Math.cos(y)*Math.cos(p)*d+3);
+  cam.position.y=Math.max(cam.position.y,floor.position.y+3);cam.lookAt(0,mid,3);
+}
+function size(){const s=$('stage'),w=s.clientWidth,h=s.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();fitted=Math.max(1,1.36/cam.aspect)}
+const sizer=new ResizeObserver(size);sizer.observe($('stage'));size();
+
+const touch=new Map(),V=$('view');let gap=0;
+V.addEventListener('pointerdown',e=>{V.setPointerCapture(e.pointerId);touch.set(e.pointerId,[e.clientX,e.clientY]);gap=0});
+V.addEventListener('pointermove',e=>{const o=touch.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
+  if(touch.size===1){goal.yaw+=(n[0]-o[0])*.45;goal.pitch=Math.max(-55,Math.min(88,goal.pitch+(n[1]-o[1])*.4))}
+  touch.set(e.pointerId,n);
+  if(touch.size===2){const[a,b]=[...touch.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(gap/d);gap=d}});
+for(const k of['pointerup','pointercancel'])V.addEventListener(k,e=>{touch.delete(e.pointerId);gap=0});
+const zoom=f=>goal.dist=Math.max(34,Math.min(230,goal.dist*f));
+V.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+const face=(yaw,pitch)=>{while(goal.yaw-yaw>180)yaw+=360;while(yaw-goal.yaw>180)yaw-=360;goal.yaw=yaw;goal.pitch=pitch;goal.dist=94};
+$('v-side').onclick=()=>face(-90,3);$('v-front').onclick=()=>{face(-16,6);goal.dist=80};$('v-top').onclick=()=>face(-90,86);
+
+function pick(a){
+  state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));$('note').textContent=a[2];
+  const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';
+}
+$('acts').innerHTML=ACTS.map(a=>`<button id="a-${a[0]}" aria-pressed="false">${a[1]}</button>`).join('');
+ACTS.forEach(a=>$('a-'+a[0]).onclick=()=>pick(a));
+const flip=(id,on)=>$(id).setAttribute('aria-pressed',on);
+$('t-slow').onclick=()=>flip('t-slow',slow=!slow);
+$('t-pause').onclick=()=>flip('t-pause',paused=!paused);flip('t-pause',paused);
+$('t-wire').onclick=()=>{const on=!wires[0].visible;wires.forEach(w=>w.visible=on);flip('t-wire',on)};
+pick(ACTS[1]);
+
+const json=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
+Promise.all([json('resource_pack/models/entity/largemouth_bass.geo.json'),json('resource_pack/animations/largemouth_bass.animation.json'),
+  new Promise((ok,no)=>new THREE.TextureLoader().load('resource_pack/textures/entity/largemouth_bass.png',ok,0,no))]).then(([geo,an,tex])=>{
+  tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;
+  build(geo,tex);
+  for(const[k,a]of Object.entries(an.animations)){const o=anims[k.split('.').pop()]={};for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
+  $('msg').remove();let last=performance.now(),first=true;
+  const frame=now=>{const dt=Math.min(.05,(now-last)/1e3);last=now;if(!paused||first)pose(paused?.3:slow?dt/4:dt);first=false;look();renderer.render(scene,cam)};
+  renderer.setAnimationLoop(frame);
+  window.bass={pose,look,goal,orbit,pick:n=>pick(ACTS.find(a=>a[0]===n)),draw:()=>renderer.render(scene,cam),stop:()=>renderer.setAnimationLoop(null),reset:()=>{play.clear();since=0;heading=0}};
+}).catch(e=>{$('msg').textContent='โหลดโมเดลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง';console.error(e)});
+}
+</script>
+</body>
+</html>
