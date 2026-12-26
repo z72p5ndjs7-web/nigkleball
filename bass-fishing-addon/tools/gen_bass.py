@@ -1,53 +1,26 @@
 #!/usr/bin/env python3
-"""Builds the largemouth bass model for Minecraft Bedrock.
+"""Largemouth bass: geometry (swimming and hand-held), skin and animations.
 
-Writes, into resource_pack/:
-  models/entity/largemouth_bass.geo.json
-  textures/entity/largemouth_bass.png
-  animations/largemouth_bass.animation.json
-
-Bedrock no longer accepts free meshes (poly_mesh is deprecated), so the skin is
-made of thin flat cubes, each turned to lie on the fish's surface, with one
-visible face. Every texel is painted from its real 3D position, which is what
-keeps the pattern continuous from one plate to the next.
-
-Units: 1 = one model pixel (16 = one block). t = distance behind the snout.
-The fish faces -Z. Working space has X mirrored against the file, as Blockbench
-does, and is converted on export.
+Units: 1 = one model pixel (16 = one block). t = distance behind the snout,
+48 = whole fish. The fish faces -Z.
 """
-import json, math, os
+import math
 import numpy as np
-from PIL import Image
+from plates import *
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'resource_pack')
-Z0, Y0 = -20.0, 7.0          # snout z, height of the mid axis
-PX = 5.5                     # texels per unit
-TEX_W, TEX_H = 256, 256
+Z0, Y0 = -20.0, 8.0          # snout z, height of the mid axis
+M = Model(256, 256, 5.3)
 
-# ---------------------------------------------------------------- profile
-def curve(points):
-    xs, ys = np.array(points, float).T
-    n = len(xs); d = np.diff(ys) / np.diff(xs); m = np.zeros(n)
-    m[0], m[-1] = d[0], d[-1]
-    for i in range(1, n - 1):                       # monotone cubic: no overshoot
-        m[i] = 0 if d[i-1] * d[i] <= 0 else 2 / (1 / d[i-1] + 1 / d[i])
-    def f(x):
-        x = np.clip(np.asarray(x, float), xs[0], xs[-1])
-        i = np.clip(np.searchsorted(xs, x, 'right') - 1, 0, n - 2)
-        h = xs[i+1] - xs[i]; s = (x - xs[i]) / h
-        return ((2*s**3 - 3*s**2 + 1) * ys[i] + (s**3 - 2*s**2 + s) * h * m[i]
-                + (-2*s**3 + 3*s**2) * ys[i+1] + (s**3 - s**2) * h * m[i+1])
-    return f
-
-top = curve([(0,.55),(1,1.35),(3,2.35),(6,3.55),(9,4.75),(12,5.8),(15,6.5),(18.5,6.8),
-             (22,6.45),(26,5.3),(30,3.95),(33.5,2.85),(36.5,2.3),(38.5,2.3),(41,2.6)])
-bot = curve([(0,-.55),(1,-1.35),(3,-2.6),(6,-4.0),(9,-5.1),(12,-5.9),(15,-6.45),(19,-6.6),
-             (23,-6.1),(26,-5.2),(29.5,-3.9),(33,-2.75),(36.5,-2.2),(38.5,-2.2),(41,-2.5)])
-wid = curve([(0,.9),(1,1.7),(3,2.55),(6,3.2),(9,3.75),(12,4.2),(15,4.35),(19,4.2),
-             (23,3.7),(27,2.9),(31,2.05),(35,1.3),(38,.85),(41,.35)])
-mouth = curve([(0,.05),(2,-.1),(5,-.95),(8,-2.0),(9.6,-2.55)])   # the lip line
-MOUTH_END = 9.6
-EYE = (6.7, 1.75, 1.18)                              # t, y, radius
+# ---------------------------------------------------------------- outline
+top = curve([(0,-.1),(.5,.35),(1.7,1.25),(4.5,3.4),(8.9,5.85),(12.8,7.15),(16.6,7.85),(21,7.75),(24.6,7.1),
+             (27.5,6.1),(30.6,4.7),(33.4,3.5),(35.7,3.1),(38,3.1),(41,3.6)])
+bot = curve([(0,-1.0),(.5,-1.5),(1.7,-2.65),(3.8,-4.2),(5.8,-5.4),(8,-6.3),(10.5,-6.9),(14.6,-7.45),(18.5,-7.75),
+             (23.5,-7.65),(28,-6.3),(31,-4.5),(33.4,-3.1),(35.7,-2.45),(38,-2.35),(41,-2.8)])
+wid = curve([(0,.95),(.5,1.45),(1.7,2.15),(3.8,2.95),(6,3.55),(9,4.25),(12,4.75),(14.5,4.8),(18.5,4.6),
+             (23,4.05),(27,3.2),(31,2.25),(35,1.35),(38,.95),(41,.4)])
+mouth = curve([(0,-.42),(.8,-.95),(3,-2.75),(5,-4.3),(6.3,-5.2),(7,-5.6)])      # lip line: short and steep
+HINGE = (6.5, -5.15)
+EYE = (4.65, 1.25, 1.0)                              # t, y, radius
 
 def ring(t, phi):
     """Surface point; phi runs 0 (back) to pi (belly) on the +X side."""
@@ -55,441 +28,276 @@ def ring(t, phi):
     x = wid(t) * np.abs(s) ** .92
     y = np.where(c >= 0, top(t), -bot(t)) * np.sign(c) * np.abs(c) ** .96
     return np.array([x, y + Y0, t + Z0], float)
-
-def half_width(t, y):
-    lim = np.where(y >= 0, top(t), -bot(t))
-    return wid(t) * (1 - np.clip(np.abs(y) / lim, 0, 1) ** (2 / .96)) ** .46
-
 def phi_at(t, y):
-    """phi whose surface height (axis-relative) is y."""
     lim = top(t) if y >= 0 else -bot(t)
-    c = min(1, abs(y) / float(lim)) ** (1 / .96)
+    c = min(1, abs(y) / max(1e-6, float(lim))) ** (1 / .96)
     return math.acos(c if y >= 0 else -c)
+def half_width(t, y):
+    lim = np.maximum(np.where(y >= 0, top(t), -bot(t)), 1e-6)
+    return wid(t) * (1 - np.clip(np.abs(y) / lim, 0, 1) ** (2 / .96)) ** .46
+def at(t, y=0., x=0.): return np.array([x, Y0 + y, Z0 + t])
+def ty(P): return P[...,2] - Z0, P[...,1] - Y0
 
-# ---------------------------------------------------------------- noise
-_rng = np.random.RandomState(11)
-_grid = _rng.rand(64, 64)
-def noise(u, v):
-    u, v = np.asarray(u, float), np.asarray(v, float)
-    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
-    a, b = u - i, v - j
-    a, b = a*a*(3-2*a), b*b*(3-2*b)
-    g = lambda p, q: _grid[p % 64, q % 64]
-    return (g(i,j)*(1-a)+g(i+1,j)*a)*(1-b) + (g(i,j+1)*(1-a)+g(i+1,j+1)*a)*b
-def fbm(u, v): return .6*noise(u, v) + .28*noise(u*2.1+7, v*2.1+3) + .12*noise(u*4.3+1, v*4.3+9)
-def step(a, b, x):
-    s = np.clip((x - a) / (b - a), 0, 1); return s*s*(3-2*s)
-def mix(a, b, k): return a + (np.asarray(b, float) - a) * np.asarray(k)[..., None]
+# ---------------------------------------------------------------- skin
+SKIN_H = [-1.0, -.62, -.48, -.36, -.12, .08, .28, .45, .68, 1.0]
+SKIN_C = np.array([[247,243,216],[240,236,210],[219,220,200],[200,206,190],[184,192,174],
+                   [160,169,146],[118,131,102],[86,98,73],[64,75,55],[45,53,41]], float)
+DARK = (34, 41, 34)
+PALE = (205, 203, 182)
 
-# ---------------------------------------------------------------- paint
-SKIN_H = [-1.0, -.72, -.45, -.18, .12, .4, .68, 1.0]
-SKIN_C = np.array([[247,244,231],[241,237,215],[219,216,171],[176,180,107],
-                   [138,150,72],[99,115,50],[66,82,37],[43,55,28]], float)
-DARK = (31, 40, 22)
+def skin(part):
+    def paint(P):
+        t, y = ty(P); x = np.abs(P[...,0])
+        hn = np.clip(np.where(y >= 0, y / np.maximum(top(t), .3), y / -bot(t)), -1, 1)
+        body = step(13.4, 15.0, t)
+        hw = hn + (fbm(t*.6, y*.5) - .5) * .13
+        col = np.stack([np.interp(hw, SKIN_H, SKIN_C[:,k]) for k in range(3)], -1)
+        ok = np.ones(t.shape, bool)
+        up = step(-.35, .15, hn)
+        # short upright flecks, the way the flank looks in life
+        col = col * (1 + (noise(t*3.3, y*.8) - .5) * (.10 + .26*up) + (noise(t*1.1 + 9, y*.6) - .5) * .14*up)[..., None]
+        col = mix(col, (92, 116, 84), step(.55, .75, fbm(t*.4 + 3, y*.5)) * step(.1, .3, hn) * .30)
+        # scales, faint
+        a = t / .62; b = (y + 40) / .56; row = np.floor(b)
+        r = np.hypot((a + .5*(row % 2)) % 1 - .5, b % 1 - .5)
+        col = col * (1 + body * (.06*(1 - step(.1, .4, r)) - .10*step(.40, .62, r)))[..., None]
+        # band: a row of upright smudges, closing up toward the tail
+        centre = .17 - .07*step(28, 38, t)
+        half = np.interp(t, [14, 24, 32, 38], [.12, .15, .22, .32])
+        blob = .5 + .5*np.sin(t*2.35 + 1.1*np.sin(t*.9))
+        ragged = (noise(t*3.1 + 4, y*.7) - .5) * .30
+        k = (1 - step(half - .05, half + .07, np.abs(hn - centre) + ragged*.70 + (1 - blob)*.13)) * body
+        col = mix(col, DARK, k * .80)
+        # lateral line
+        col = mix(col, (150, 160, 142), np.exp(-((hn - .40) / .022)**2) * body * .42)
+        # dark tail root
+        col = mix(col, DARK, step(37.4, 39.5, t) * (1 - step(.45, .8, np.abs(hn - .1))) * .45)
 
-def skin(P, part):
-    """RGBA for surface points P[...,3]."""
-    t, y, x = P[...,2] - Z0, P[...,1] - Y0, np.abs(P[...,0])
-    hn = np.where(y >= 0, y / top(t), y / -bot(t))
-    hn = np.clip(hn, -1, 1)
-    body = step(12.6, 15.2, t)
-    hw = hn + (fbm(t*.55, y*.55) - .5) * .16
-    col = np.stack([np.interp(hw, SKIN_H, SKIN_C[:,k]) for k in range(3)], -1)
-    alpha = np.full(t.shape, 255.)
+        if part in ('head', 'gill', 'under'):
+            head = 1 - body
+            cheek = head * (1 - step(-.05, .18, hn))
+            col = mix(col, PALE, cheek * .55)
+            snout = 1 - step(3.2, 6.2, t)
+            col = mix(col, (104, 114, 108), snout * step(-.7, -.2, hn) * (1 - step(.45, .8, hn)) * .75)
+            grain = fbm(t*1.5 + 2, y*1.5) - .5
+            for ct, cy, rt, ry in ((8.0, 2.35, 1.7, 1.05), (11.2, 2.0, 1.75, 1.15), (13.6, 1.75, 1.0, .85)):   # behind the eye
+                d = np.hypot((t - ct) / rt, (y - cy) / ry) + grain * 1.1
+                col = mix(col, DARK, (1 - step(.55, 1.12, d)) * head * .74)
+            for (t0, y0), (t1, y1), w in (((5.4, .75), (10.6, -2.4), .40), ((.7, .35), (4.0, 1.1), .24)):        # cheek bar; snout to eye
+                s = np.clip(((t - t0)*(t1 - t0) + (y - y0)*(y1 - y0)) / ((t1 - t0)**2 + (y1 - y0)**2), 0, 1)
+                d = np.hypot(t - t0 - s*(t1 - t0), y - y0 - s*(y1 - y0))
+                col = mix(col, DARK, (1 - step(w*.55, w*1.35, d + grain*.5)) * .78)
+            if part == 'head': ok = ~((t < 6.4) & (y < mouth(t) - .10))
+        if part == 'gill':
+            te = gill_edge(y)
+            crease = 10.4 + .85*np.sin(np.clip((y + 6.2) / 8.6, 0, 1) * math.pi)          # preopercle
+            col = mix(col, (206, 208, 194), np.exp(-((t - crease + .34) / .26)**2) * step(-6.4, -5.2, y) * (1 - step(1.8, 2.8, y)) * .55)
+            col = mix(col, (66, 74, 64), np.exp(-((t - crease) / .15)**2) * step(-6.4, -5.2, y) * (1 - step(1.8, 2.8, y)) * .75)
+            col = mix(col, (188, 193, 180), np.exp(-((t - te + .75) / .34)**2) * .55)
+            col = mix(col, (52, 59, 50), step(-.34, -.05, t - te) * .70)
+            col = mix(col, (24, 29, 24), (1 - step(.45, 1.0, np.hypot(t - te + .75, (y - 1.75) * 1.0))) * .85)
+            ok = (t < te) & (t > 8.6)
+        if part == 'under':                                                 # gills, beneath the cover
+            comb = .5 + .5*np.sin((t + y*.10) * 8)
+            red = np.stack([128 + 58*comb, 20 + 18*comb, 22 + 16*comb], -1)
+            hidden = (t < gill_edge(y) - .55) & (y > -6.75) & (y < 3.6)
+            col = np.where(hidden[..., None], red, col)
+        if part == 'jaw':
+            col = mix(col, (214, 212, 196), .55)
+            lip = y - mouth(np.minimum(t, 6.9))
+            col = mix(col, (112, 122, 118), (1 - step(.25, .95, -lip)) * .70)
+            col = mix(col, (92, 100, 92), step(.52, .68, fbm(t*1.8 + 3, y*1.8 + x*1.2)) * step(-.95, -.4, hn) * .40)
+            ok = lip < .12
+        return rgba(np.clip(col, 0, 255), ok)
+    return paint
 
-    # mottling on the back
-    m = step(.52, .72, fbm(t*.62 + 5, y*.75 + x*.4)) * step(.2, .55, hn)
-    col = mix(col, DARK, m * .42)
-    # lateral band: joined blotches, tightening to a bar at the tail
-    centre = .10 + .05*np.sin(t*.35)
-    blob = .5 + .5*np.sin(t*2.05 + 1.2*np.sin(t*.7))
-    halfw = np.interp(t, [13,20,30,36,41], [.17,.21,.27,.36,.40])
-    halfw = halfw * (.5 + .62*blob*np.interp(t,[13,34,41],[1,.8,.3]) + .3*np.interp(t,[13,34,41],[0,.3,1]))
-    edge = np.abs(hn - centre) + (fbm(t*1.3+20, y*1.3) - .5) * .26
-    band = (1 - step(halfw - .07, halfw + .09, edge)) * body
-    col = mix(col, DARK, band * .88)
-    # scales
-    a = t / .92; b = (y + 40) / .74
-    row = np.floor(b); fa = (a + .5*(row % 2)) % 1 - .5; fb = b % 1 - .5
-    r = np.sqrt((fa*1.05)**2 + (fb*1.1)**2)
-    s = body * step(-.95, -.55, hn)
-    col = col * (1 + s * (.13*(1 - step(.1, .42, r)) - .17*step(.40, .60, r)))[..., None]
-    # rows of dots under the band
-    dots = (1 - step(.12, .30, r)) * body * step(-.62, -.35, hn) * (1 - step(-.12, .02, hn)) * step(.38,.55,noise(row*3.1, np.floor(a)*.9))
-    col = mix(col, (84, 92, 48), dots * .75)
-    # wet sheen along the shoulder
-    col = col * (1 + .13*np.exp(-((hn - .56) / .13)**2))[..., None]
+def gill_edge(y):
+    d = y - 1.75
+    return np.where(d > 0, 14.95 - .17*d**2, 14.95 - .030*d**2 - .085*np.abs(d))
 
-    if part in ('head', 'gill'):
-        head = 1 - body
-        col = mix(col, (150, 156, 74), head * .30 * np.exp(-((hn + .12) / .33)**2))
-        ex, ey = t - EYE[0], y - EYE[1]
-        ang = np.degrees(np.arctan2(ey, ex)); d = np.hypot(ex, ey)
-        wob = (fbm(t*1.1, y*1.1 + 30) - .5) * 14
-        for a0, w0, far in ((-4, 9, 9), (-27, 8, 9.5), (-52, 8, 7.5)):       # bars behind the eye
-            k = (1 - step(w0*.45, w0, np.abs(ang - a0 + wob))) * step(1.2, 1.8, d) * (1 - step(far-1.5, far, d))
-            col = mix(col, DARK, k * .74)
-        k = (1 - step(.22, .55, np.abs(ey - ex*.27))) * step(-6, -5, ex) * (1 - step(-1.4, -.9, ex))  # snout to eye
-        col = mix(col, DARK, k * .7)
-        speck = step(.60, .70, noise(t*2.6, y*2.6 + 11)) * step(.05, .5, hn)
-        col = mix(col, DARK, speck * .4 * head)
-        lip = 1 - step(.12, .42, np.abs(y - mouth(t)))
-        col = mix(col, (52, 58, 32), lip * .75 * (t < MOUTH_END + .2))
-        if part == 'head': alpha = np.where((t < 8.9) & (y < mouth(t) - .10), 0., 255.)
-    if part == 'gill':
-        te = gill_edge(y)
-        col = mix(col, (38, 44, 26), step(-1.0, -.35, t - te) * .62)
-        spot = 1 - step(.55, 1.15, np.hypot((t - te) + .95, (y - .55) * 1.05))
-        col = mix(col, (16, 20, 14), spot * .92)
-        groove = np.exp(-((t - 11.0 - .10*(y + 1)**2 * .35) / .16)**2)       # preopercle crease
-        col = mix(col, (62, 68, 36), groove * .5 * step(-4.6, -3.5, y))
-        alpha = np.where((t < te) & (t > 8.4), 255., 0.)
-    if part == 'under':                                                     # beneath the gill plate
-        comb = .5 + .5*np.sin((t + y*.12) * 9)
-        red = np.stack([130 + 62*comb, 24 + 22*comb, 28 + 20*comb], -1)
-        col = red
-    if part == 'jaw':
-        col = mix(col, (240, 236, 214), .42)
-        k = step(.50, .66, fbm(t*1.5 + 3, y*1.5 + x)) * step(-.95, -.35, hn)
-        col = mix(col, (112, 122, 62), k * .6)
-        lip = 1 - step(.10, .60, np.abs(y - mouth(t)))
-        col = mix(col, (96, 104, 52), lip * .7)
-        alpha = np.where(y > mouth(np.minimum(t, 9.6)) + .12, 0., 255.)
-    return np.dstack([np.clip(col, 0, 255), alpha])
+# upper lip bone: a broad leaf lying along the mouth, round at the back
+LIP_A, LIP_B = np.array([.55, -.55]), np.array([6.55, -4.75])
+LIP_D = unit(LIP_B - LIP_A); LIP_L = np.linalg.norm(LIP_B - LIP_A); LIP_N = np.array([-LIP_D[1], LIP_D[0]])
+def leaf(P):
+    t, y = ty(P); s = (t - LIP_A[0])*LIP_D[0] + (y - LIP_A[1])*LIP_D[1]; v = (t - LIP_A[0])*LIP_N[0] + (y - LIP_A[1])*LIP_N[1]
+    return s / LIP_L, v
+def maxilla(P):
+    s, v = leaf(P)
+    hi = np.interp(s, [-.02, .1, .45, .8, .93, 1.0], [.18, .40, .72, 1.10, .98, .35])
+    lo = np.interp(s, [-.02, .1, .45, .8, .93, 1.0], [-.22, -.34, -.52, -.78, -.70, -.2])
+    k = (v - lo) / (hi - lo)
+    col = mix(solid(s.shape, (190, 197, 188)), (112, 122, 118), step(.15, .85, k))
+    col = col * (1 + (noise(s*22, v*2) - .5) * .20)[..., None]
+    col = mix(col, (66, 74, 70), np.exp(-((k - .60) / .07)**2) * step(.12, .3, s) * .55)         # seam along the leaf
+    col = mix(col, (52, 60, 54), step(.86, .98, k) * .75)
+    col = mix(col, (206, 210, 202), (1 - step(.0, .16, k)) * .55)
+    return rgba(col, (v < hi) & (v > lo) & (s > -.02) & (s < 1.0))
+def cheek_skin(P):
+    """Fold behind the upper lip. Lies inside the head until the lip swings forward."""
+    t, y = ty(P); a, b = t - LIP_A[0], y - LIP_A[1]; r = np.hypot(a, b)
+    ang = np.degrees(np.arctan2(b, a)) - math.degrees(math.atan2(LIP_D[1], LIP_D[0]))
+    col = mix(solid(t.shape, (150, 156, 150)), (104, 112, 106), step(10, 40, ang))
+    col = col * (1 + .09*np.sin(ang*.9))[..., None]
+    return rgba(col, (ang > -6) & (ang < 41) & (r < LIP_L*(.97 - .0016*np.maximum(ang, 0))) & (r > .5))
 
-def gill_edge(y): return 14.75 - .052 * (y + .1)**2 - .03*np.abs(y + .1)
-
-def maxilla(P, *_):
-    t, y = P[...,2] - Z0, P[...,1] - Y0
-    c = mouth(np.minimum(t, 9.6)) + .30
-    half = np.interp(t, [.8, 3, 7, 9.6], [.30, .42, .66, .86])
-    d = np.abs(y - c)
-    col = np.zeros(t.shape + (3,)) + (128, 136, 68)
-    col = mix(col, (188, 188, 128), step(.0, .55, -(y - c)) * .55)
-    col = mix(col, (45, 52, 28), step(.62, .95, d / half) * .8)
-    end = np.hypot(np.maximum(t - 9.1, 0), y - c)
-    a = np.where((d < half) & (end < .86) & (t < 9.95), 255., 0.)
-    return np.dstack([col, a])
-
-def flat(rgb, grain=14):
-    def f(P, *_):
-        n = fbm(P[...,2]*1.4, P[...,0]*1.4 + P[...,1]*1.4) - .5
-        return np.dstack([np.clip(np.array(rgb, float) + (n*grain)[..., None]*2, 0, 255), np.full(n.shape, 255.)])
+def eye(c, fw, up, r):
+    def f(P):
+        a, b = (P - c) @ fw, (P - c) @ up; d = np.hypot(a, b) / r; th = np.arctan2(b, a)
+        col = solid(d.shape, (40, 44, 34))
+        iris = np.stack([214 + 22*np.sin(th*5), 194 + 20*np.sin(th*5), 128 + 16*np.sin(th*5)], -1)
+        col = np.where((d < .90)[..., None], iris, col)
+        col = np.where(((d < .60) & (d > .52))[..., None], (120, 98, 48), col)
+        col = np.where((d < .52)[..., None], (12, 13, 13), col)
+        col = np.where((np.hypot(a + .26*r, b - .28*r) < .17*r)[..., None], (240, 245, 240), col)
+        return rgba(col, d < 1)
     return f
 
-def lining(rgb):
-    """Mouth lining, trimmed to the outline of the lips."""
-    base = flat(rgb)
-    def f(P, *_):
-        px = base(P); t = P[...,2] - Z0; w = half_width(t, mouth(t))
-        px[..., :3] *= (1 - .55*step(3, 9.4, t))[..., None]
-        px[..., 3] = np.where(np.abs(P[...,0]) < w * .9, 255, 0); return px
-    return f
-def cut(paint, t0, shrink=1.):
-    """Paint trimmed to the body's cross-section at t0."""
-    def f(P, part=None):
-        px = paint(P, part); y = P[...,1] - Y0
-        ok = (np.abs(P[...,0]) < half_width(t0, y) * shrink) & (y < top(t0)*shrink) & (y > bot(t0)*shrink)
-        px[..., 3] = np.minimum(px[..., 3], np.where(ok, 255, 0)); return px
-    return f
-def web(sign):
-    """Skin at the corner of the mouth; half hangs from the head, half stands on the jaw."""
-    def f(P, *_):
-        t, y = P[...,2] - Z0, P[...,1] - Y0
-        a, b = 9.5 - t, y + 2.5; r = np.hypot(a, b); ang = np.degrees(np.arctan2(b, a)) - 19
-        ok = (r < 4.3 - .04*np.abs(ang)) & (ang*sign > -4) & (ang*sign < 25)
-        col = mix(np.zeros(t.shape + (3,)) + (150, 92, 84), (92, 44, 44), 1 - step(1, 4.5, r))
-        col = col * rays(r * .8, .85)[..., None]
-        return np.dstack([col, np.where(ok, 255., 0.)])
-    return f
-
-def eye(centre, e1, e2, r):
-    def f(P, *_):
-        a, b = (P - centre) @ e1, (P - centre) @ e2
-        d = np.hypot(a, b) / r
-        col = np.zeros(d.shape + (3,)) + (30, 32, 22)
-        iris = np.stack([196 + 34*np.sin(np.arctan2(b, a)*5), 146 + 24*np.sin(np.arctan2(b, a)*5), np.full(d.shape, 52.)], -1)
-        col = np.where((d < .86)[..., None], iris, col)
-        col = np.where((d < .84)[..., None] & (d > .72)[..., None], (142, 92, 34), col)
-        pupil = np.hypot(a*.88 + .03, b) / r < .54
-        col = np.where(pupil[..., None], (10, 11, 12), col)
-        glint = np.hypot(np.abs(a) - .30*r*1.0, b - .30*r) / r < .15
-        glint &= a < 0
-        col = np.where(glint[..., None], (240, 246, 240), col)
-        return np.dstack([col, np.where(d < 1, 255., 0.)])
-    return f
+# mouth lining
+def palate(P):
+    t, y = ty(P); s = np.clip(t / 6.5, 0, 1); x = P[...,0]
+    col = mix(solid(t.shape, (238, 234, 226)), (206, 184, 174), step(.45, .95, s))
+    arch = (np.abs(x) > .45) & (np.abs(x) < half_width(t, mouth(t)) * .72) & (s > .36) & (s < .86)
+    stripe = np.sin((s*LIP_L + np.abs(x)*.55) * 6.4) > .15
+    col = np.where((arch & stripe)[..., None], (176, 24, 26), col)                               # gill arches
+    col = mix(col, (70, 18, 20), (1 - step(.25, .55, np.abs(x) / 2.0)) * step(.52, .66, s) * (1 - step(.92, 1, s)))
+    return rgba(col, np.abs(x) < half_width(t, mouth(t)) * .95)
+def jaw_floor(P):
+    t, y = ty(P); s = np.clip(t / 6.5, 0, 1); x = np.abs(P[...,0]); w = half_width(t, mouth(t))
+    col = mix(solid(t.shape, (176, 172, 164)), (112, 106, 102), step(.2, .9, s))
+    col = mix(col, (160, 128, 120), (1 - step(.7, 1.2, x)) * step(.28, .42, s) * .8)              # tongue
+    col = mix(col, (128, 134, 130), step(.72, .92, x / w) * .7)
+    return rgba(col, x < w * .84)
 
 # fins -------------------------------------------------------------------
-def rays(k, dark=.72):
+FIN, RAY, FIN_PALE = (150, 159, 140), (92, 102, 88), (198, 203, 184)
+def rays(col, k, depth=.75, w=.55):
     f = np.abs((k % 1) - .5) * 2
-    return 1 - (1 - dark) * step(.62, .95, f)
-
-def dorsal(P, *_):
-    t, y = P[...,2] - Z0, P[...,1] - Y0
-    h = y - top(t)
-    k = (t - 14.2) / 1.05
-    env = np.interp(t, [14.2,15,17,19.5,22,24.2,24.9], [1.2,2.5,3.7,3.9,3.0,1.6,1.1])
-    f = (k - h*.16) % 1
-    env = env - 1.05 * np.sin(np.pi*np.clip(f,0,1)) ** .8 * step(.8, 2.2, env)      # membrane dips between spines
-    a = (h < env) & (t > 14.1) & (t < 25)
-    col = np.zeros(t.shape + (3,)) + (98, 108, 56)
-    col = mix(col, (150, 152, 92), step(.2, 3.4, h) * .55)
-    col = mix(col, (52, 60, 32), step(.55, .72, noise(t*1.5, h*1.5)) * .55)
-    spine = np.minimum(f, 1 - f) < .13
-    col = np.where(spine[..., None], (186, 184, 128), col)
-    return np.dstack([col, np.where(a, 255., 0.)])
-
-def soft_dorsal(P, *_):
-    t, y = P[...,2] - Z0, P[...,1] - Y0
-    h = y - top(t)
-    tt = t - h*.42                                                         # swept back
-    env = np.interp(tt, [24.7,25.4,26.8,28.4,30.2,31.6,32.4], [1.7,4.0,5.3,5.2,4.2,2.6,.6])
-    a = (h < env) & (tt > 24.7) & (tt < 32.4)
-    col = np.zeros(t.shape + (3,)) + (92, 104, 52)
-    col = mix(col, (146, 150, 88), step(.5, 5, h) * .6)
-    col = mix(col, (46, 54, 30), step(.52, .66, noise(t*1.7 + 4, h*1.7)) * .6)
-    col = col * rays(tt*1.55)[..., None]
-    return np.dstack([col, np.where(a, 255., 0.)])
-
-def anal(P, *_):
-    t, y = P[...,2] - Z0, P[...,1] - Y0
-    h = bot(t) - y
-    tt = t - h*.42
-    env = np.interp(tt, [25.9,26.5,27.8,29.3,31.0,32.2], [1.2,3.2,4.5,4.3,2.8,.6])
-    a = (h < env) & (tt > 25.9) & (tt < 32.2)
-    col = np.zeros(t.shape + (3,)) + (128, 132, 78)
-    col = mix(col, (196, 190, 138), step(.5, 4.4, h) * .7)
-    col = mix(col, (74, 80, 44), step(.60, .72, noise(t*1.7 + 9, h*1.7)) * .4)
-    col = col * rays(tt*1.55, .78)[..., None]
-    return np.dstack([col, np.where(a, 255., 0.)])
-
-def caudal(P, *_):
-    t, y = P[...,2] - Z0, P[...,1] - Y0
-    s = (t - 38.6) / 9.4; ay = np.abs(y)
-    half = np.interp(s, [0,.12,.35,.62,.85,1], [2.3,2.7,4.0,5.3,5.95,5.7])
-    rear = 47.0 + 1.05*np.clip(ay/5.2, 0, 1)**1.6                          # shallow fork
-    rear = rear - 2.4*np.clip((ay - 4.4)/1.6, 0, 1)**2                     # rounded lobes
-    a = (ay < half) & (t < rear) & (t > 38.3)
-    k = (y / (2.0 + np.maximum(t - 38.6, 0)*.42)) * 5.5
-    col = np.zeros(t.shape + (3,)) + (98, 108, 56)
-    col = mix(col, (140, 144, 82), step(.15, .8, s) * .6)
-    col = mix(col, (46, 54, 30), step(.50, .66, noise(t*1.4 + 31, y*1.4)) * .55)
-    col = mix(col, DARK, (1 - step(39.2, 41.2, t + ay*.35)) * .75)         # dark base bar
-    col = col * rays(k, .74)[..., None]
-    col = mix(col, (44, 50, 28), step(rear - 1.1, rear - .1, t) * .5)
-    return np.dstack([col, np.where(a, 255., 0.)])
-
-def fan(root, e_len, e_wid, length, width, tint, tip, spot):
-    def f(P, *_):
+    return mix(col, RAY, step(w, 1.05, f) * depth)
+def inside(t, y, poly):
+    """Even-odd test against an outline."""
+    ok = np.zeros(t.shape, bool); n = len(poly)
+    for i in range(n):
+        (x0, y0), (x1, y1) = poly[i], poly[(i+1) % n]
+        if y0 == y1: continue
+        hit = ((y0 > y) != (y1 > y)) & (t < (x1 - x0) * (y - y0) / (y1 - y0) + x0); ok ^= hit
+    return ok
+DORSAL = [(16.5,5),(16.7,8.0),(18.3,10.6),(20.0,11.15),(22.3,11.0),(24.4,9.9),(24.75,8.0),(24.75,5)]
+SOFT = [(24.9,5),(25.0,7.6),(26.4,9.2),(28.2,10.35),(30.6,10.25),(32.9,9.45),(34.6,7.9),(35.3,6.35),(34.4,5.0),(33.5,3.6),(33.0,2.4),(26,2.4)]
+ANAL = [(28.2,-4),(28.4,-6.6),(30.2,-8.2),(31.9,-8.95),(33.7,-7.95),(34.7,-6.4),(35.0,-5.2),(34.1,-3.9),(33.4,-2.6),(33.0,-1.4),(29,-1.4)]
+CAUDAL = [(38.2,-2.0),(39.2,-2.75),(41.8,-3.9),(44.8,-5.2),(47.5,-6.05),(48.0,-5.9),(47.7,-3.9),(46.7,-1.5),(45.9,.45),
+          (46.7,2.4),(47.6,4.8),(47.9,6.8),(47.4,7.0),(44.6,6.1),(41.6,4.7),(39.2,3.5),(38.2,2.9)]
+def dorsal(P):
+    t, y = ty(P); h = y - top(t); k = (t - 16.7 - h*.22) / .92
+    col = mix(solid(t.shape, FIN), FIN_PALE, step(.3, 3.2, h) * .55)
+    col = mix(col, (84, 94, 80), step(.5, .7, noise(t*1.6, h*1.3)) * .40)
+    col = rays(col, k, .80)
+    f = (k + .5) % 1
+    return rgba(col, inside(t, y + .32*np.sin(f*math.pi), DORSAL))
+def soft_dorsal(P):
+    t, y = ty(P); h = y - top(t); k = (t - h*.60) / .80
+    col = mix(solid(t.shape, FIN), FIN_PALE, step(.6, 4.6, h) * .60)
+    col = mix(col, (84, 94, 80), step(.52, .7, noise(t*1.5 + 4, h*1.5)) * .35)
+    return rgba(rays(col, k, .85), inside(t, y, SOFT))
+def anal(P):
+    t, y = ty(P); h = bot(t) - y; k = (t - h*.60) / .80
+    col = mix(solid(t.shape, (160, 166, 150)), (202, 204, 188), step(.4, 4, h) * .7)
+    return rgba(rays(col, k, .62), inside(t, y, ANAL))
+def caudal(P):
+    t, y = ty(P); c = .45; s = (t - 38.4) / 9.5
+    k = (y - c) / (2.2 + np.maximum(t - 38.4, 0)*.44) * 7
+    col = mix(solid(t.shape, (128, 137, 122)), (188, 192, 178), step(.05, .7, s))
+    col = rays(col, k, .78, .45)
+    col = mix(col, DARK, (1 - step(38.8, 40.6, t + np.abs(y - c)*.2)) * .55)
+    return rgba(col, inside(t, y, CAUDAL))
+def fan(root, e_len, e_wid, length, width, base, tip):
+    def f(P):
         a = (P - root) @ e_len / length; b = (P - root) @ e_wid / width
-        half = .16 + .36*np.sin(np.clip(a, 0, 1)*np.pi*.62)
-        lim = 1 - .9*np.clip(np.abs(b) - .12, 0, 1)**1.5
-        ok = (np.abs(b) < half) & (a < lim) & (a > -.02)
-        col = mix(np.zeros(a.shape + (3,)) + tint, tip, step(.15, 1, a) * .8)
-        col = mix(col, (70, 78, 42), step(.6, .75, noise(a*7 + spot, b*7)) * .3)
-        col = col * rays(b / (.25 + .75*np.clip(a, 0, 1)) * 6 + .5, .76)[..., None]
-        return np.dstack([col, np.where(ok, 255., 0.)])
+        half = .20 + .34*np.sin(np.clip(a, 0, 1)*np.pi*.60); lim = 1 - .75*np.clip(np.abs(b) - .16, 0, 1)**1.4
+        col = mix(solid(a.shape, base), tip, step(.12, .38, a))
+        ray = rays(col, b / (.25 + .75*np.clip(a, 0, 1)) * 6 + .5, .80, .40)
+        return rgba(np.where((a > .2)[..., None], ray, col), (np.abs(b) < half) & (a < lim) & (a > -.03))
     return f
 
-# ---------------------------------------------------------------- atlas
-class Atlas:
-    """Cells are laid out in rows inside a block (so a block still looks like an
-    unrolled piece of fish); blocks are then packed together."""
-    def __init__(self): self.blocks = []; self.begin()
-    def begin(self):
-        self.cells = []; self.blocks.append(self.cells); self.x = self.y = self.h = 0
-    def newline(self): self.y += self.h; self.x = self.h = 0
-    def place(self, pixels):
-        h, w = pixels.shape[:2]
-        if self.x + w > TEX_W: self.newline()
-        cell = dict(x=self.x, y=self.y, w=w, h=h, px=pixels, faces=[]); self.cells.append(cell)
-        self.x += w; self.h = max(self.h, h); return cell
-    def pack(self):
-        img = np.zeros((TEX_H, TEX_W, 4), np.uint8); used = np.zeros((TEX_H, TEX_W), bool); low = 0
-        size = lambda b: (max(c['y'] + c['h'] for c in b), max(c['x'] + c['w'] for c in b))
-        for b in sorted(filter(None, self.blocks), key=lambda b: -size(b)[0] * size(b)[1]):
-            mask = np.zeros(size(b), bool)
-            for c in b: mask[c['y']:c['y']+c['h'], c['x']:c['x']+c['w']] = True
-            h, w = mask.shape
-            spot = next(((x, y) for y in range(TEX_H - h + 1) for x in range(TEX_W - w + 1)
-                         if not (used[y:y+h, x:x+w] & mask).any()), None)
-            if spot is None: raise SystemExit('texture full')
-            x, y = spot; low = max(low, y + h)
-            for dy in (-1, 0, 1):                       # one clear texel round every block
-                for dx in (-1, 0, 1):
-                    ys, xs = np.nonzero(mask); ys, xs = ys + y + dy, xs + x + dx
-                    k = (ys >= 0) & (xs >= 0) & (ys < TEX_H) & (xs < TEX_W); used[ys[k], xs[k]] = True
-            for c in b:
-                u, v = x + c['x'], y + c['y']; img[v:v+c['h'], u:u+c['w']] = c['px']
-                for face, flip in c['faces']:
-                    e = .02                         # stay clear of the neighbouring cell
-                    face['uv'] = [round(u + (c['w'] - e if flip else e), 2), round(v + e, 2)]
-                    face['uv_size'] = [round((-1 if flip else 1) * (c['w'] - 2*e), 2), round(c['h'] - 2*e, 2)]
-        return img, low
-atlas = Atlas()
-
-# ---------------------------------------------------------------- bones and plates
-bones, order = {}, []
-def bone(name, parent, pivot):
-    bones[name] = dict(name=name, parent=parent, pivot=np.array(pivot, float), cubes=[]); order.append(name)
-
-def unit(v): return v / np.linalg.norm(v)
-def euler_zyx(R):
-    if abs(R[2,0]) > .99999:                        # straight sideways: x and z turn the same axis, use z
-        return [0., -90. * np.sign(R[2,0]), math.degrees(math.atan2(-R[0,1], R[1,1]))]
-    return [math.degrees(math.atan2(R[2,1], R[2,2])), math.degrees(math.asin(max(-1, min(1, -R[2,0])))),
-            math.degrees(math.atan2(R[1,0], R[0,0]))]
-
-def emit(name, c, up, n, w, h, cell, flip, double):
-    lz = -n; lx = np.cross(up, lz); ex, ey, ez = euler_zyx(np.column_stack([lx, up, lz]))
-    r = lambda q: [round(float(i), 3) + 0.0 for i in q]
-    cube = {'origin': r([-c[0] - w/2, c[1] - h/2, c[2]]), 'size': r([w, h, 0]), 'pivot': r([-c[0], c[1], c[2]]),
-            'rotation': r([-ex, -ey, ez]), 'uv': {'north': {}}}
-    cell['faces'].append((cube['uv']['north'], flip))
-    if double: cube['uv']['south'] = {}; cell['faces'].append((cube['uv']['south'], not flip))
-    bones[name]['cubes'].append(cube)
-
-def plate(name, c, up, n, w, h, paint, part=None, mirror=None, double=False, px=PX):
-    """One flat piece. `mirror` names the bone that gets its reflection (same texels)."""
-    n = unit(n); up = unit(up - n * (up @ n)); lx = np.cross(up, -n)
-    cw, ch = max(2, round(w * px)), max(2, round(h * px))
-    ii, jj = np.meshgrid((np.arange(cw) + .5) / cw, (np.arange(ch) + .5) / ch)
-    P = c + (-(ii - .5) * w)[..., None] * lx + (-(jj - .5) * h)[..., None] * up
-    rgba = paint(P, part) if part else paint(P)
-    if double: atlas.begin()                        # see-through edges get a clear border
-    cell = atlas.place(np.clip(rgba, 0, 255).astype(np.uint8))
-    emit(name, c, up, n, w, h, cell, False, double)
-    if double: atlas.begin()
-    if mirror:
-        M = np.array([-1, 1, 1])
-        emit(mirror, c*M, up*M, n*M, w, h, cell, True, double)
-
-def patch(name, q, paint, part, mirror=None, grow=(0, 0), lift=0., inward=False, px=PX):
-    """Plate over a surface quad q = [front-top, rear-top, front-low, rear-low]."""
-    ft, rt, fl, rl = q
-    e1 = unit((rt + rl) - (ft + fl)); e2 = (ft + rt) - (fl + rl)
-    n = np.cross(e2, e1); n = unit(n)
-    if n[0] < 0: n = -n
-    up = unit(e2 - n*(e2 @ n)); e1 = unit(e1 - up*(e1 @ up))
-    c = (ft + rt + fl + rl) / 4
-    s1 = [(p - c) @ e1 for p in q]; s2 = [(p - c) @ up for p in q]
-    lo, hi = (s1[0] + s1[2])/2 - .07 - grow[0], (s1[1] + s1[3])/2 + .07 + grow[1]
-    w = hi - lo; h = max(s2[0] - s2[2], s2[1] - s2[3]) + .10
-    c = c + e1*(lo + hi)/2 + up*((s2[0]+s2[1]+s2[2]+s2[3])/4) + n*lift
-    plate(name, c, up, -n if inward else n, w, h, paint, part, mirror, px=px)
-
-def tube(name, ts, phis, paint, part, ends=(0, 0), lift=0., mirror=None, inward=False, px=PX):
-    """Skin between stations ts. phis(t) gives the facet edges from top to bottom."""
-    atlas.begin()
-    for i in range(len(phis(ts[0])) - 1):
-        for j in range(len(ts) - 1):
-            a, b = ts[j], ts[j+1]; pa, pb = phis(a), phis(b)
-            q = [ring(a, pa[i]), ring(b, pb[i]), ring(a, pa[i+1]), ring(b, pb[i+1])]
-            patch(name, q, paint, part, mirror or name,
-                  (ends[0] if j == 0 else 0, ends[1] if j == len(ts) - 2 else 0), lift, inward, px)
-        atlas.newline()
-    atlas.begin()
-
-def at(t, y=0., x=0.): return [x, Y0 + y, Z0 + t]
-
-bone('root', None, [0, Y0, 0])
-bone('body', 'root', at(15.5))
-bone('head', 'body', at(14))
-bone('jaw', 'head', at(9.2, -2.7))
-bone('maxilla_r', 'head', at(1.6, .5, 1.6)); bone('maxilla_l', 'head', at(1.6, .5, -1.6))
-bone('gill_r', 'head', at(8.9, -.5, 3.6));   bone('gill_l', 'head', at(8.9, -.5, -3.6))
-JOINTS = [14, 19.5, 24.5, 28.7, 32.4, 35.7, 38.8]
-parent = 'body'
-for k, t in enumerate(JOINTS[1:-1], 1):
-    bone(f'spine{k}', parent, at(t)); parent = f'spine{k}'
-bone('tail', parent, at(38.8)); bone('tail_tip', 'tail', at(43.4))
+# ---------------------------------------------------------------- bones
+M.bone('root', None, at(20))
+M.bone('body', 'root', at(15.5)); M.bone('head', 'body', at(14.2)); M.bone('jaw', 'head', at(*HINGE))
+for s, x in (('_r', 1), ('_l', -1)):
+    M.bone('maxilla' + s, 'head', at(LIP_A[0], LIP_A[1], 1.5*x)); M.bone('gill' + s, 'head', at(9.1, -1.5, 4.1*x))
+JOINTS = [14.4, 19.5, 24.75, 28.9, 32.5, 35.8, 39.0]
 SEG = ['body', 'spine1', 'spine2', 'spine3', 'spine4', 'spine5']
+for name, parent, t in zip(SEG[1:], SEG, JOINTS[1:]): M.bone(name, parent, at(t, .4))
+M.bone('tail', 'spine5', at(39.0, .4)); M.bone('tail_tip', 'tail', at(43.6, .4))
 
-# trunk: 8 facets a side
-N = 8
-full = lambda t: np.linspace(0, math.pi, N + 1)
+full = lambda t: np.linspace(0, math.pi, 9)
 for name, a, b in zip(SEG, JOINTS, JOINTS[1:]):
-    k = max(2, round((b - a) / 1.75))
-    tube(name, np.linspace(a, b, k + 1), full, skin, 'body', (1.0 if name == 'body' else .6, .8))
-patch('spine5', [ring(38.8, 0), ring(40.4, 0) - [0,.9,0], ring(38.8, math.pi/2), ring(40.4, math.pi/2)], skin, 'body', 'spine5')
-patch('spine5', [ring(38.8, math.pi/2), ring(40.4, math.pi/2), ring(38.8, math.pi), ring(40.4, math.pi) + [0,.9,0]], skin, 'body', 'spine5')
-atlas.begin()
+    M.tube(name, ring, np.linspace(a, b, max(2, round((b - a) / 1.75)) + 1), full, skin('body'), (1.0 if name == 'body' else .6, .8))
+for lo, hi in ((0, math.pi/2), (math.pi/2, math.pi)):
+    M.patch('spine5', [ring(39.0, lo), ring(40.6, lo) - [0, .9*(lo == 0), 0], ring(39.0, hi), ring(40.6, hi) + [0, .9*(lo > 0), 0]], skin('body'), 'spine5')
 
-# head: above the lips in front, whole ring behind the mouth
-upper = lambda t: np.linspace(0, phi_at(t, float(mouth(t))), 6)
-lower = lambda t: np.linspace(phi_at(t, float(mouth(t))), math.pi, 5)
-tube('head', [.35, 1.2, 2.4, 3.9, 5.6, 7.4, 9.0], upper, skin, 'head', (0, .5))
-tube('head', [9.0, 10.8, 12.4], full, skin, 'head', (.1, .1))
-tube('head', [12.4, 14.0], full, lambda P, _: np.where(((P[...,2] - Z0 < gill_edge(P[...,1] - Y0) - .7) & (np.abs(P[...,1] - Y0 + 1) < 3.6))[..., None],
-                                                      skin(P, 'under'), skin(P, 'head')), 'head', (.1, 1.2))
-plate('head', np.array(at(.36, .45)), np.array([0,1.,0]), np.array([0,0,-1.]), 2.8, 1.1, cut(skin, .36), 'head')
-tube('jaw', [.05, 1.0, 2.3, 4.0, 6.0, 8.0, 9.6], lower, skin, 'jaw', (0, .9))
-plate('jaw', np.array(at(.06, -.25)), np.array([0,1.,0]), np.array([0,0,-1.]), 2.2, .8, cut(skin, .06), 'jaw')
-atlas.begin()
-
-# mouth lining: roof, floor, gullet
-roof, floor_, gullet = lining((198, 148, 130)), lining((160, 112, 100)), flat((66, 26, 28), 10)
-for a, b in ((.4, 3), (3, 6), (6, 9.5)):
-    for nm, dy, sgn, paint in (('head', .02, -1, roof), ('jaw', -.02, 1, floor_)):
-        ca, cb = np.array(at(a, float(mouth(a)) + dy)), np.array(at(b, float(mouth(b)) + dy))
+upper = lambda t: np.linspace(0, phi_at(t, float(mouth(t))), 7)
+lower = lambda t: np.linspace(phi_at(t, float(mouth(t))), math.pi, 4)
+def cut(paint, t0, shrink=1.):
+    def f(P):
+        px = paint(P); y = P[...,1] - Y0
+        px[..., 3] = np.minimum(px[..., 3], np.where((np.abs(P[...,0]) < half_width(t0, y)*shrink) & (y < top(t0)) & (y > bot(t0)), 255, 0)); return px
+    return f
+M.tube('head', ring, [.12, .7, 1.6, 2.8, 4.2, 5.4, 6.4], upper, skin('head'), (0, .4))
+M.tube('head', ring, [6.4, 8.0, 9.8, 11.4], full, skin('head'), (.1, .1))
+M.tube('head', ring, [11.4, 12.9, 14.3], full, skin('under'), (.1, 1.2))
+M.plate('head', at(.13, -.1), [0,1,0], [0,0,-1], 2.6, 1.0, cut(skin('head'), .13))
+M.tube('jaw', ring, [.0, .7, 1.7, 3.0, 4.4, 5.6, 6.9], lower, skin('jaw'), (0, .9), lined=True)
+M.plate('jaw', at(.01, -.7), [0,1,0], [0,0,-1], 2.0, .8, cut(skin('jaw'), .01))
+M.atlas.begin()
+for a, b in ((.15, 2.3), (2.3, 4.4), (4.4, 6.6)):
+    for nm, dy, sgn, paint in (('head', .03, -1, palate), ('jaw', -.38, 1, jaw_floor)):
+        b = min(b, 5.9) if nm == 'jaw' else b
+        ca, cb = at(a, float(mouth(a)) + dy), at(b, float(mouth(b)) + dy)
         d = unit(cb - ca); n = np.cross(d, [1., 0, 0]); n = n * sgn * np.sign(n[1])
-        plate(nm, (ca + cb)/2, d, n, 2 * float(max(wid(a), wid(b))), np.linalg.norm(cb - ca) + .1, paint, px=3)
-plate('head', np.array(at(9.6, -.2)), np.array([0,1.,0]), np.array([0,0,-1.]), 7.6, 10, cut(gullet, 9.4, .88), px=2)
-for nm, sgn in (('head', -1), ('jaw', 1)):
-    c = np.array([2.05, Y0 - 1.6 + sgn*.7, Z0 + 7.2])
-    plate(nm, c, np.array([-.22*sgn, 1., 0]), np.array([1., .22*sgn, .22]), 5.2, 3.8, web(sgn), None, nm, True, px=4)
-atlas.begin()
+        M.plate(nm, (ca + cb)/2, d, n, 2 * float(max(wid(a), wid(b))), np.linalg.norm(cb - ca) + .1, paint, px=4)
+M.atlas.begin()
+# lip leaf, bent once so it follows the head
+def lip_point(s, v):
+    t, y = LIP_A + LIP_D*s*LIP_L + LIP_N*v
+    p = ring(max(t, .15), phi_at(max(t, .15), max(y, float(bot(max(t, .15))) * .98))); p[1], p[2] = y + Y0, t + Z0
+    p[0] = max(p[0], float(wid(max(t, .15))) * .80); return p
+cuts = [0, .22, .5, 1.0]
+for a, b in zip(cuts, cuts[1:]):
+    M.patch('maxilla_r', [lip_point(a, 1.15), lip_point(b, 1.15), lip_point(a, -.82), lip_point(b, -.82)], maxilla, 'maxilla_l', (.02, .02), .20, 5.6)
+c = at(3.7, -1.2, 2.0); n = unit(np.array([1., .10, -.24]))
+M.plate('maxilla_r', c, [0,1,0], n, 7.2, 9.2, cheek_skin, 'maxilla_l', True, 5)
+M.tube('gill_r', ring, [8.6, 10.2, 11.8, 13.4, 15.0], lambda t: np.linspace(.27*math.pi, .90*math.pi, 7), skin('gill'), lift=.14, mirror='gill_l')
 
-# upper lip bone, gill plates, eyes
-for a, b in ((.9, 3), (3, 5.2), (5.2, 7.4), (7.4, 9.9)):
-    q = []
-    for dy in (1.05, -.65):
-        for t in (a, b):
-            y = float(mouth(min(t, 9.6))) + dy
-            q.append(ring(t, phi_at(t, y)))
-    patch('maxilla_r', q, maxilla, None and '' or 'm', 'maxilla_l', (.05, .05), .16)
-band = lambda t: np.linspace(.27*math.pi, .86*math.pi, 6)
-tube('gill_r', [8.5, 10.1, 11.7, 13.3, 14.9], band, skin, 'gill', (0, 0), .14, 'gill_l')
-atlas.begin()
 pt = phi_at(EYE[0], EYE[1]); c = ring(EYE[0], pt)
-du = ring(EYE[0], pt - .05) - ring(EYE[0], pt + .05); dt = ring(EYE[0] + .1, pt) - ring(EYE[0] - .1, pt)
-n = unit(np.cross(du, dt)); n = n if n[0] > 0 else -n
-n = unit(n + [.55, -.12, 0]); up = unit(np.array([0, 1., 0]) - n*n[1]); fw = np.cross(up, n)
-fw = fw if fw[2] > 0 else -fw
-socket = lambda P, _: np.dstack([np.zeros(P.shape[:2] + (3,)) + (44, 50, 28), np.where(np.hypot((P - c) @ fw, (P - c) @ up) < EYE[2]*1.12, 255., 0.)])
-plate('head', c + n*.10, up, n, 2.9, 2.9, socket, 's', 'head', px=6)
-plate('head', c + n*.24, up, n, 2.6, 2.6, eye(c, fw, up, EYE[2]), 'e', 'head', px=8)
-lens = lambda P, _: np.dstack([np.zeros(P.shape[:2] + (3,)) + np.where((np.hypot((P-c)@fw + .22, (P-c)@up - .26) < .17)[..., None], (238,244,240), (10,11,12)),
-                               np.where(np.hypot((P - c) @ fw, (P - c) @ up) < .64, 255., 0.)])
-plate('head', c + n*.36, up, n, 1.4, 1.4, lens, 'l', 'head', px=8)
-atlas.begin()
+n = unit(np.cross(ring(EYE[0], pt - .05) - ring(EYE[0], pt + .05), ring(EYE[0] + .1, pt) - ring(EYE[0] - .1, pt))); n = n * np.sign(n[0])
+n = unit(n + [.45, -.10, 0]); up = unit(np.array([0, 1., 0]) - n*n[1]); fw = np.cross(up, n); fw = fw * np.sign(fw[2]); r = EYE[2]
+disc = lambda rgb, rad: (lambda P: rgba(solid(P.shape[:2], rgb), np.hypot((P - c) @ fw, (P - c) @ up) < rad))
+M.plate('head', c + n*.10, up, n, 2.5, 2.5, disc((52, 60, 50), r*1.16), 'head', px=6)
+M.plate('head', c + n*.26, up, n, 2.2, 2.2, eye(c, fw, up, r), 'head', px=9)
+M.plate('head', c + n*.42, up, n, 1.2, 1.2, lambda P: np.where((np.hypot((P-c)@fw + .26*r, (P-c)@up - .28*r) < .17*r)[..., None], (240,245,240,255.), disc((12,13,13), .50*r)(P)), 'head', px=9)
+M.atlas.begin()
 
-# midline fins, cut at the joints so they bend without gaps
-def upright(name, t0, t1, y0, y1, paint):
-    plate(name, np.array(at((t0 + t1)/2, (y0 + y1)/2)), np.array([0,1.,0]), np.array([1.,0,0]), t1 - t0, y1 - y0, paint, double=True)
-def fin(prefix, paint, a, b, ylo, yhi, base):
-    cuts = [a] + [t for t in JOINTS if a < t < b] + [b]; made = []
+FINS = {}
+def fin(prefix, paint, a, b, ylo, yhi, anchor):
+    cuts = [a] + [t for t in JOINTS if a < t < b] + [b]; FINS[prefix] = []
     for i, (p, q) in enumerate(zip(cuts, cuts[1:]), 1):
         owner = [s for s, j0, j1 in zip(SEG, JOINTS, JOINTS[1:]) if j0 <= (p+q)/2 < j1][0]
-        nm = f'{prefix}{i}'; m = (p + q)/2
-        lo, hi = ylo(p, q), yhi(p, q)
-        bone(nm, owner, at(m, lo if base is top else hi)); upright(nm, p, q, lo, hi, paint); made.append(nm)
-    return made
-FINS = {
- 'dorsal': fin('dorsal', dorsal, 14.1, 24.8, lambda p,q: float(min(top(p), top(q))) - .7, lambda p,q: float(max(top(p), top(q), top((p+q)/2))) + 4.0, top),
- 'soft':   fin('soft_dorsal', soft_dorsal, 24.8, 34.6, lambda p,q: float(min(top(p), top(q))) - .7, lambda p,q: float(max(top(p), top(q))) + 5.0, top),
- 'anal':   fin('anal', anal, 26.0, 34.0, lambda p,q: float(min(bot(p), bot(q))) - 4.2, lambda p,q: float(max(bot(p), bot(q))) + .7, bot)}
-atlas.begin()
-upright('tail', 38.4, 43.4, -5.2, 5.2, caudal); upright('tail_tip', 43.4, 48.2, -6.1, 6.1, caudal)
+        lo, hi = ylo(p, q), yhi(p, q); nm = f'{prefix}{i}'
+        M.bone(nm, owner, at((p+q)/2, lo if anchor == 'low' else hi)); M.upright(nm, p, q, lo, hi, paint, Z0, Y0); FINS[prefix].append(nm)
+low = lambda p, q: float(min(top(p), top(q))) - .8
+fin('dorsal', dorsal, 16.5, 24.75, low, lambda p, q: 11.4, 'low')
+fin('soft_dorsal', soft_dorsal, 24.75, 35.4, low, lambda p, q: 10.5 if p < 32 else 9.9, 'low')
+fin('anal', anal, 28.2, 35.1, lambda p, q: -9.1, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
+M.upright('tail', 38.2, 43.6, -4.9, 5.8, caudal, Z0, Y0); M.upright('tail_tip', 43.6, 48.2, -6.2, 7.1, caudal, Z0, Y0)
 
-def paired(name, t, y, x, direction, wide, length, width, tint, tip, spot):
-    root_pt = np.array(at(t, y, x)); d = unit(np.array(direction, float)); w = np.array(wide, float); w = unit(w - d*(w @ d))
-    bone(name + '_r', 'body', root_pt); bone(name + '_l', 'body', root_pt * [-1, 1, 1])
-    plate(name + '_r', root_pt + d*length*.48, w, np.cross(d, w), length*1.04, width, fan(root_pt, d, w, length, width, tint, tip, spot), None, name + '_l', True)
-paired('pectoral', 14.9, -2.3, 4.25, (.62, -.18, 1), (.1, 1, .12), 6.4, 4.4, (152,150,84), (196,192,134), 2)
-paired('pelvic', 15.6, -6.05, 1.35, (.34, -.52, 1), (.75, 1, .3), 5.4, 3.4, (188,182,126), (230,224,184), 21)
+def paired(name, root, direction, wide, length, width, base, tip):
+    d = unit(np.array(direction, float)); w = np.array(wide, float); w = unit(w - d*(w @ d))
+    M.bone(name + '_r', 'body', root); M.bone(name + '_l', 'body', root * MIRROR)
+    M.plate(name + '_r', root + d*length*.48, w, np.cross(d, w), length*1.04, width, fan(root, d, w, length, width, base, tip), name + '_l', True)
+paired('pectoral', at(15.6, -3.2, 4.72), (.42, .26, 1), (.12, 1, -.2), 6.0, 4.3, (212, 211, 194), (158, 166, 152))
+paired('pelvic', at(15.2, -7.0, 1.5), (.30, -.80, 1), (.6, .8, .6), 5.0, 3.2, (196, 197, 180), (146, 154, 142))
 
 # ---------------------------------------------------------------- animation
+A = {}
 S = lambda amp, hz, ph=0, bias=0: (f'{bias} + ' if bias else '') + f'math.sin(query.anim_time * {round(hz*360, 3)} - {ph}) * {amp}'
 SPINE = ['spine1', 'spine2', 'spine3', 'spine4', 'spine5', 'tail', 'tail_tip']
 def rot(x=0, y=0, z=0): return {'rotation': [x, y, z]}
@@ -497,106 +305,129 @@ def wave(hz, amps, lag, head=0., body=0.):
     a = {'body': rot(y=S(body, hz, 0)), 'head': rot(y=S(head, hz, 150))}
     for i, (b, amp) in enumerate(zip(SPINE, amps)): a[b] = rot(y=S(amp, hz, round(lag*(i + 1), 1)))
     return a
-def fins(out, dorsal_h, soft_h=None, anal_h=None):
-    for k, h in (('dorsal', dorsal_h), ('soft', soft_h or 1), ('anal', anal_h or 1)):
+def fins(out, spiny, soft=1, rear=1):
+    for k, h in (('dorsal', spiny), ('soft_dorsal', soft), ('anal', rear)):
         for b in FINS[k]: out[b] = {'scale': [1, h, 1]}
 def pair(out, name, x=0, y=0, z=0):
     """Left and right together; positive y swings the free edge away from the body."""
     neg = lambda e: f'-({e})' if isinstance(e, str) else -e
     out[name + '_r'] = rot(x, neg(y), neg(z)); out[name + '_l'] = rot(x, y, z)
-def breathe(out, hz, jaw, gill):
-    out['jaw'] = rot(x=S(jaw, hz, 0, jaw)); pair(out, 'gill', y=S(gill, hz, 120, gill))
-    pair(out, 'maxilla', x=S(-jaw*.35, hz, 0, -jaw*.35))
-def keys(d, comps):
-    """{time: value} per axis triple, smoothed."""
-    return {f'{t:g}': {'post': v if isinstance(v, list) else comps(v), 'lerp_mode': 'catmullrom'} for t, v in d.items()}
+def gape(out, jaw, gill):
+    """jaw and gill are (swing, hz, phase, rest) or a fixed angle. The upper lip swings forward with the jaw."""
+    e = lambda v, k=1.: S(round(v[0]*k, 2), v[1], v[2], round(v[3]*k, 2)) if isinstance(v, tuple) else round(v*k, 2)
+    out['jaw'] = rot(x=e(jaw)); pair(out, 'maxilla', x=e(jaw, -.54)); pair(out, 'gill', y=e(gill))
+def keys(d, comps): return {f'{t:g}': {'post': v if isinstance(v, list) else comps(v), 'lerp_mode': 'catmullrom'} for t, v in d.items()}
 yaw, pitch = (lambda v: [0, v, 0]), (lambda v: [v, 0, 0])
 
-A = {}
 # hovering in place
-a = wave(.55, [1.2, 1.8, 2.6, 3.4, 4.2, 7, 9], 42, .8, .6); breathe(a, .8, 2.6, 3.2)
+a = wave(.55, [1.2, 1.8, 2.6, 3.4, 4.2, 7, 9], 42, .8, .6); gape(a, (2.6, .8, 0, 2.6), (2.6, .8, 120, 2.6))
 a['root'] = {'rotation': [S(1.4, .23), 0, S(1.2, .31, 40)], 'position': [0, S(.35, .27, 60), 0]}
-pair(a, 'pectoral', x=S(10, .95, 70), y=S(26, .95, 0, 14), z=S(12, .95, 40)); pair(a, 'pelvic', y=S(7, .5, 0, 4))
-fins(a, .62, S(.04, .55, 90, .94), 1); A['idle'] = (a, None)
+pair(a, 'pectoral', x=S(10, .95, 70), y=S(24, .95, 0, 16), z=S(12, .95, 40)); pair(a, 'pelvic', y=S(7, .5, 0, 4))
+fins(a, .62, S(.04, .55, 90, .94)); A['idle'] = (a, None)
 # cruising
-a = wave(1.15, [2, 3.2, 4.6, 6, 7, 11, 12], 38, 2.6, 2.2); breathe(a, .9, 1.6, 2.2)
+a = wave(1.15, [2, 3.2, 4.6, 6, 7, 11, 12], 38, 2.6, 2.2); gape(a, (1.4, .9, 0, 1.4), (1.8, .9, 120, 1.8))
 a['root'] = {'rotation': [0, 0, S(1.6, 1.15, 30)], 'position': [S(.35, 1.15, 90), 0, 0]}
-pair(a, 'pectoral', y=S(6, .6, 0, -10)); pair(a, 'pelvic', y=-4)
-fins(a, .45, .85, .92); A['swim'] = (a, None)
+pair(a, 'pectoral', y=S(6, .6, 0, -8)); pair(a, 'pelvic', y=-4); fins(a, .45, .85, .92); A['swim'] = (a, None)
 # full speed
-a = wave(3.3, [3.5, 5.5, 7.5, 9, 10, 15, 16], 36, 4.5, 3.6)
-a['jaw'] = rot(x=2); a['root'] = {'rotation': [0, 0, S(3, 3.3, 30)], 'position': [S(.6, 3.3, 90), 0, 0]}
-pair(a, 'pectoral', y=-28); pair(a, 'pelvic', x=14, y=-9); fins(a, .22, .62, .7); A['burst'] = (a, None)
-# turning: the whole spine curls, outer pectoral opens; game code sets v.turn (-1..1)
+a = wave(3.3, [3.5, 5.5, 7.5, 9, 10, 15, 16], 36, 4.5, 3.6); gape(a, 2, 1)
+a['root'] = {'rotation': [0, 0, S(3, 3.3, 30)], 'position': [S(.6, 3.3, 90), 0, 0]}
+pair(a, 'pectoral', y=-20); pair(a, 'pelvic', x=26, y=-9); fins(a, .22, .62, .7); A['burst'] = (a, None)
+# turning: the whole spine curls. variable.turn (-1..1) comes from the client entity file
 a = {}; T = 'variable.turn'
-for b, k in zip(['head', 'body'] + SPINE, [-9, 0, 5, 7, 8, 8, 8, 9, 8]):
-    i = SPINE.index(b) if b in SPINE else 0
-    a[b] = rot(y=f'{T} * {k} + math.sin(query.anim_time * 432 - {38*(i+1)}) * {round(1 + i*1.1, 1)}')
-a['root'] = rot(z=f'{T} * 14'); breathe(a, .9, 1.6, 2.2)
-a['pectoral_r'] = rot(y=f'-8 - {T} * 20'); a['pectoral_l'] = rot(y=f'8 - {T} * 20')
-fins(a, .9, 1, 1); A['turn'] = (a, None)
-# stalking a lure: nose level, brakes on, everything flared
-a = wave(.85, [1.4, 2, 2.8, 3.6, 4.4, 8, 10], 44, 1.2, .8); breathe(a, 1.5, 3.4, 5)
+for b, k in zip(['head', 'body'] + SPINE, [-9, 0, 5, 7, 8, 8, 8, 9, 8]): a[b] = rot(y=f'{T} * {k}')
+a['root'] = rot(z=f'{T} * 14')
+a['pectoral_r'] = rot(y=f'-8 - {T} * 20'); a['pectoral_l'] = rot(y=f'8 - {T} * 20'); A['turn'] = (a, None)
+# stalking a lure: nose down a touch, brakes on, everything flared
+a = wave(.85, [1.4, 2, 2.8, 3.6, 4.4, 8, 10], 44, 1.2, .8); gape(a, (3, 1.5, 0, 4), (4, 1.5, 120, 4))
 a['root'] = {'rotation': [S(2.5, .4, 0, 5), S(4, .33), 0], 'position': [0, S(.3, .5), S(1.3, .4, 90)]}
-pair(a, 'pectoral', x=S(14, 1.9, 70), y=S(24, 1.9, 0, 34), z=S(14, 1.9, 40)); pair(a, 'pelvic', y=S(6, 1, 0, 14))
-fins(a, 1, 1, 1); A['stalk'] = (a, None)
+pair(a, 'pectoral', x=S(14, 1.9, 70), y=S(24, 1.9, 0, 34), z=S(14, 1.9, 40)); pair(a, 'pelvic', y=S(6, 1, 0, 14)); fins(a, 1); A['stalk'] = (a, None)
 # the bite: S-coil, vacuum gape with gills thrown open, clamp, turn away
 K = [0, .16, .27, .36, .46, .62, .85, 1.1]
 a = {b: {'rotation': keys(dict(zip(K, v)), yaw)} for b, v in {
-    'head': [0, -7, 4, 0, -5, 8, -3, 0], 'spine1': [0, 8, -4, 2, 6, -4, 2, 0], 'spine2': [0, 12, -7, 3, 9, -6, 3, 0],
-    'spine3': [0, 8, -12, 2, 12, -9, 4, 0], 'spine4': [0, -8, -12, 10, 12, -12, 5, 0], 'spine5': [0, -16, -6, 16, 8, -13, 5, 0],
+    'spine1': [0, 8, -4, 2, 6, -4, 2, 0], 'spine2': [0, 12, -7, 3, 9, -6, 3, 0], 'spine3': [0, 8, -12, 2, 12, -9, 4, 0],
+    'spine4': [0, -8, -12, 10, 12, -12, 5, 0], 'spine5': [0, -16, -6, 16, 8, -13, 5, 0],
     'tail': [0, -24, 10, 22, -10, -14, 7, 0], 'tail_tip': [0, -22, 24, 14, -20, -8, 7, 0]}.items()}
-a['head']['rotation'] = keys({0:[0,0,0], .16:[3,-7,0], .27:[-13,4,0], .36:[-15,0,0], .46:[4,-5,0], .62:[2,8,0], .85:[0,-3,0], 1.1:[0,0,0]}, yaw)
-a['jaw'] = {'rotation': keys({0:0, .16:3, .25:44, .35:50, .44:4, .52:9, .62:1, 1.1:0}, pitch)}
+a['head'] = {'rotation': keys({0:[0,0,0], .16:[3,-7,0], .27:[-13,4,0], .36:[-15,0,0], .46:[4,-5,0], .62:[2,8,0], .85:[0,-3,0], 1.1:[0,0,0]}, yaw)}
+gapes = {0:0, .16:4, .25:62, .36:74, .45:6, .54:14, .64:2, 1.1:0}
+a['jaw'] = {'rotation': keys(gapes, pitch)}
 for s, g in (('_r', -1), ('_l', 1)):
-    a['maxilla' + s] = {'rotation': keys({0:0, .16:-1, .25:-16, .35:-19, .44:-2, 1.1:0}, pitch)}
-    a['gill' + s] = {'rotation': keys({0:0, .16:0, .27:10, .37:32, .50:20, .66:5, 1.1:0}, lambda v, g=g: [0, v*g, 0])}
-    a['pectoral' + s] = {'rotation': keys({0:0, .14:40, .28:-26, .44:38, .7:20, 1.1:0}, lambda v, g=g: [0, v*g, 0])}
+    a['maxilla' + s] = {'rotation': keys({t: round(-v*.54, 1) for t, v in gapes.items()}, pitch)}
+    a['gill' + s] = {'rotation': keys({0:0, .16:0, .27:9, .38:27, .50:17, .66:4, 1.1:0}, lambda v, g=g: [0, v*g, 0])}
+    a['pectoral' + s] = {'rotation': keys({0:0, .14:40, .28:-18, .44:38, .7:20, 1.1:0}, lambda v, g=g: [0, v*g, 0])}
 a['root'] = {'rotation': keys({0:[0,0,0], .16:[4,0,0], .3:[-9,0,0], .46:[2,0,10], .7:[3,0,-6], 1.1:[0,0,0]}, yaw)}
-fins(a, 1, 1, 1); A['strike'] = (a, 1.1)
+fins(a, 1); A['strike'] = (a, 1.1)
 # hooked, pulling against the line
-a = wave(2.3, [5, 7, 8, 9, 9, 13, 14], 40, 13, 7)
+a = wave(2.3, [5, 7, 8, 9, 9, 13, 14], 40, 13, 7); gape(a, (7, 2.3, 0, 30), (5, 2.3, 90, 9))
 a['head'] = rot(x='-4 + math.sin(query.anim_time * 1490) * 3', y='math.sin(query.anim_time * 828 - 150) * 15 + math.sin(query.anim_time * 2050) * 4', z=S(7, 2.3, 60))
-a['jaw'] = rot(x=S(5, 2.3, 0, 17)); pair(a, 'maxilla', x=S(-3, 2.3, 0, -10)); pair(a, 'gill', y=S(5, 2.3, 90, 9))
 a['root'] = {'rotation': [S(8, .7, 0, 4), S(9, .9), S(14, 1.15, 30)], 'position': [S(1, 1.1), S(.8, .9), 0]}
-pair(a, 'pectoral', x=S(12, 2.3), y=S(22, 2.3, 0, 26)); pair(a, 'pelvic', y=12); fins(a, 1, 1, 1); A['fight'] = (a, None)
+pair(a, 'pectoral', x=S(12, 2.3), y=S(22, 2.3, 0, 26)); pair(a, 'pelvic', y=12); fins(a, 1); A['fight'] = (a, None)
 # airborne head shake
-a = wave(3.6, [8, 10, 11, 11, 10, 14, 14], 34, 20, 10)
-a['head'] = rot(x=-9, y=S(22, 3.6, 150), z=S(9, 3.6, 90)); a['jaw'] = rot(x=S(6, 3.6, 0, 42)); pair(a, 'maxilla', x=-17)
-pair(a, 'gill', y=S(8, 3.6, 40, 24)); a['root'] = rot(z=S(22, 1.8))
-pair(a, 'pectoral', y=S(18, 3.6, 0, 38)); pair(a, 'pelvic', y=20); fins(a, 1, 1, 1); A['jump'] = (a, None)
+a = wave(3.6, [8, 10, 11, 11, 10, 14, 14], 34, 20, 10); gape(a, (7, 3.6, 0, 66), (7, 3.6, 40, 21))
+a['head'] = rot(x=-9, y=S(22, 3.6, 150), z=S(9, 3.6, 90)); a['root'] = rot(z=S(22, 1.8))
+pair(a, 'pectoral', y=S(18, 3.6, 0, 38)); pair(a, 'pelvic', y=20); fins(a, 1); A['jump'] = (a, None)
 # out of water, on its side: slaps in bursts, then gasps
 gate = 'math.clamp(math.sin(query.anim_time * 150) * 3, 0.06, 1)'
-a = {}
-for b, k, ph in zip(['head'] + SPINE, [-9, 8, 10, 10, 9, 8, 10, 10], [0, 10, 25, 40, 60, 80, 105, 130]):
-    a[b] = rot(y=f'math.sin(query.anim_time * 1150 - {ph}) * {k} * {gate}')
-a['root'] = {'rotation': [0, 0, f'86 + math.sin(query.anim_time * 1150) * 5 * {gate}'], 'position': [0, f'-2.9 + math.abs(math.sin(query.anim_time * 575)) * 2.2 * {gate}', 0]}
-a['jaw'] = rot(x=S(9, .8, 0, 13)); pair(a, 'gill', y=S(9, .8, 90, 10)); pair(a, 'maxilla', x=-6)
-pair(a, 'pectoral', y=6); fins(a, .7, .9, .9); A['flop'] = (a, None)
+def thrash(ks, phs, hz, gate):
+    return {b: rot(y=f'math.sin(query.anim_time * {hz} - {ph}) * {k} * {gate}') for b, k, ph in zip(['head'] + SPINE, ks, phs)}
+a = thrash([-9, 8, 10, 10, 9, 8, 10, 10], [0, 10, 25, 40, 60, 80, 105, 130], 1150, gate)
+a['root'] = {'rotation': [0, 0, f'86 + math.sin(query.anim_time * 1150) * 5 * {gate}'], 'position': [0, f'-3.3 + math.abs(math.sin(query.anim_time * 575)) * 2.2 * {gate}', 0]}
+gape(a, (10, .8, 0, 20), (7, .8, 90, 9)); pair(a, 'pectoral', y=6); fins(a, .7, .9, .9); A['flop'] = (a, None)
+GAPE = 46                                            # how far the thumb pulls the jaw down
+# held up by the lower lip: hangs, sways, and every few seconds kicks
+gate = 'math.clamp(math.sin(query.anim_time * 97) * 4 - 2.4, 0.05, 1)'
+a = thrash([-5, 8, 11, 12, 11, 10, 14, 15], [0, 12, 30, 50, 72, 96, 125, 155], 980, gate)
+for b, k, ph in zip(SPINE, [.8, 1, 1.2, 1.4, 1.6, 2.4, 3], [0, 12, 24, 36, 48, 60, 80]):
+    a[b]['rotation'][1] += f' + math.sin(query.anim_time * 118 - {ph}) * {k}'
+gape(a, (3.5, .7, 0, GAPE), (6, .7, 100, 9))
+a['root'] = {'rotation': [S(1.6, .27), S(3, .21, 50), f'math.sin(query.anim_time * 980 - 40) * 4 * {gate}']}
+pair(a, 'pectoral', y=S(9, .7, 60, 20)); pair(a, 'pelvic', y=10); fins(a, .8, .95, .95); A['held'] = (a, None)
 
-# ---------------------------------------------------------------- write
-image, rows = atlas.pack()
-def dump(path, data):
-    path = os.path.join(OUT, path); os.makedirs(os.path.dirname(path), exist_ok=True)
-    txt = json.dumps(data, separators=(',', ':')).replace('{"origin"', '\n{"origin"').replace('{"name"', '\n\n{"name"')
-    txt = txt.replace('"animation.', '\n\n"animation.')
-    open(path, 'w').write(txt + '\n')
-
-out_bones = []
-for nm in order:
-    b = bones[nm]; p = b['pivot']
-    o = {'name': nm, 'pivot': [round(-float(p[0]), 3) + 0., round(float(p[1]), 3), round(float(p[2]), 3)]}
-    if b['parent']: o['parent'] = b['parent']
-    if b['cubes']: o['cubes'] = b['cubes']
-    out_bones.append(o)
-dump('models/entity/largemouth_bass.geo.json', {'format_version': '1.16.0', 'minecraft:geometry': [{
-    'description': {'identifier': 'geometry.largemouth_bass', 'texture_width': TEX_W, 'texture_height': TEX_H,
-                    'visible_bounds_width': 5, 'visible_bounds_height': 3, 'visible_bounds_offset': [0, .5, 0]}, 'bones': out_bones}]})
-anims = {}
+# ---------------------------------------------------------------- held in the hand
+# The hand bone meets the model at y 24. In first person the arm is parked at a fixed
+# angle, and the camera looks along +Z of that space; both views below are worked
+# back from where the fish should appear.
+_h = M.bones['jaw']['pivot']; GRIP = _h + matrix([GAPE, 0, 0]) @ (at(1.0, -1.6) - _h)      # inside the lower lip
+UPRIGHT = facing([.10, 1, .06], [-.97, .1, .24])     # belly toward the hand
+LEN = 'variable.length'                              # pixels, nose to tail, as held
+def by_length(where, *a):
+    """The pose with each offset written as a line through two fish lengths."""
+    lo, hi = (hold(*a, where(n)) for n in (10., 20.)); out = {'rotation': lo[0], 'position': [], 'scale': [f'{LEN} / 48'] * 3}
+    for p, q in zip(lo[1], hi[1]): out['position'].append(f'{p - (q - p):.2f} + {LEN} * {(q - p) / 10:.3f}')
+    return out
+LIP = lambda n: [3.4 + n*.10, EYE_Y - .4 + n*.40, -10.0 - n*.55]
+FP = by_length(LIP, *FIRST_PERSON, UPRIGHT)
+ARM_FP = by_length(LIP, *FIRST_PERSON, facing([-.80, .50, -.33], [.2, 1, .35])); ARM_FP['scale'] = [.62, .62, .8]
+TP_ARM = [-78, -14, 0]
+TP = by_length(lambda n: [6.0, 27.0, -12.2], TP_ARM, [0, 0, 0], np.eye(3), facing([0, 1, 0], [.5, 0, -.86]))
+ANIMS = {}
 for nm, (b, length) in A.items():
-    d = {'loop': True} if length is None else {'animation_length': length}
-    d['bones'] = b; anims['animation.largemouth_bass.' + nm] = d
-dump('animations/largemouth_bass.animation.json', {'format_version': '1.8.0', 'animations': anims})
-p = os.path.join(OUT, 'textures/entity'); os.makedirs(p, exist_ok=True)
-Image.fromarray(image).save(os.path.join(p, 'largemouth_bass.png'))
-print('pieces', sum(len(b['cubes']) for b in bones.values()), 'bones', len(order), 'texture rows used', rows, '/', TEX_H)
+    ANIMS['animation.largemouth_bass.' + nm] = {**({'loop': True} if length is None else {'animation_length': length}), 'bones': b}
+ANIMS['animation.largemouth_bass.tilt'] = {'loop': True, 'bones': {'root': rot('variable.pitch')}}
+ANIMS['animation.largemouth_bass.hold_first_person'] = {'loop': True, 'bones': {'grip': FP, 'glove': ARM_FP}}
+ANIMS['animation.largemouth_bass.hold_third_person'] = {'loop': True, 'bones': {'grip': TP, 'glove': {'scale': [0, 0, 0]}}}
+ANIMS['animation.largemouth_bass.player_lift'] = {'loop': True, 'bones': {
+    'rightarm': rot(*[f'variable.is_first_person ? 0 : {v}' for v in (TP_ARM[0] + 18, TP_ARM[1], 0)])}}
+
+# A fishing glove and sleeve, seen in first person only: the arm runs along +Z from the lip.
+M.bone('glove', None, GRIP)
+def cloth(rgb, seam=None):
+    def f(P):
+        q = P - GRIP; k = noise(q[...,2]*3 + q[...,0]*4, q[...,1]*4 + q[...,2]); col = solid(k.shape, rgb) * (1 + (k - .5)*.22)[..., None]
+        if seam: col = np.where((np.abs(q[...,2] - seam[0]) < seam[1])[..., None], seam[2], col)
+        return rgba(col, np.ones(k.shape, bool))
+    return f
+g = lambda c, *size, paint: M.box('glove', GRIP + np.array(c, float), *size, paint, px=1.6)
+BLACK, GREY, NAVY = cloth((46, 50, 54)), cloth((92, 98, 102)), cloth((52, 82, 104), (11.2, .8, (222, 224, 214)))
+g([0, -.6, 4.2], 3.8, 4.2, 4.6, paint=BLACK); g([0, -.6, 8.0], 3.4, 3.8, 3.2, paint=GREY); g([0, -.6, 20.4], 4.5, 4.8, 22, paint=NAVY)
+g([0, 1.35, .9], 1.5, 1.1, 3.8, paint=BLACK); g([0, .5, -.9], 1.4, 1.9, 1.0, paint=GREY)                      # thumb over the lip
+for x in (-1.35, -.45, .45, 1.35): g([x, -2.15, .8], .82, 1.2, 3.4, paint=BLACK)                                # fingers under the chin
+
+if __name__ == '__main__':
+    img, used = M.atlas.pack()
+    wrap = [{'name': 'hand', 'pivot': [0, 24, 0], 'binding': 'query.item_slot_to_bone_name(context.item_slot)'}, {'name': 'grip', 'parent': 'hand', 'pivot': [0, 24, 0]}]
+    held = M.geometry('geometry.largemouth_bass_held', (0, 24 - GRIP[1], -GRIP[2]), wrap, (6, 6, [0, 1, 0]))
+    next(b for b in held['bones'] if b['name'] == 'glove')['parent'] = 'hand'
+    write_geo('models/entity/largemouth_bass.geo.json', M.geometry('geometry.largemouth_bass', skip=('glove',)), held)
+    write_json('animations/largemouth_bass.animation.json', {'format_version': '1.8.0', 'animations': ANIMS})
+    write_png('textures/entity/largemouth_bass.png', img)
+    print('pieces', M.pieces(), 'bones', len(M.bones), 'texture rows', used, '/', M.tex[1], '| FP', FP['rotation'], FP['position'])

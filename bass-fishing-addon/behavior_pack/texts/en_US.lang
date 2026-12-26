@@ -1,0 +1,14 @@
+entity.bass:largemouth.name=Largemouth Bass
+item.spawn_egg.entity.bass:largemouth.name=ไข่เกิด Largemouth Bass
+entity.bass:lure.name=เหยื่อปลอม
+item.bass:rod=คันเบ็ดตีเหยื่อปลอม
+item.bass:lure_popper=เหยื่อ Popper
+item.bass:lure_minnow=เหยื่อ Minnow
+item.bass:lure_grub=เหยื่อ Grub
+item.bass:feed=อาหารปลา
+item.bass:catch_1=Largemouth Bass
+item.bass:catch_2=Largemouth Bass
+item.bass:catch_3=Largemouth Bass
+item.bass:catch_4=Largemouth Bass
+item.bass:catch_5=Largemouth Bass
+item.bass:catch_6=Largemouth Bass

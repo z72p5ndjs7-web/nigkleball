@@ -1,0 +1,4 @@
+{ "format_version": 2,
+  "header": { "name": "Bass Fishing test pack", "description": "Simulated anglers. Never shipped.", "uuid": "6c1d0a52-2f4e-4c1b-9a57-0d8a4f0c7e11", "version": [1, 0, 0], "min_engine_version": [1, 26, 70] },
+  "modules": [{ "type": "script", "language": "javascript", "entry": "scripts/main.js", "uuid": "b7f3a3c4-51d0-4f7e-8b8a-6f1f3f0f2a22", "version": [1, 0, 0] }],
+  "dependencies": [{ "module_name": "@minecraft/server", "version": "2.13.0-beta" }, { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }] }

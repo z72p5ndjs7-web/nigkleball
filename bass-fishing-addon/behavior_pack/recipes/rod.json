@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shaped":{"description":{"identifier":"bass:rod"},"tags":["crafting_table"],"unlock":[{"item":"minecraft:stick"}],"pattern":["  S"," ST","SIT"],"key":{"S":{"item":"minecraft:stick"},"T":{"item":"minecraft:string"},"I":{"item":"minecraft:iron_ingot"}},"result":{"item":"bass:rod","count":1}}}

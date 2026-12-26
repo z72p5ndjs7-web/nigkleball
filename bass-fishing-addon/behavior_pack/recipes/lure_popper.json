@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shapeless":{"description":{"identifier":"bass:lure_popper"},"tags":["crafting_table"],"unlock":[{"item":"minecraft:iron_nugget"}],"ingredients":[{"item":"minecraft:iron_nugget"},{"item":"minecraft:feather"},{"item":"minecraft:red_dye"},{"tag":"minecraft:planks"}],"result":{"item":"bass:lure_popper","count":1}}}

@@ -1,0 +1,13 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:largemouth","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/largemouth_bass"},"geometry":{"default":"geometry.largemouth_bass"},"animations":{"idle":
+"animation.largemouth_bass.idle","swim":
+"animation.largemouth_bass.swim","burst":
+"animation.largemouth_bass.burst","turn":
+"animation.largemouth_bass.turn","stalk":
+"animation.largemouth_bass.stalk","strike":
+"animation.largemouth_bass.strike","fight":
+"animation.largemouth_bass.fight","jump":
+"animation.largemouth_bass.jump","flop":
+"animation.largemouth_bass.flop","tilt":
+"animation.largemouth_bass.tilt","state":
+"controller.animation.largemouth_bass.state"},"scripts":{"scale":"(query.property('bass:cm') < 25 ? query.property('bass:cm') * 0.024 : 0.6 + (query.property('bass:cm') - 25) * 0.0175) / 3.0","initialize":["variable.turn = 0;","variable.pitch = 0;","variable.move = 0;"],"pre_animation":["variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.10);","variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);","variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.10);"],"animate":["state",{"turn":"query.is_in_water"},{"tilt":"query.is_in_water || query.property('bass:state') == 5"}]},"render_controllers":[
+"controller.render.bass"],"spawn_egg":{"base_color":"#4B5A3C","overlay_color":"#DDDCC4"}}}}
