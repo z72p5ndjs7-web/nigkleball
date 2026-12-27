@@ -3,7 +3,7 @@
 import json, os, subprocess, uuid
 from plates import ROOT, RP, write_json
 BP = os.path.join(ROOT, 'behavior_pack')
-VERSION, ENGINE = [1, 2, 1], [1, 26, 70]
+VERSION, ENGINE = [1, 3, 0], [1, 26, 70]
 uid = lambda k: str(uuid.uuid5(uuid.NAMESPACE_URL, 'bass-fishing-addon/' + k))
 bp = lambda path, data: write_json(path, data, BP)
 

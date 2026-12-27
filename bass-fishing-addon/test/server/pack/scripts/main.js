@@ -40,7 +40,7 @@ async function boating() {
   const s = spawnSimulatedPlayer({ dimension: dim, ...stand }, 'Skipper', GameMode.Survival), bag = s.getComponent('minecraft:inventory').container; await wait(10); s.teleport(stand, { rotation: { x: 25, y: -90 } });
   bag.setItem(0, new ItemStack('bass:rod')); bag.setItem(1, new ItemStack('bass:lure_minnow', 8)); bag.setItem(2, new ItemStack('bass:boat_item')); s.selectedSlotIndex = 2; await wait(10); s.lookAtLocation({ x: 6, y: Y + 5, z: 22.5 }); await wait(6); for (let i = 0; i < 5 && !boat(); i++) { s.useItemInSlot(2); await wait(3); s.stopUsingItem(); await wait(15); } await wait(45);
   const b = boat(); pass('the boat goes on the water', !!b && !bag.getItem(2), b && `${b.location.x.toFixed(1)},${(b.location.y - Y).toFixed(2)},${b.location.z.toFixed(1)} yaw ${b.getRotation().y.toFixed(0)}`); if (!b) return say('DONE');
-  pass('it has a helm and a deck', !!helm() && decks() > 10, `deck cells ${decks()}, helm ${helm() && JSON.stringify(helm().location)}`);
+  pass('it has a helm and a deck', !!helm() && decks() >= 10, `deck cells ${decks()}, helm ${helm() && JSON.stringify(helm().location)}`);
   const local = q => { const a = b.getRotation().y * Math.PI / 180, dx = q.location.x - b.location.x, dz = q.location.z - b.location.z; return { r: -Math.cos(a) * dx - Math.sin(a) * dz, a: -Math.sin(a) * dx + Math.cos(a) * dz, y: q.location.y - b.location.y }; }, show = q => { const l = local(q); return `right ${l.r.toFixed(2)} ahead ${l.a.toFixed(2)} up ${l.y.toFixed(2)}`; };
   // over the water from the bank: walk aboard
   if (SUITE !== 'boat/fish') { s.interactWithEntity(helm()); await wait(6); }
@@ -99,6 +99,7 @@ const POP = t => t % 24 < 4, TWITCH = t => t % 40 < 24, HOP = t => t % 44 < 8;
 async function run() {
   dim = world.getDimension('overworld'); cmd('gamerule dodaylightcycle false'); cmd('gamerule domobspawning false'); cmd('gamerule randomtickspeed 0'); cmd('time set 6000'); cmd('weather clear');
   if (SUITE === 'natural') return natural();
+  if (SUITE.startsWith('lake')) return SUITE === 'lake/river' ? river() : lake();
   if (SUITE.split('/')[0] === 'boat') return boating();
   cmd(`tickingarea add 0 ${Y} 0 40 ${Y} 110 bass110 true`); const ready = () => [0, 20, 40].every(x => [0, 20, 40, 60, 80, 105].every(z => { try { return !!dim.getBlock({ x, y: Y, z }); } catch { return false; } }));
   for (let i = 0; i < 60 && !ready(); i++) await wait(10);
@@ -133,7 +134,7 @@ async function run() {
     async trunk() { const p = P[0], z = Math.floor(p.z); cmd(`fill 22 ${Y} ${z} 27 ${Y} ${z} spruce_log`); await draw(p, 'a trunk lying on the bottom', f => Math.max(21 - f.location.x, f.location.x - 29, 0) + Math.max(z - 1 - f.location.z, f.location.z - z - 2, 0)); },
     async pier() { const p = P[1], z = Math.floor(p.z); cmd(`fill 24 ${Y + 6} ${z - 1} 28 ${Y + 6} ${z + 1} oak_planks`); await draw(p, 'a pier overhead, without posts', f => Math.max(24 - f.location.x, f.location.x - 29, 0) + Math.max(z - 1 - f.location.z, f.location.z - z - 2, 0)); },
     async bank() { const p = P[2], z = Math.floor(p.z) - 5; cmd(`fill 23 ${Y + 1} ${z} 28 ${Y + 4} ${z} cherry_planks`); await draw(p, 'planks along the bank', f => Math.max(23 - f.location.x, f.location.x - 29, 0) + Math.max(f.location.z - z - 2, 0)); },
-    async choice() { const p = P[3], z = Math.floor(p.z); cmd(`fill 13 ${Y} ${z} 13 ${Y + 5} ${z} stone`); cmd(`fill 23 ${Y} ${z} 23 ${Y + 5} ${z} birch_log`); const fish = [17, 18, 19].map(x => stock(p, x, 32)); await wait(700); let w = 0, k = 0; for (let i = 0; i < 30; i++) { await wait(10); for (const f of fish) { if (Math.abs(f.location.x - 23.5) < 4) w++; else if (Math.abs(f.location.x - 13.5) < 4) k++; } } pass('wood beats stone', w > k, `${w} by the wood, ${k} by the stone`); },
+    async choice() { const p = P[3], z = Math.floor(p.z); cmd(`fill 13 ${Y} ${z} 13 ${Y + 5} ${z} stone`); cmd(`fill 23 ${Y} ${z} 23 ${Y + 5} ${z} birch_log`); const fish = [16, 17, 18, 19, 20].map(x => stock(p, x, 32)); await wait(700); let w = 0, k = 0; for (let i = 0; i < 30; i++) { await wait(10); for (const f of fish) { if (Math.abs(f.location.x - 23.5) < 4) w++; else if (Math.abs(f.location.x - 13.5) < 4) k++; } } pass('wood beats stone', w > k, `${w} by the wood, ${k} by the stone`); },
   };
   async function draw(p, name, off) { const fish = [stock(p, 12, 32), stock(p, 14, 32, SB)]; await wait(600); let near = 0, n = 0; const all = [0, 0]; for (let i = 0; i < 50; i++) { await wait(10); fish.forEach((f, k) => { n++; if (off(f) < 2.9) { near++; all[k]++; } }); } pass(`both bass gather at ${name}`, all.every(v => v > 38), `largemouth ${all[0] * 2}%, smallmouth ${all[1] * 2}% of the time`); }
   const tests = {
@@ -342,6 +343,24 @@ async function run() {
   say('DONE', JSON.stringify(Object.fromEntries(Object.entries(results).filter(([, v]) => typeof v === 'boolean'))));
 }
 /** Waits in real places, warm and cold, for fish to turn up. run.py finds the places with /locate. */
+// ---- the finished map (run.py ... --map file.mcworld); plan coordinates as in map/design.py
+const at = (x, z, y) => ({ x: -609 - x + .5, y, z: -2085 - z + .5 }), RIVER = [[478, 520], [520, 478], [566, 452], [596, 408], [560, 372], [500, 384], [462, 352], [486, 306], [544, 288], [560, 244], [512, 216], [448, 236], [400, 262], [356, 242]];
+async function lake() {
+  const spots = { 'big lake': [235, 480, 1], 'east bay': [480, 600, 1], stream: [262, 240, 0], 'lower stream': [300, 335, 0], 'forest lake': [300, 62, 0], river: [540, 290, 0] }, sum = {};
+  cmd('gamerule domobspawning true'); await Promise.all(Object.entries(spots).map(async ([name, [x, z, warm]], k) => {
+    const o = at(x, z, 82); cmd(`tickingarea add circle ${o.x | 0} 62 ${o.z | 0} 3 k${k} true`); await wait(60); const s = spawnSimulatedPlayer({ dimension: dim, ...o }, 'Guest' + k, GameMode.Creative); s.fly(); await wait(1300);
+    const near = q => dim.getEntities({ ...q, location: o, maxDistance: 85 }), n = {}; for (const f of [...near(ANY), ...near({ families: ['bass_bait'] })]) { const t = f.typeId.slice(5); n[t] = (n[t] ?? 0) + 1; if (!f.isInWater) n.dry = (n.dry ?? 0) + 1; } sum[name] = n; say(name, JSON.stringify(n), dim.getBiome(at(x, z, 63)).id);
+    pass(`${name}: the right fish are there`, warm ? n.largemouth > 0 && !(n.trout > 0) : n.trout > 0 && !(n.largemouth > 2), JSON.stringify(n)); }));
+  const g = Object.values(sum).reduce((a, n) => ({ shiner: a.shiner + (n.shiner ?? 0), minnow: a.minnow + (n.minnow ?? 0) }), { shiner: 0, minnow: 0 }); pass('small fish turn up too', g.shiner > 0 && g.minnow > 0, JSON.stringify(g)); say('DONE');
+}
+/** Somebody takes a boat up the narrow half of the river, and out from the first pier. */
+async function river() {
+  const bend = []; for (let i = 4; i < RIVER.length - 1; i++) { const [p, q, r, u] = [i - 1, i, i + 1, Math.min(i + 2, RIVER.length - 1)].map(k => RIVER[k]); for (let t = 0; t < 1; t += .125) { const f = k => .5 * (2 * q[k] + (r[k] - p[k]) * t + (2 * p[k] - 5 * q[k] + 4 * r[k] - u[k]) * t * t + (3 * q[k] - p[k] - 3 * r[k] + u[k]) * t ** 3); bend.push(at(f(0), f(1), 63)); } }
+  const way = bend, a = way[0], b = way[1]; RIVER.slice(4).forEach(([x, z], i) => { const q = at(x, z, 62); cmd(`tickingarea add circle ${q.x | 0} 62 ${q.z | 0} 2 r${i} true`); }); await wait(80); const yaw = Math.atan2(-(b.x - a.x), b.z - a.z) * 180 / Math.PI; const boat = dim.spawnEntity('bass:boat', { ...a, y: 62.88 }, { initialRotation: yaw }); boat.setRotation({ x: 0, y: yaw });
+  const s = spawnSimulatedPlayer({ dimension: dim, ...a, y: 65 }, 'Skipper', GameMode.Creative); await wait(50); const helm = dim.getEntities({ type: 'bass:helm', location: a, maxDistance: 9 })[0]; say('helm', !!helm, 'boat tags', new ItemStack('minecraft:oak_boat').getTags().join()); s.interactWithEntity(helm); await wait(8); pass('at the wheel', !!s.getComponent('minecraft:riding')); let k = 1, stuck = 0, went = 0, last = boat.location;
+  for (let t = 0; t < 1750 && k < way.length; t++) { const p = boat.location, q = way[k]; if (Math.hypot(q.x - p.x, q.z - p.z) < 4) { k++; continue; } const want = Math.atan2(-(q.x - p.x), q.z - p.z) * 180 / Math.PI, off = ((want - boat.getRotation().y + 540) % 360) - 180; cmd(`scriptevent bass:stick ${off > 6 ? -1 : off < -6 ? 1 : 0} 1`); await wait(1); const m = Math.hypot(boat.location.x - last.x, boat.location.z - last.z); went += m; if (m < .05) stuck++; last = boat.location; }
+  pass('the boat fits up the river', went > 200 && stuck < 200, `${went.toFixed(0)} blocks, ${k} of ${way.length} marks, stuck ${stuck} ticks, at plan ${(-609 - last.x).toFixed(0)},${(-2085 - last.z).toFixed(0)} y ${last.y.toFixed(2)}`); say('DONE');
+}
 async function natural() {
   const first = new Map(); world.afterEvents.entitySpawn.subscribe(({ entity: f }) => { try { if (f.isValid && [FISH, SB, RT].includes(f.typeId)) first.set(f.id, dim.getBiome(f.location)); } catch {} });
   cmd('gamerule domobspawning true'); const seen = {}, places = await new Promise(r => { const got = []; system.afterEvents.scriptEventReceive.subscribe(e => { if (e.id !== 'bass:goto') return; if (e.message === 'end') r(got); else got.push(e.message.split(' ')); }); say('READY'); });

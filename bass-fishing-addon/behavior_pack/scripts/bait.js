@@ -100,7 +100,7 @@ function chase(s, j, t) {
     const to = sub(add(j.prey.e.location, { x: 0, y: .08, z: 0 }), m), d = len(to); j.v = Math.min(.42, j.v + .09); steer(f, unit(to, Math.min(j.v, d + .05)), to, 30); if (d < 1.2) setState(f, STRIKE);
     if (d < .38) {
       const top = surfaceY(s.dim, m); if (top - m.y < 1.6) { puff(s.dim, 'bass:splash', { ...m, y: top }); sound(s.dim, 'random.splash', m, .7, .8); }
-      if (j.lucky) { drop(j.prey.e.id); j.prey.e.remove(); sound(s.dim, 'random.eat', m, .5, .8); s.eaten = (s.eaten ?? 0) + 1; } else startle(s, m, t, 3); j.mode = 'done'; j.at = t; return;
+      if (j.lucky) { drop(j.prey.e.id); j.prey.e.remove(); sound(s.dim, 'random.eat', m, .5, .8); s.eaten = (s.eaten ?? 0) + 1; } startle(s, m, t, 3); j.mode = 'done'; j.at = t; return;
     }
     if (age > 28) { j.mode = 'done'; j.at = t; } return;
   }

@@ -83,8 +83,8 @@ function* lookOver(dim, c, entry) {
   const box = new BlockVolume({ x: x0, y: y0, z: z0 }, { x: x0 + W - 1, y: y0 + H - 1, z: z0 + W - 1 }), logs = quietly(() => dim.getBlocks(box, { includeTypes: wooden() }, true)), wood = [], taken = new Set(), per = new Map(); n = 0;
   yield; for (const b of logs?.getBlockLocationIterator() ?? []) { const i = b.x - x0 + W * (b.z - z0) + UP * (b.y - y0); wood.push(i); const k = Math.floor(i % W / 5) + 9 * Math.floor(i % UP / W / 5); per.set(k, (per.get(k) ?? 0) + 1); if (++n % 60 === 0) yield; if (n > 2400) break; }
   for (const i of wood) {
-    const x = i % W, z = Math.floor(i % UP / W), good = 2.6 + Math.min(1.6, .1 * (per.get(Math.floor(x / 5) + 9 * Math.floor(z / 5)) ?? 0)); if (++n % 40 === 0) yield;
-    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); } };
+    const x = i % W, z = Math.floor(i % UP / W), good = 3.4 + Math.min(1.6, .1 * (per.get(Math.floor(x / 5) + 9 * Math.floor(z / 5)) ?? 0)); if (++n % 40 === 0) yield;
+    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); spots[spots.length - 1].share = .6; } };
     if (x > 0) put(i - 1, .5); if (x < W - 1) put(i + 1, .5); if (z > 0) put(i - W, .5); if (z < W - 1) put(i + W, .5); put(i - UP, .4); if (i >= UP && !cell[i - UP]) put(i - 2 * UP, .4);
   }
   // Anything that stands in the water: up to nine blocks across with water all round it, two high or reaching the surface.
@@ -107,7 +107,7 @@ function* lookOver(dim, c, entry) {
 function chooseHome(m, t) {
   const spots = coverNear(m.f.dimension, m.f.location, t); if (!spots) return false;
   m.look = t + (spots.length ? 600 : 150) + 200 * Math.random(); const p = m.f.location, others = [...minds.values()].filter(o => o !== m && o.home && o.f.isValid && o.f.dimension.id === m.f.dimension.id).map(o => o.home);
-  const worth = s => s.good * (.7 + .6 * Math.random()) / (1 + dist(s, p) * .12) / (1 + 1.5 * others.filter(o => dist(o, s) < 1.6).length);
+  const worth = s => s.good * (.7 + .6 * Math.random()) / (1 + dist(s, p) * .12) / (1 + (s.share ?? 1.5) * others.filter(o => dist(o, s) < 1.6).length);                 // wood is worth sharing
   const best = spots.map(s => ({ s, w: worth(s) })).sort((a, b) => b.w - a.w).map(o => o.s);
   // first whatever it can see from here, then ways round a corner
   for (const [some, straight] of /** @type {[typeof best, boolean][]} */ ([[best.slice(0, 24), true], [best.slice(0, 4), false]])) for (const s of some) {

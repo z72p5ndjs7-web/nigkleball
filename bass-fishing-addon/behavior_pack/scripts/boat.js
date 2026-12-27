@@ -65,7 +65,11 @@ world.afterEvents.playerButtonInput.subscribe(({ player, button, newButtonState 
 /** Pushes the hull along without letting it climb the bank. */
 function move(b, vx, vz) {
   const { boat, dim } = b, p = boat.location, next = { x: p.x + vx * 2, y: b.top, z: p.z + vz * 2 };
-  if (len({ x: vx, y: 0, z: vz }) > .001 && !fits(dim, next, b.yaw) && fits(dim, { ...p, y: b.top }, b.yaw)) { b.bumped = b.v > .3; b.v = 0; vx = vz = 0; }
+  if (len({ x: vx, y: 0, z: vz }) > .001 && !fits(dim, next, b.yaw) && fits(dim, { ...p, y: b.top }, b.yaw)) {
+    if (b.v > .3) b.bumped = true;                                             // a hard knock takes the way off her; otherwise she slides along the bank
+    const slide = [.45, -.45, .9, -.9].map(k => ({ x: (vx * Math.cos(k) - vz * Math.sin(k)) * Math.cos(k), z: (vx * Math.sin(k) + vz * Math.cos(k)) * Math.cos(k) })).find(q => fits(dim, { x: p.x + q.x * 2, y: b.top, z: p.z + q.z * 2 }, b.yaw));
+    if (slide && Math.abs(b.v) > .01) { vx = slide.x; vz = slide.z; b.v = b.bumped ? .12 : clamp(b.v, -.08, .16); } else { b.v = 0; vx = vz = 0; }
+  }
   else if (!fits(dim, next, b.yaw) && !fits(dim, { ...p, y: b.top }, b.yaw)) { vx *= .4; vz *= .4; }                                          // aground already: creep off
   setVelocity(boat, { x: vx, y: clamp(b.top - p.y, -.2, .2), z: vz });
   if (b.bumped) { b.bumped = false; sound(dim, 'random.break', p, .4, .6); }
@@ -75,10 +79,14 @@ function drive(b, player) {
   const most = BOAT.speed[b.gear], want = b.gear === 0 ? 0 : push.y > .2 ? most : push.y < -.2 ? -BOAT.reverse : 0;
   const rate = want > b.v ? BOAT.gain[b.gear] : b.gear === 0 || !want ? BOAT.glide : BOAT.brake; b.v += clamp(want - b.v, -rate, rate); if (!want && Math.abs(b.v) < .004) b.v = 0;
   b.steer = lerp(b.steer, clamp(-push.x, -1, 1), .16);                         // the stick reads +1 to the left
-  const bite = clamp(Math.abs(b.v) / .12, 0, 1), turn = b.steer * bite * lerp(BOAT.turn[0], BOAT.turn[1], clamp(b.v / BOAT.speed[2], 0, 1)) * Math.sign(b.v || 1), yaw = wrap(b.yaw + turn);
-  if (Math.abs(turn) > .01 && (fits(b.dim, { ...boat.location, y: b.top }, yaw) || !fits(b.dim, { ...boat.location, y: b.top }, b.yaw))) b.yaw = yaw;
+  const bite = clamp(Math.abs(b.v) / .12, b.gear && push.y ? .3 : 0, 1), turn = b.steer * bite * lerp(BOAT.turn[0], BOAT.turn[1], clamp(b.v / BOAT.speed[2], 0, 1)) * Math.sign(b.v || 1), yaw = wrap(b.yaw + turn);
+  let nudge = { x: 0, z: 0 }; const here = { ...boat.location, y: b.top };
+  if (Math.abs(turn) > .01) {
+    if (fits(b.dim, here, yaw) || !fits(b.dim, here, b.yaw)) b.yaw = yaw;
+    else for (const r of [.3, -.3]) { const q = onBoat(here, b.yaw, r, 0); if (fits(b.dim, q, yaw)) { b.yaw = yaw; nudge = { x: (q.x - here.x) * .3, z: (q.z - here.z) * .3 }; break; } }        // the stern would touch: ease off the bank first
+  }
   boat.setRotation({ x: 0, y: b.yaw });
-  const a = b.yaw * Math.PI / 180, w = b.gear === 0 && Math.abs(b.v) < .05 ? wind(t) : { x: 0, z: 0 }; move(b, -Math.sin(a) * b.v + w.x, Math.cos(a) * b.v + w.z);
+  const a = b.yaw * Math.PI / 180, w = b.gear === 0 && Math.abs(b.v) < .05 ? wind(t) : { x: 0, z: 0 }; move(b, -Math.sin(a) * b.v + w.x + nudge.x, Math.cos(a) * b.v + w.z + nudge.z);
   const speed = Math.abs(b.v);
   if (speed > .1 && t % (speed > .4 ? 2 : 5) === 0) for (const side of speed > .4 ? [-1, 1] : [t % 10 ? -.4 : .4]) puff(b.dim, 'bass:wake', onBoat({ ...boat.location, y: b.top }, b.yaw, side * .8, -3.1));
   if (b.gear && t % 12 === 0) sound(b.dim, 'minecart.base', boat.location, .18 + speed * .4, .55 + speed * 1.1);
