@@ -1,0 +1,1 @@
+{"format_version":"1.21.100","minecraft:item":{"description":{"identifier":"bass:minnow_egg","menu_category":{"category":"nature"}},"components":{"minecraft:display_name":{"value":"item.bass:minnow_egg"},"minecraft:icon":"bass_minnow_egg","minecraft:max_stack_size":64,"minecraft:interact_button":"ปล่อยฝูงปลา"}}}

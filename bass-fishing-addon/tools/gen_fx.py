@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Water splash and floating pellets, plus the fish-food icon (the other icons come from render_icons.js)."""
-import math
+import math, os
 import numpy as np
 from plates import *
 
@@ -33,10 +33,15 @@ for i in range(1, 5): write_png(f'textures/items/bass_egg_{i}.png', egg_icon(i))
 for i in range(1, 4):
     write_png(f'textures/items/bass_smallmouth_egg_{i}.png', egg_icon(i, (120, 92, 52), (226, 204, 158), (62, 46, 28), (58, 44, 28)))
     write_png(f'textures/items/bass_trout_egg_{i}.png', egg_icon(i, (178, 166, 104), (236, 232, 222), (218, 140, 134), (84, 76, 48), True))
+write_png('textures/items/bass_shiner_egg.png', egg_icon(1, (150, 124, 58), (246, 232, 170), (226, 166, 70), (74, 58, 26))); write_png('textures/items/bass_minnow_egg.png', egg_icon(1, (110, 118, 70), (238, 240, 236), (34, 40, 48), (52, 56, 40)))
 write_png('textures/particle/bass_dots.png', dots()); write_png('textures/items/bass_feed.png', feed_icon())
 particle('splash', 0, 22, {'minecraft:emitter_shape_disc': {'radius': .22, 'direction': ['(variable.particle_random_2 - 0.5) * 1.2', 2, '(variable.particle_random_3 - 0.5) * 1.2']},
     'minecraft:particle_initial_speed': '1.4 + variable.particle_random_4 * 2.2', 'minecraft:particle_lifetime_expression': {'max_lifetime': '0.35 + variable.particle_random_1 * 0.4'},
     'minecraft:particle_motion_dynamic': {'linear_acceleration': [0, -9, 0], 'linear_drag_coefficient': .4}})
 particle('pellets', 8, 9, {'minecraft:emitter_shape_disc': {'radius': .7, 'direction': 'outwards'}, 'minecraft:particle_initial_speed': .08,
     'minecraft:particle_lifetime_expression': {'max_lifetime': '1.2 + variable.particle_random_1 * 0.8'}, 'minecraft:particle_motion_dynamic': {'linear_acceleration': [0, -.12, 0], 'linear_drag_coefficient': .8}})
+os.makedirs(os.path.join(RP, 'textures/blocks'), exist_ok=True); write_png('textures/blocks/bass_nothing.png', np.zeros((16, 16, 4), np.uint8))
+particle('wake', 0, 7, {'minecraft:emitter_shape_disc': {'radius': .25, 'direction': ['(variable.particle_random_2 - 0.5) * 1.6', .9, '(variable.particle_random_3 - 0.5) * 1.6']},
+    'minecraft:particle_initial_speed': '0.9 + variable.particle_random_4 * 1.6', 'minecraft:particle_lifetime_expression': {'max_lifetime': '0.4 + variable.particle_random_1 * 0.6'},
+    'minecraft:particle_motion_dynamic': {'linear_acceleration': [0, -6, 0], 'linear_drag_coefficient': .8}})
 print('fx written')

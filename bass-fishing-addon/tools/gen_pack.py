@@ -18,8 +18,8 @@ write_json('manifest.json', {'format_version': 2, 'header': head('rp', 'Bass Fis
 
 # ---------------------------------------------------------------- the fish
 # The species and lures come straight from the script's own settings.
-FISH, LURES = json.loads(subprocess.run(['node', '--input-type=module', '-'], text=True, capture_output=True, check=True,
-    input=open(os.path.join(BP, 'scripts/config.js')).read() + '\nconsole.log(JSON.stringify([SPECIES, LURES]))').stdout)
+FISH, LURES, BAIT = json.loads(subprocess.run(['node', '--input-type=module', '-'], text=True, capture_output=True, check=True,
+    input=open(os.path.join(BP, 'scripts/config.js')).read() + '\nconsole.log(JSON.stringify([SPECIES, LURES, BAIT]))').stdout)
 KINDS = [l['key'] for l in LURES]
 short = lambda i: i.split(':')[1]
 event = lambda add=(), rem=(): {**({'add': {'component_groups': list(add)}} if add else {}), **({'remove': {'component_groups': list(rem)}} if rem else {})}
@@ -108,6 +108,57 @@ write_json('entity/lure.entity.json', {'format_version': '1.10.0', 'minecraft:cl
         'animate': ['line', 'heading'] + [{k: f"{P % 'kind'} == {i}"} for i, k in enumerate(KINDS)]},
     'render_controllers': ['controller.render.bass_lure']}}})
 
+# ---------------------------------------------------------------- small fish that swim in schools
+for K, F in BAIT['kinds'].items():
+    bp(f"entities/{F['model']}.json", {'format_version': '1.21.100', 'minecraft:entity': {'description': {'identifier': F['type'], 'is_spawnable': False, 'is_summonable': True},
+        'component_groups': {'bass:wild': {'minecraft:despawn': {'despawn_from_distance': {'min_distance': 40, 'max_distance': 64}}}, 'bass:kept': {'minecraft:persistent': {}}},
+        'components': {'minecraft:type_family': {'family': ['fish', 'bass_bait', 'mob']}, 'minecraft:collision_box': {'width': .2, 'height': .2}, 'minecraft:health': {'value': 1, 'max': 1}, 'minecraft:nameable': {},
+            'minecraft:breathable': {'total_supply': 15, 'suffocate_time': 0, 'breathes_water': True, 'breathes_air': False, 'generates_bubbles': False}, 'minecraft:physics': {}, 'minecraft:pushable': {'is_pushable': False, 'is_pushable_by_piston': True},
+            'minecraft:movement': {'value': .1}, 'minecraft:underwater_movement': {'value': .09}, 'minecraft:navigation.generic': {'can_swim': True, 'can_walk': False, 'can_sink': False}, 'minecraft:movement.sway': {'sway_amplitude': 0.0}, 'minecraft:jump.static': {},
+            'minecraft:conditional_bandwidth_optimization': {}, 'minecraft:loot': {'table': 'loot_tables/empty.json'}},
+        'events': {'minecraft:entity_spawned': event(['bass:wild']), 'bass:keep': event(['bass:kept'], ['bass:wild'])}}})
+    write_json(f"entity/{F['model']}.entity.json", {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': F['type'], 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': f"textures/entity/{F['model']}"},
+        'geometry': {'default': f"geometry.{F['model']}"}, 'animations': {k: f'animation.baitfish.{k}' for k in ('idle', 'swim', 'dart')},
+        'scripts': {'scale': f"{F['blocks']} / 3.0", 'initialize': ['variable.move = 0;', 'variable.rush = 0;'],
+            'pre_animation': ['variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.12);', 'variable.rush = math.lerp(variable.rush, math.clamp((query.ground_speed - 1.8) / 1.5, 0, 1), 0.25);'],
+            'animate': [{'idle': '1 - variable.move'}, {'swim': 'variable.move * (1 - variable.rush)'}, {'dart': 'variable.rush'}]},
+        'render_controllers': ['controller.render.bass']}}})
+
+# ---------------------------------------------------------------- the bass boat, its helm (what you tap to drive) and the unseen deck
+STILL = {'minecraft:physics': {'has_gravity': False, 'has_collision': False}, 'minecraft:pushable': {'is_pushable': False, 'is_pushable_by_piston': False}, 'minecraft:health': {'value': 20, 'max': 20},
+    'minecraft:damage_sensor': {'triggers': [{'cause': 'all', 'deals_damage': 'no'}]}, 'minecraft:breathable': {'breathes_water': True, 'breathes_air': True}, 'minecraft:fire_immune': {}, 'minecraft:persistent': {}, 'minecraft:knockback_resistance': {'value': 1.0}}
+seat = lambda right, up, ahead: {'position': [-right, up, ahead]}
+bp('entities/boat.json', {'format_version': '1.21.100', 'minecraft:entity': {'description': {'identifier': 'bass:boat', 'is_spawnable': False, 'is_summonable': True, 'properties': {
+        'bass:go': {'type': 'int', 'range': [0, 2], 'default': 0, 'client_sync': True}, 'bass:steer': rng(-1.0, 1.0)}},
+    'components': {'minecraft:type_family': {'family': ['bass_boat', 'inanimate']}, 'minecraft:collision_box': {'width': .2, 'height': .2}, **STILL,
+        # the helm and the driver share a place, then come three guests. A rider's feet hang .40 below the seat's position.
+        'minecraft:rideable': {'seat_count': 5, 'family_types': ['player', 'bass_helm'], 'interact_text': '', 'pull_in_entities': False, 'dismount_mode': 'on_top_center',
+            'seats': [seat(.6, .38, -.81), seat(.6, .38, -.81), seat(-.6, .38, -.81), seat(0, .71, 1.62), seat(0, .71, -2.15)]}}}})
+bp('entities/helm.json', {'format_version': '1.21.100', 'minecraft:entity': {'description': {'identifier': 'bass:helm', 'is_spawnable': False, 'is_summonable': True},
+    'components': {'minecraft:type_family': {'family': ['bass_helm', 'inanimate']}, 'minecraft:collision_box': {'width': .9, 'height': .75}, **STILL,
+        'minecraft:interact': {'interactions': [{'interact_text': 'action.interact.bass_drive', 'swing': False, 'cooldown': .3, 'on_interact': {'filters': {'test': 'is_family', 'subject': 'other', 'value': 'player'}, 'event': 'bass:taken', 'target': 'self'}}]}},
+    'events': {'bass:taken': {}}}})
+GO = P % 'go'
+write_json('entity/boat.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'bass:boat', 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': 'textures/entity/bass_boat'},
+    'geometry': {'default': 'geometry.bass_boat'}, 'animations': {k: f'animation.bass_boat.{k}' for k in ('drift', 'cruise', 'fast')},
+    'scripts': {'initialize': ['variable.steer = 0;', 'variable.plane = 0;', 'variable.under = 0;'],
+        'pre_animation': [f"variable.steer = math.lerp(variable.steer, {P % 'steer'}, 0.12);", f'variable.plane = math.lerp(variable.plane, {GO} == 2 ? 1 : 0, 0.04);', f'variable.under = math.lerp(variable.under, {GO} > 0 ? 1 : 0, 0.08);'],
+        'animate': [{'drift': '1 - variable.under'}, {'cruise': 'variable.under * (1 - variable.plane)'}, {'fast': 'variable.under * variable.plane'}]},
+    'render_controllers': ['controller.render.bass']}}})
+nothing = {'description': {'identifier': 'geometry.bass_nothing', 'texture_width': 16, 'texture_height': 16, 'visible_bounds_width': 1, 'visible_bounds_height': 1, 'visible_bounds_offset': [0, 0, 0]}, 'bones': [{'name': 'root', 'pivot': [0, 0, 0], 'cubes': [{'origin': [0, 0, 0], 'size': [0, 0, 0], 'uv': [0, 0]}]}]}
+write_json('models/entity/bass_nothing.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': [nothing]})
+write_json('entity/helm.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'bass:helm', 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': 'textures/entity/bass_boat'},
+    'geometry': {'default': 'geometry.bass_nothing'}, 'render_controllers': ['controller.render.bass']}}})
+# low: over the cockpit floor; otherwise level with the fishing decks
+bp('blocks/deck.json', {'format_version': '1.21.100', 'minecraft:block': {'description': {'identifier': 'bass:deck', 'menu_category': {'category': 'none'}, 'states': {'bass:low': [False, True]}},
+    'components': {'minecraft:collision_box': {'origin': [-8, 0, -8], 'size': [16, 6.8, 16]}, 'minecraft:selection_box': False, 'minecraft:light_dampening': 0, 'minecraft:destructible_by_mining': False, 'minecraft:destructible_by_explosion': False,
+        'minecraft:geometry': 'geometry.bass_nothing', 'minecraft:material_instances': {'*': {'texture': 'bass_nothing', 'render_method': 'alpha_test', 'ambient_occlusion': False, 'face_dimming': False}},
+        'minecraft:tick': {'interval_range': [60, 80], 'looping': True}, 'minecraft:loot': 'loot_tables/empty.json', 'bass:deck': {}},
+    'permutations': [{'condition': "query.block_state('bass:low') == true", 'components': {'minecraft:collision_box': {'origin': [-8, 0, -8], 'size': [16, 1, 16]}}}]}})
+bp('loot_tables/empty.json', {})
+write_json('textures/terrain_texture.json', {'resource_pack_name': 'bass', 'texture_name': 'atlas.terrain', 'padding': 8, 'num_mip_levels': 4, 'texture_data': {'bass_nothing': {'textures': 'textures/blocks/bass_nothing'}}})
+write_json('blocks.json', {'format_version': '1.21.40', 'bass:deck': {'sound': 'wood'}})
+
 # ---------------------------------------------------------------- items
 def item(name, comps, category='equipment', group=None):
     bp(f'items/{name}.json', {'format_version': '1.21.100', 'minecraft:item': {'description': {'identifier': 'bass:' + name, 'menu_category': {'category': category, **({'group': group} if group else {})}},
@@ -116,6 +167,8 @@ item('rod', {'minecraft:icon': 'bass_rod', 'minecraft:max_stack_size': 1, 'minec
     'minecraft:use_modifiers': {'use_duration': 3600, 'movement_modifier': .8}})
 for k in KINDS: item(f'lure_{k}', {'minecraft:icon': f'bass_lure_{k}', 'minecraft:max_stack_size': 16})
 item('feed', {'minecraft:icon': 'bass_feed', 'minecraft:max_stack_size': 64, 'minecraft:interact_button': 'โปรยอาหาร'}, 'nature')
+item('boat_item', {'minecraft:icon': 'bass_boat', 'minecraft:max_stack_size': 1, 'minecraft:interact_button': 'วางเรือ / เปลี่ยนความเร็ว'})
+for F in BAIT['kinds'].values(): item(short(F['egg']), {'minecraft:icon': 'bass_' + short(F['egg']), 'minecraft:max_stack_size': 64, 'minecraft:interact_button': 'ปล่อยฝูงปลา'}, 'nature')
 item('net', {'minecraft:icon': 'bass_net', 'minecraft:max_stack_size': 1, 'minecraft:hand_equipped': True, 'minecraft:interact_button': 'ตักปลา', 'minecraft:use_modifiers': {'use_duration': 3600, 'movement_modifier': .9}})
 HANDS = {}                                           # length of the fish in each held-fish item
 for K, F in FISH.items():
@@ -134,7 +187,7 @@ attachable('net', 'textures/entity/bass_net', 'geometry.bass_net', {**hold('bass
 for K, F in FISH.items():
     for i, blocks in enumerate(HANDS[K], 1):
         attachable(short(F['catch']) + str(i), f"textures/entity/{F['model']}", f"geometry.{F['model']}_held", {**hold(F['moves']), 'held': f"animation.{F['moves']}.held"}, [f'variable.length = {blocks*16/.9375:.2f};'], views + ['held'])
-ICONS = ['bass_rod', 'bass_net', 'bass_feed'] + [f'bass_lure_{k}' for k in KINDS] + ['bass_' + short(F['catch'])[:-1] for F in FISH.values()] + [f"bass_{short(F['egg'])}{i}" for F in FISH.values() for i in range(1, len(F['sizes']) + 1)]
+ICONS = [*('bass_' + short(F['egg']) for F in BAIT['kinds'].values()), 'bass_boat', 'bass_rod', 'bass_net', 'bass_feed'] + [f'bass_lure_{k}' for k in KINDS] + ['bass_' + short(F['catch'])[:-1] for F in FISH.values()] + [f"bass_{short(F['egg'])}{i}" for F in FISH.values() for i in range(1, len(F['sizes']) + 1)]
 write_json('textures/item_texture.json', {'resource_pack_name': 'bass', 'texture_name': 'atlas.items', 'texture_data': {k: {'textures': f'textures/items/{k}'} for k in ICONS}})
 
 # ---------------------------------------------------------------- recipes
@@ -144,6 +197,7 @@ def recipe(name, unlock, count=1, **body):
     bp(f'recipes/{name}.json', {'format_version': '1.20.10', f'minecraft:recipe_{kind}': {'description': {'identifier': f'bass:{name}'}, 'tags': ['crafting_table'], 'unlock': [I(unlock)], **body, 'result': {'item': 'bass:' + name.split('.')[0], 'count': count}}})
 recipe('rod', 'stick', pattern=['  S', ' ST', 'SIT'], key={'S': I('stick'), 'T': I('string'), 'I': I('iron_ingot')})
 recipe('net', 'stick', pattern=[' TT', ' TT', 'S  '], key={'S': I('stick'), 'T': I('string')})
+recipe('boat_item', 'iron_ingot', pattern=['  E', 'IBI', 'III'], key={'E': I('redstone_block'), 'I': I('iron_ingot'), 'B': {'tag': 'minecraft:boats'}})
 recipe('lure_popper', 'iron_nugget', ingredients=[I('iron_nugget'), I('feather'), I('red_dye'), {'tag': 'minecraft:planks'}])
 recipe('lure_minnow', 'iron_nugget', ingredients=[I('iron_nugget'), I('iron_nugget'), I('lapis_lazuli'), {'tag': 'minecraft:planks'}])
 recipe('lure_grub', 'iron_nugget', ingredients=[I('iron_nugget'), I('string'), I('green_dye'), I('dried_kelp')])
@@ -154,11 +208,12 @@ recipe('feed.salmon', 'wheat_seeds', 6, ingredients=[I('salmon'), I('wheat_seeds
 recipe('feed.plain', 'wheat_seeds', 3, ingredients=[I('bone_meal'), I('wheat_seeds'), I('wheat_seeds'), I('wheat_seeds')])
 
 # ---------------------------------------------------------------- texts
-lang = {'entity.bass:lure.name': 'เหยื่อปลอม', 'action.interact.bass_pickup': 'หยิบปลา', 'item.bass:rod': 'คันเบ็ดตีเหยื่อปลอม', 'item.bass:net': 'กระชอนตักปลา', 'item.bass:feed': 'อาหารปลา',
+lang = {'entity.bass:lure.name': 'เหยื่อปลอม', 'action.interact.bass_pickup': 'หยิบปลา', 'item.bass:rod': 'คันเบ็ดตีเหยื่อปลอม', 'item.bass:net': 'กระชอนตักปลา', 'item.bass:feed': 'อาหารปลา', 'item.bass:boat_item': 'Bass Boat สีดำ', 'entity.bass:boat.name': 'Bass Boat', 'entity.bass:helm.name': 'Bass Boat', 'action.interact.bass_drive': 'ขับเรือ', 'tile.bass:deck.name': 'Bass Boat',
     **{f"item.{l['id']}": 'เหยื่อ ' + l['name'][2:-2] for l in LURES}}
 for K, F in FISH.items():
     lang |= {f"entity.{F['type']}.name": F['name'], f"item.spawn_egg.entity.{F['type']}.name": f"ไข่เกิด {F['name']} (สุ่มขนาด)", **{f"item.{F['catch']}{i}": F['name'] for i in range(1, len(HANDS[K]) + 1)},
              **{f"item.{F['egg']}{i}": f"ไข่เกิด {F['name']} ตัว{z['name']} ({z['blocks']:g} บล็อก)" for i, z in enumerate(F['sizes'], 1)}}
+for F in BAIT['kinds'].values(): lang |= {f"entity.{F['type']}.name": F['name'], f"item.{F['egg']}": f"ไข่เกิดฝูง {F['name']}"}
 for base in (RP, BP):
     os.makedirs(os.path.join(base, 'texts'), exist_ok=True)
     with open(os.path.join(base, 'texts/en_US.lang'), 'w') as f: f.write(''.join(f'{k}={v}\n' for k, v in lang.items()))

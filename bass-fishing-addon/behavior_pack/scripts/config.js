@@ -41,6 +41,19 @@ export const TROUT = { deep: 4, leap: [300, 1100], rise: .37, pond: { every: 300
 // How close a person can come before fish bolt, in blocks. Fish after a lure or being fed do not mind.
 // `ashore` holds for anyone out of the water: on the bank, a pier or a boat. The rest are for people in the water.
 export const FEAR = { ashore: 1, moving: 5, still: 2.5, sneaking: 1.5 };
+// The small fish. `school` how many swim together, `deep` how far down they like to be, `most` the deepest water they care for,
+// `eaters` how keen each big fish is on them. A big fish hunts again after `appetite` ticks and catches one `success` of the time.
+// Schools turn up `from` to `to` blocks from a player, at most `most` of them at once; `regrow`: ticks until a thinned school gains a fish.
+export const BAIT = { dash: .24, notice: 10, appetite: [500, 1500], success: .55, regrow: 1200, spawn: { every: 160, tries: 40, from: 14, to: 38, most: 4 },
+  kinds: {
+    shiner: { type: 'bass:shiner', name: 'Golden Shiner', model: 'golden_shiner', egg: 'bass:shiner_egg', blocks: .17, school: [6, 9], deep: 1.8, most: 12, pace: .035, eaters: { lb: 1, sb: .6, rt: .4 } },
+    minnow: { type: 'bass:minnow', name: 'Minnow', model: 'baitfish_minnow', egg: 'bass:minnow_egg', blocks: .15, school: [7, 10], deep: .8, most: 3, pace: .04, eaters: { lb: .5, sb: 1, rt: 1 } },
+  } };
+export const readBait = id => Object.keys(BAIT.kinds).find(k => BAIT.kinds[k].egg === id);
+// The boat, in blocks per tick (x 20 = per second) for each of its three speeds: drifting, slow, flat out.
+// `gain` is how fast it picks up speed, `turn` how many degrees it comes round per tick, crawling and flat out.
+export const BOAT_ITEM = 'bass:boat_item';
+export const BOAT = { speed: [0, .25, .7], gain: [.01, .008, .010], glide: .006, brake: .016, reverse: .09, turn: [2.6, 1.5], drift: .012 };
 // `day` and `dim` (dusk to dawn) shift how well each works, but never so far that a fish's order of liking changes.
 export const LURES = [
   { id: 'bass:lure_popper', key: 'popper', name: '§cPopper§r', radius: 13, tip: 'ลอยผิวน้ำ กดเป็นจังหวะให้น้ำแตกดังป๊อป',

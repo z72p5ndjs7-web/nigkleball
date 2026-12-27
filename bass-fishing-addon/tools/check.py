@@ -7,9 +7,10 @@ BP = os.path.join(ROOT, 'behavior_pack'); bad = []; J = lambda p: json.load(open
 def need(ok, *msg):
     if not ok: bad.append(' '.join(map(str, msg)))
 
-SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', **{f'geometry.{k}': k for k in ('golden_shiner', 'baitfish_minnow', 'bass_boat')}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly')}}
+SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('golden_shiner', 'baitfish_minnow', 'bass_boat')}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly')}}
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; cubes = 0
 for n, g in geos.items():
+    if not SKIN[n]: continue
     d = g['description']; W, H = d['texture_width'], d['texture_height']; img = Image.open(f'{RP}/textures/entity/{SKIN[n]}.png'); need(img.size == (W, H), n, 'texture size', img.size); seen = set()
     alpha = img.convert('RGBA').split()[3]
     for b in g['bones']:
@@ -21,7 +22,7 @@ for n, g in geos.items():
                 need(x0 >= 0 and y0 >= 0 and x1 <= W and y1 <= H, n, b['name'], 'uv outside', f); need(alpha.crop((int(x0), int(y0), int(x1) + 1, int(y1) + 1)).getextrema()[1] > 0, n, b['name'], 'blank piece', f)
 anims = {k: v for p in every(RP, 'animations/*.json') for k, v in J(p)['animations'].items()}
 ctrl = {k: v for p in every(RP, 'animation_controllers/*.json') for k, v in J(p)['animation_controllers'].items()}; rend = {k: v for p in every(RP, 'render_controllers/*.json') for k, v in J(p)['render_controllers'].items()}
-props = {p for f in every(BP, 'entities/*.json') for p in J(f)['minecraft:entity']['description']['properties']}
+props = {p for f in every(BP, 'entities/*.json') for p in J(f)['minecraft:entity']['description'].get('properties', {})}
 
 QUERIES = set('anim_time body_y_rotation ground_speed vertical_speed yaw_speed is_in_water main_hand_item_use_duration is_item_name_any item_slot_to_bone_name property'.split())
 MATHS = set('abs atan2 clamp cos lerp lerprotate max min sin'.split())
@@ -40,14 +41,14 @@ def walk(o, f):
 PLAYER = set('root waist body head hat helmet cape jacket cloak rightarm leftarm rightsleeve leftsleeve rightleg leftleg rightpants leftpants rightboot leftboot rightitem leftitem'.split())
 used = set()
 for p in every(RP, 'entity/*.json') + every(RP, 'attachables/*.json'):
-    D = J(p); D = (D.get('minecraft:client_entity') or D['minecraft:attachable'])['description']; who = os.path.basename(p); S = D['scripts']; known = set(re.findall(r'variable\.(\w+) *=[^=]', json.dumps(S)))
+    D = J(p); D = (D.get('minecraft:client_entity') or D['minecraft:attachable'])['description']; who = os.path.basename(p); S = D.get('scripts', {}); known = set(re.findall(r'variable\.(\w+) *=[^=]', json.dumps(S)))
     for k in D['geometry'].values():
         need(k in geos, who, k)
         if 'attachables' in p: clash = {b['name'] for b in geos[k]['bones'] if b['name'].lower() in PLAYER}; need(not clash, who, 'bones named like the player\'s:', clash)
     for k in D['textures'].values(): need('misc/' in k or os.path.exists(f'{RP}/{k}.png'), who, k)
     for k in D['render_controllers']: need(k in rend, who, k)
     walk(S, lambda s: molang(s, who, known))
-    names = [n if isinstance(n, str) else next(iter(n)) for n in S['animate']]; need(set(names) <= set(D['animations']), who, 'animate', names); short = D['animations']; play = set()
+    names = [n if isinstance(n, str) else next(iter(n)) for n in S.get('animate', [])]; need(set(names) <= set(D.get('animations', {})), who, 'animate', names); short = D.get('animations', {}); play = set()
     for n in names:
         full = short[n]
         if full in ctrl:

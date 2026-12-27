@@ -1,5 +1,5 @@
 // What the fish do when nobody is fishing: bass hang around cover, trout keep swimming into the current.
-import { world, system, BlockVolume } from '@minecraft/server';
+import { world, system, BlockTypes, BlockVolume } from '@minecraft/server';
 import { COLD, FAMILY, HAUNT, SPECIES, TROUT, clamp, lerp, sizeOf } from './config.js';
 import { add, alive, blockAt, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, sound, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
 import { LEAP, cmOf, isBusy, isLed, kindOf, letGo, near, setState, takeOver, wildFish, dress } from './fish.js';
@@ -57,6 +57,10 @@ function route(m, p, straight = false) {
 
 // ------------------------------------------------------------------ bass: weeds, lily pads and posts
 const PLANTS = ['minecraft:kelp', 'minecraft:seagrass'], PADS = ['minecraft:waterlily'], WET = ['minecraft:water', 'minecraft:flowing_water'];
+// Everything made of wood, in every colour, except what grows leaves.
+let timber; const TREES = '(oak|spruce|birch|jungle|acacia|dark_oak|mangrove|cherry|pale_oak|bamboo|crimson|warped|wooden)';
+const wooden = () => timber ??= BlockTypes.getAll().map(b => b.id).filter(id => new RegExp(`^minecraft:(stripped_)?${TREES}_(?!leaves|sapling|propagule|fungus|nylium|roots|wart|vine)`).test(id) || new RegExp(`^minecraft:(${TREES}|darkoak)_?(standing_|wall_)?(sign|log|wood)`).test(id)
+  || /^minecraft:(mangrove_roots|muddy_mangrove_roots|fence_gate|trapdoor|standing_sign|wall_sign|ladder|chest|trapped_chest|barrel|crafting_table|bookshelf|chiseled_bookshelf|composter|loom|lectern|cartography_table|fletching_table|noteblock|jukebox|wood|log2?|planks|fence)$/.test(id));
 const known = new Map();      // patch of water -> the cover in it; no `spots` yet while it is being looked over
 /** Columns of water beside good cover near `p`, each with how good it is. Undefined while the fish is still looking around. */
 function coverNear(dim, p, t) {
@@ -75,8 +79,16 @@ function* lookOver(dim, c, entry) {
     let near = 0; for (let u = -2; u <= 2; u++) if (k % W + u >= 0 && k % W + u < W) for (let w = -2; w <= 2; w++) if (weeds.has(k + u + W * w)) near++;
     if (near >= HAUNT.weeds) spot(i, cell[i] === 3 ? -.5 : .5, cell[i] === 3, Math.min(3, near / 4)); if (++n % 20 === 0) yield;
   }
+  // Wood of any kind and shape: water right beside it, or in its shade under a pier or a fallen trunk. The more of it, the better.
+  const box = new BlockVolume({ x: x0, y: y0, z: z0 }, { x: x0 + W - 1, y: y0 + H - 1, z: z0 + W - 1 }), logs = quietly(() => dim.getBlocks(box, { includeTypes: wooden() }, true)), wood = [], taken = new Set(), per = new Map(); n = 0;
+  yield; for (const b of logs?.getBlockLocationIterator() ?? []) { const i = b.x - x0 + W * (b.z - z0) + UP * (b.y - y0); wood.push(i); const k = Math.floor(i % W / 5) + 9 * Math.floor(i % UP / W / 5); per.set(k, (per.get(k) ?? 0) + 1); if (++n % 60 === 0) yield; if (n > 2400) break; }
+  for (const i of wood) {
+    const x = i % W, z = Math.floor(i % UP / W), good = 2.6 + Math.min(1.6, .1 * (per.get(Math.floor(x / 5) + 9 * Math.floor(z / 5)) ?? 0)); if (++n % 40 === 0) yield;
+    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); } };
+    if (x > 0) put(i - 1, .5); if (x < W - 1) put(i + 1, .5); if (z > 0) put(i - W, .5); if (z < W - 1) put(i + W, .5); put(i - UP, .4); if (i >= UP && !cell[i - UP]) put(i - 2 * UP, .4);
+  }
   // Anything that stands in the water: up to nine blocks across with water all round it, two high or reaching the surface.
-  const NEXT = [1, -1, W, -W], seen = new Uint8Array(cell.length), post = [], stands = new Uint8Array(cell.length), taken = new Set();
+  const NEXT = [1, -1, W, -W], seen = new Uint8Array(cell.length), post = [], stands = new Uint8Array(cell.length);
   for (let y = 0; y < H; y++) for (let z = 1; z < W - 1; z++) {
     for (let i = y * UP + z * W + 1, end = i + W - 2; i < end; i++) {
       if (cell[i] || seen[i] || !(wet(i - 1) || wet(i + 1) || wet(i - W) || wet(i + W))) continue;

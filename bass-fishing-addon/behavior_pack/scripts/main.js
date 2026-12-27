@@ -4,6 +4,9 @@ import { BITE_WINDOW, CAST, FEED, FIGHT as F, LURE, LURES, NET, ROD, SCOOP, SPEC
 import { actionBar, add, aim, alive, blockAt, dist, flat, isWater, len, now, pitchOf, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterAhead, yawOf } from './util.js';
 import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, isFish, letGo, mouthOf, newFish, readFish, scatter, setState, spawnFish } from './fish.js';
 import { carriesNet, isCatch, justPicked, lift, menu, release, scoop, showCatch, stow } from './stringer.js';
+import { BOAT_ITEM, readBait } from './config.js';
+import { hatchSchool } from './bait.js';
+import { underDeck, useBoat } from './boat.js';
 import './roam.js';
 
 /** @type {Map<string, any>} */
@@ -89,15 +92,17 @@ world.afterEvents.itemUse.subscribe(({ source: player, itemStack: item }) => {
   if (isCatch(item)) return void system.runTimeout(() => { if (player.isValid && !justPicked(player)) player.isSneaking ? release(player, 1) : menu(player); }, 2);
   const k = LURES.findIndex(l => l.id === item?.typeId); if (k >= 0) return tie(player, k);
   if (item?.typeId === FEED) feed(player);
+  if (item?.typeId === BOAT_ITEM && useBoat(player)) takeOne(player);
   if (item?.typeId === NET) scoop(player);
-  if (readId(item?.typeId, 'egg')) hatch(player, item);
+  if (readId(item?.typeId, 'egg') || readBait(item?.typeId)) hatch(player, item);
 });
-world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack: item }) => { if (readId(item?.typeId, 'egg')) hatch(player, item); });
+world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack: item }) => { if (readId(item?.typeId, 'egg') || readBait(item?.typeId)) hatch(player, item); });
 // On a touch screen, tapping a fish in the water counts as a hit.
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId === 'minecraft:player' && alive(f) && isFish(f) && heldItem(who)?.typeId === NET) scoop(/** @type {any} */ (who), f); });
 const hatched = new Map();                    // one tap can arrive through both events
 function hatch(player, item) {
   if (now() - (hatched.get(player.id) ?? -99) < 5) return; hatched.set(player.id, now());
+  if (readBait(item.typeId)) return void (hatchSchool(player, item) ? takeOne(player) : actionBar(player, '§eใช้ไข่ฝูงปลากับน้ำ'));
   const p = aim(player, 8)?.p, { kind, size } = readId(item.typeId, 'egg');
   if (!p || !SPECIES[kind].sizes[size - 1] || !quietly(() => spawnFish(player.dimension, p, newFish(kind, size - 1)))) return;
   takeOne(player); sound(player.dimension, 'random.pop', p, .6, 1.2);
@@ -123,13 +128,14 @@ function flyLure(s) {
     sound(s.dim, 'random.splash', p, .5, 1.5); puff(s.dim, 'bass:splash', { ...p, y: s.top });
     return actionBar(s.player, `${s.kind.name} ลงน้ำแล้ว: ${s.kind.tip}`);
   }
+  if (underDeck(s.dim, { ...p, y: p.y - .2 })) return end(s, '§eเหยื่อตกบนเรือ ลองเหวี่ยงออกไปที่น้ำ');
   const stuck = now() - s.at > 3 && dist(p, s.last ?? add(p, { x: 1, y: 0, z: 0 })) < .02; s.last = p;
   if (stuck || now() - s.at > 100) return end(s, '§eเหยื่อไม่ลงน้ำ ลองเหวี่ยงใหม่');
   setVelocity(s.e, s.v); s.e.setProperty('bass:yaw', yawOf(s.v));
 }
 function workLure(s) {
   const p = s.e.location, go = pulling(s), home = sub(s.player.location, p), away = flat(home), t = now();
-  if (away < 2.2 || away < 5 && !isWater(s.dim, p) && go) return end(s);
+  if (away < 2.2 || away < 5 && !isWater(s.dim, p) && go || away < 7 && go && underDeck(s.dim, p)) return end(s);
   if (!isWater(s.dim, p) && !isWater(s.dim, { ...p, y: p.y - .5 })) {          // on the bank: drag it home
     const step = blockAt(s.dim, add(p, unit({ ...home, y: 0 }, .5)));
     return setVelocity(s.e, go ? { ...unit({ ...home, y: 0 }, .25), y: step && !step.isAir && !step.isLiquid ? .3 : -.1 } : { x: 0, y: -.15, z: 0 });

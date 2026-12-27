@@ -1,0 +1,5 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:boat","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/bass_boat"},"geometry":{"default":"geometry.bass_boat"},"animations":{"drift":
+"animation.bass_boat.drift","cruise":
+"animation.bass_boat.cruise","fast":
+"animation.bass_boat.fast"},"scripts":{"initialize":["variable.steer = 0;","variable.plane = 0;","variable.under = 0;"],"pre_animation":["variable.steer = math.lerp(variable.steer, query.property('bass:steer'), 0.12);","variable.plane = math.lerp(variable.plane, query.property('bass:go') == 2 ? 1 : 0, 0.04);","variable.under = math.lerp(variable.under, query.property('bass:go') > 0 ? 1 : 0, 0.08);"],"animate":[{"drift":"1 - variable.under"},{"cruise":"variable.under * (1 - variable.plane)"},{"fast":"variable.under * variable.plane"}]},"render_controllers":[
+"controller.render.bass"]}}}
