@@ -7,7 +7,7 @@ BP = os.path.join(ROOT, 'behavior_pack'); bad = []; J = lambda p: json.load(open
 def need(ok, *msg):
     if not ok: bad.append(' '.join(map(str, msg)))
 
-SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly')}}
+SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', **{f'geometry.{k}': k for k in ('golden_shiner', 'baitfish_minnow', 'bass_boat')}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly')}}
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; cubes = 0
 for n, g in geos.items():
     d = g['description']; W, H = d['texture_width'], d['texture_height']; img = Image.open(f'{RP}/textures/entity/{SKIN[n]}.png'); need(img.size == (W, H), n, 'texture size', img.size); seen = set()
