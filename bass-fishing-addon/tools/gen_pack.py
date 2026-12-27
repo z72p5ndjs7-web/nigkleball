@@ -3,7 +3,7 @@
 import json, os, subprocess, uuid
 from plates import ROOT, RP, write_json
 BP = os.path.join(ROOT, 'behavior_pack')
-VERSION, ENGINE = [1, 3, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 3, 1], [1, 26, 70]
 uid = lambda k: str(uuid.uuid5(uuid.NAMESPACE_URL, 'bass-fishing-addon/' + k))
 bp = lambda path, data: write_json(path, data, BP)
 
@@ -14,7 +14,7 @@ bp('manifest.json', {'format_version': 2, 'header': head('bp', 'Bass Fishing (Be
     'dependencies': [{'uuid': uid('rp'), 'version': VERSION}, {'module_name': '@minecraft/server', 'version': '2.12.0'}, {'module_name': '@minecraft/server-ui', 'version': '2.4.0'}],
     'metadata': {'product_type': 'addon'}})
 write_json('manifest.json', {'format_version': 2, 'header': head('rp', 'Bass Fishing (Resources)', 'โมเดลและท่าทางของปลาแบสและเทราต์'),
-    'modules': [{'type': 'resources', 'uuid': uid('rp-data'), 'version': VERSION}], 'dependencies': [{'uuid': uid('bp'), 'version': VERSION}], 'metadata': {'product_type': 'addon'}})
+    'modules': [{'type': 'resources', 'uuid': uid('rp-data'), 'version': VERSION}], 'dependencies': [{'uuid': uid('bp'), 'version': VERSION}], 'capabilities': ['pbr'], 'metadata': {'product_type': 'addon'}})
 
 # ---------------------------------------------------------------- the fish
 # The species and lures come straight from the script's own settings.
