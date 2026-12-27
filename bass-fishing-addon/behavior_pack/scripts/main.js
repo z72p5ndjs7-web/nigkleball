@@ -1,9 +1,10 @@
 // Rod, lure and fight. One session per player who has a line in the water.
 import { world, system } from '@minecraft/server';
-import { BITE_WINDOW, CAST, EGG, FEED, FIGHT as F, FISH, LURE, LURES, NET, ROD, SCOOP, SIZES, clamp, lerp, strength } from './config.js';
+import { BITE_WINDOW, CAST, FEED, FIGHT as F, LURE, LURES, NET, ROD, SCOOP, SPECIES, clamp, lerp, readId, strength } from './config.js';
 import { actionBar, add, aim, alive, blockAt, dist, flat, isWater, len, now, pitchOf, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterAhead, yawOf } from './util.js';
-import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, letGo, mouthOf, newFish, readFish, scatter, setState, spawnFish } from './fish.js';
+import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, isFish, letGo, mouthOf, newFish, readFish, scatter, setState, spawnFish } from './fish.js';
 import { carriesNet, isCatch, justPicked, lift, menu, release, scoop, showCatch, stow } from './stringer.js';
+import './roam.js';
 
 /** @type {Map<string, any>} */
 const sessions = new Map();
@@ -35,7 +36,7 @@ function nextLure(player) {
   const n = lureCounts(player), at = tiedLure(player); if (at < 0) return noLure(player);
   for (let i = 1; i <= LURES.length; i++) if (n[(at + i) % LURES.length]) return tie(player, (at + i) % LURES.length);
 }
-const noLure = player => actionBar(player, '§eต้องมีเหยื่อ Popper, Minnow หรือ Grub ในช่องเก็บของก่อน');
+const noLure = player => actionBar(player, '§eต้องมีเหยื่อปลอมในช่องเก็บของก่อน');
 function loseLure(player, k) {
   const bag = player.getComponent('minecraft:inventory').container;
   for (let i = 0; i < bag.size; i++) { const it = bag.getItem(i); if (it?.typeId !== LURES[k].id) continue; if (it.amount > 1) { it.amount--; bag.setItem(i, it); } else bag.setItem(i); return; }
@@ -89,16 +90,16 @@ world.afterEvents.itemUse.subscribe(({ source: player, itemStack: item }) => {
   const k = LURES.findIndex(l => l.id === item?.typeId); if (k >= 0) return tie(player, k);
   if (item?.typeId === FEED) feed(player);
   if (item?.typeId === NET) scoop(player);
-  if (item?.typeId.startsWith(EGG)) hatch(player, item);
+  if (readId(item?.typeId, 'egg')) hatch(player, item);
 });
-world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack: item }) => { if (item?.typeId.startsWith(EGG)) hatch(player, item); });
+world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack: item }) => { if (readId(item?.typeId, 'egg')) hatch(player, item); });
 // On a touch screen, tapping a fish in the water counts as a hit.
-world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId === 'minecraft:player' && alive(f) && f.typeId === FISH && heldItem(who)?.typeId === NET) scoop(/** @type {any} */ (who), f); });
+world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId === 'minecraft:player' && alive(f) && isFish(f) && heldItem(who)?.typeId === NET) scoop(/** @type {any} */ (who), f); });
 const hatched = new Map();                    // one tap can arrive through both events
 function hatch(player, item) {
   if (now() - (hatched.get(player.id) ?? -99) < 5) return; hatched.set(player.id, now());
-  const p = aim(player, 8)?.p, size = Number(item.typeId.slice(EGG.length)) - 1;
-  if (!p || !SIZES[size] || !quietly(() => spawnFish(player.dimension, p, newFish(size)))) return;
+  const p = aim(player, 8)?.p, { kind, size } = readId(item.typeId, 'egg');
+  if (!p || !SPECIES[kind].sizes[size - 1] || !quietly(() => spawnFish(player.dimension, p, newFish(kind, size - 1)))) return;
   takeOne(player); sound(player.dimension, 'random.pop', p, .6, 1.2);
 }
 /** Uses up one of the item in hand, except in creative. */
@@ -136,14 +137,17 @@ function workLure(s) {
   if (t % 10 === 0) s.top = surfaceY(s.dim, isWater(s.dim, p) ? p : { ...p, y: p.y - .5 });
   const depth = s.top - p.y, v = unit({ x: home.x, y: 0, z: home.z }, go ? s.kind.speed : 0); let y;
   if (go) { s.noise = Math.min(1, s.noise + .06); if (t - s.pulledAt > 6) s.jerkAt = t; s.pulledAt = t; } else s.noise = Math.max(.12, s.noise - .012);
-  if (s.k === 0) {                                                             // popper: spits water at every jerk
-    y = clamp((s.top - .02 - p.y) * .35, -.1, .12);
+  const lure = s.kind.key, float = clamp((s.top - .02 - p.y) * .35, -.1, .12);
+  if (lure === 'popper') {                                                     // spits water at every jerk
+    y = float;
     if (go && t - (s.popAt ?? 0) > 13) { s.popAt = t; s.noise = 1; sound(s.dim, 'random.pop', p, .8, .6); sound(s.dim, 'random.splash', p, .35, 1.7); puff(s.dim, 'bass:splash', { ...p, y: s.top }); }
     const beat = t - (s.popAt ?? 0); v.x *= beat < 6 ? 1.7 : .45; v.z *= beat < 6 ? 1.7 : .45;
-  } else if (s.k === 1) y = go ? (depth < 2.4 ? -.055 : 0) : depth > .15 ? .022 : 0;
+  } else if (lure === 'fly') { y = float; s.noise = Math.max(s.noise, .3); }   // sits in the surface film, small but easy to spot
+  else if (lure === 'minnow') y = go ? (depth < 2.4 ? -.055 : 0) : depth > .15 ? .022 : 0;
+  else if (lure === 'spoon') y = go ? clamp((depth - 1.1) * .06, -.03, .05) : -.06;     // runs a block down, flutters when let go
   else y = go ? (t - (s.jerkAt ?? 0) < 8 ? .10 : -.02) : -.085;
   if (depth < .1 && y > 0) y = 0;
-  s.falling = y < -.03 && !go && s.k === 2 && p.y < (s.lastY ?? p.y) - .02; s.lastY = p.y;
+  s.falling = y < -.03 && !go && s.kind.onFall > 0 && p.y < (s.lastY ?? p.y) - .02; s.lastY = p.y;
   if (go && s.lastXZ && t % 10 === 0) { if (Math.hypot(p.x - s.lastXZ.x, p.z - s.lastXZ.z) < .15) y = .22; }     // climb over a ledge
   if (t % 10 === 0) s.lastXZ = p;
   setVelocity(s.e, { x: v.x, y, z: v.z }); s.e.setProperty('bass:go', go ? 1 : 0); if (away > .5) s.e.setProperty('bass:yaw', yawOf(home));

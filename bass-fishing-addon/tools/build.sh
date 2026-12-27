@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates every file, checks them, and packs dist/BassFishing.mcaddon. Needs Python with numpy and Pillow.
+# Regenerates every file, checks them, and packs dist/BassFishing.mcaddon. Needs Node, and Python with numpy and Pillow.
 # Icons are only redrawn by tools/render_icons.js, which needs Playwright.
 set -e
 cd "$(dirname "$0")"

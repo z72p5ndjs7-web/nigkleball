@@ -1,32 +1,37 @@
 // The living fish: size, noticing a lure, stalking, striking, growing and breeding.
 import { world, system } from '@minecraft/server';
-import { FEAR, FISH, GROW, SIZES, clamp, lerp, sizeOf, strength } from './config.js';
+import { FAMILY, FEAR, GROW, SPECIES, blocksOf, clamp, kindOfType, lerp, sizeOf, strength, taste } from './config.js';
 import { add, alive, dist, isWater, len, now, puff, quietly, sound, steer, sub, unit, waterBetween } from './util.js';
 
-export const ROAM = 0, STALK = 1, STRIKE = 2, RUN = 3, FIGHT = 4, JUMP = 5;
+export const ROAM = 0, STALK = 1, STRIKE = 2, RUN = 3, FIGHT = 4, JUMP = 5, LEAP = 6;
 const busy = new Map();       // fish id -> what the script is doing with it
 const wary = new Map();       // fish id -> tick when it will look at lures again
 
+const led = new Map();        // fish id -> tick until which food or a mate leads it
+
+export const isFish = e => !!quietly(() => kindOfType[e.typeId]);
+export const kindOf = f => kindOfType[f.typeId];
+export const isLed = f => (led.get(f.id) ?? 0) > now();
 export const cmOf = f => f.getProperty('bass:cm');
 export const setState = (f, s) => { if (f.getProperty('bass:state') !== s) f.setProperty('bass:state', s); };
 export const isBusy = f => busy.has(f.id);
 export const isHooked = f => busy.get(f.id)?.mode === 'hooked';
-const lengthOf = f => SIZES[sizeOf(cmOf(f))].blocks;
+export const lengthOf = f => blocksOf(kindOf(f), cmOf(f));
 export const mouthOf = f => {
   const r = f.getRotation().y * Math.PI / 180, n = lengthOf(f), l = n * .42, p = f.location;
   return { x: p.x - Math.sin(r) * l, y: p.y + .03 + n * .15, z: p.z + Math.cos(r) * l };
 };
 
 // ------------------------------------------------------------------ birth
-const born = (gp, cm) => ({ cm, gp, sex: Math.random() < .5 ? 0 : 1 });
+const born = (kind, gp, cm) => ({ kind, cm, gp, sex: Math.random() < .5 ? 0 : 1 });
 /** @param {number[]} range */
 const within = range => lerp(range[0], range[1], Math.random());
 /** How big it can get if someone raises it: usually medium or large, now and then a giant. */
-const promise = cm => { const x = Math.random(); return Math.max(cm + 2, within(x < .5 ? [28, 37] : x < .9 ? [39, 52] : [54, 68])); };
-export function newFish(size) { const cm = within(SIZES[size].wild); return born(promise(cm), cm); }
-function wildFish() {
-  let x = Math.random() * SIZES.reduce((n, s) => n + s.odds, 0);
-  return newFish(Math.max(0, SIZES.findIndex(s => (x -= s.odds) < 0)));
+const promise = (kind, cm) => { const x = Math.random(); return Math.max(cm + 2, within(SPECIES[kind].promise[x < .5 ? 0 : x < .9 ? 1 : 2])); };
+export function newFish(kind, size) { const cm = within(SPECIES[kind].sizes[size].wild); return born(kind, promise(kind, cm), cm); }
+export function wildFish(kind) {
+  const all = SPECIES[kind].sizes; let x = Math.random() * all.reduce((n, s) => n + s.odds, 0);
+  return newFish(kind, Math.max(0, all.findIndex(s => (x -= s.odds) < 0)));
 }
 export function dress(f, d) {
   f.setProperty('bass:cm', clamp(d.cm, 4, 100));
@@ -35,24 +40,24 @@ export function dress(f, d) {
   if (d.kept) keep(f);
 }
 /** Gives a new wild fish its size. Fish that came with the terrain are met later, by the loop below. */
-const greet = f => { if (f.getDynamicProperty('bass:gp') === undefined) dress(f, wildFish()); };
-export const readFish = f => ({ cm: cmOf(f), gp: f.getDynamicProperty('bass:gp') ?? cmOf(f), sex: f.getDynamicProperty('bass:sex') ?? 0, name: f.nameTag || undefined });
+const greet = f => { if (f.getDynamicProperty('bass:gp') === undefined) dress(f, wildFish(kindOf(f))); };
+export const readFish = f => ({ kind: kindOf(f), cm: cmOf(f), gp: f.getDynamicProperty('bass:gp') ?? cmOf(f), sex: f.getDynamicProperty('bass:sex') ?? 0, name: f.nameTag || undefined });
 export function keep(f) { if (!f.getDynamicProperty('bass:kept')) { f.setDynamicProperty('bass:kept', true); f.triggerEvent('bass:keep'); } }
 export function spawnFish(dim, p, d) {
-  const f = dim.spawnEntity(FISH, p);
+  const f = dim.spawnEntity(SPECIES[d.kind].type, p);
   dress(f, { ...d, kept: true });
   return f;
 }
 world.afterEvents.entitySpawn.subscribe(({ entity }) => {
-  if (quietly(() => entity.typeId) === FISH) greet(entity);
+  if (isFish(entity)) greet(entity);
 });
 // A fish saved in the middle of a fight goes back to swimming on its own.
-world.afterEvents.entityLoad.subscribe(({ entity }) => { if (entity.typeId === FISH && !isBusy(entity)) letGo(entity); });
+world.afterEvents.entityLoad.subscribe(({ entity }) => { if (isFish(entity) && !isBusy(entity)) letGo(entity); });
 
-export function takeOver(f, job) { if (!busy.has(f.id)) f.triggerEvent('bass:take_over'); busy.set(f.id, { f, ...job }); }
+export function takeOver(f, job) { busy.set(f.id, { f, ...job }); }
 export function letGo(f, rest = 0) {
   busy.delete(f.id); if (rest) wary.set(f.id, now() + rest);
-  if (alive(f)) { setState(f, ROAM); f.triggerEvent('bass:let_go'); }
+  if (alive(f)) setState(f, ROAM);
 }
 /** For a fish that is about to be taken out of the water. */
 export const forgetFish = f => busy.delete(f.id);
@@ -68,7 +73,7 @@ function wayOut(f, from) {
   return best;
 }
 export function flee(f, from, rest = 500) {
-  const speed = SIZES[sizeOf(cmOf(f))].dash; let t = 0, dir = wayOut(f, from);
+  const kind = kindOf(f), speed = SPECIES[kind].sizes[sizeOf(kind, cmOf(f))].dash; let t = 0, dir = wayOut(f, from);
   takeOver(f, { mode: 'flee' }); setState(f, RUN);
   const id = system.runInterval(() => {
     if (!alive(f)) { busy.delete(f.id); return system.clearRun(id); }
@@ -79,6 +84,8 @@ export function flee(f, from, rest = 500) {
     else { system.clearRun(id); letGo(f, rest); }
   });
 }
+
+world.afterEvents.entityHurt.subscribe(({ hurtEntity: f, damageSource: { damagingEntity: who } }) => { if (who && isFish(f) && alive(f) && !isBusy(f) && f.isInWater) flee(f, who.location); });
 
 // ------------------------------------------------------------------ shy of people
 const stood = new Map();      // player id -> where they were a moment ago
@@ -97,10 +104,10 @@ system.runInterval(() => {
 world.afterEvents.playerLeave.subscribe(({ playerId }) => stood.delete(playerId));
 
 // ------------------------------------------------------------------ hunting a lure
-const near = (dim, p, r) => quietly(() => dim.getEntities({ type: FISH, location: p, maxDistance: r })) ?? [];
-function mood(dim, kind, cm) {
+export const near = (dim, p, r) => quietly(() => dim.getEntities({ families: [FAMILY], location: p, maxDistance: r })) ?? [];
+function mood(dim, kind, f) {
   const t = world.getTimeOfDay(), dim_ = t > 11000 || t < 1200;      // dusk, night and dawn
-  return (dim_ ? kind.dim : kind.day) * (quietly(() => dim.getWeather()) === 'Clear' ? 1 : 1.25) * lerp(1.1, .75, strength(cm));
+  return taste(kindOf(f), kind) * (dim_ ? kind.dim : kind.day) * (quietly(() => dim.getWeather()) === 'Clear' ? 1 : 1.25) * lerp(1.1, .75, strength(cmOf(f)));
 }
 
 /** One tick of every fish that has this lure in its head. Returns the fish that just bit, if any. */
@@ -109,7 +116,7 @@ export function hunt(lure) {
   const mine = [...busy.values()].filter(j => j.lure === lure);
   if (t % 5 === 0 && mine.length < 2) for (const f of near(dim, pos, kind.radius)) {
     if (isBusy(f) || (wary.get(f.id) ?? 0) > t || cmOf(f) < 12 || !f.isInWater) continue;
-    const d = dist(f.location, pos), pull = lure.noise * (1.15 - d / kind.radius) * mood(dim, kind, cmOf(f));
+    const d = dist(f.location, pos), pull = lure.noise * (1.15 - d / kind.radius) * mood(dim, kind, f);
     if (Math.random() < pull * .30 && waterBetween(dim, add(f.location, { x: 0, y: .2, z: 0 }), pos)) {
       takeOver(f, { lure, mode: 'notice', at: t, bored: 0, side: Math.random() < .5 ? -1 : 1 }); setState(f, STALK); break;
     }
@@ -127,8 +134,8 @@ export function hunt(lure) {
       const still = t - lure.pulledAt, falling = lure.falling && still > 2;
       const p = (falling ? kind.onFall : 0) + (still > 3 && still < 26 ? kind.onPause : still <= 3 ? kind.onMove : .003);
       j.bored += still > 50 ? 1 : -.5; j.bored = Math.max(0, j.bored);
-      if (d < gap + .7 && age > 14 + big * 22 && Math.random() < p * mood(dim, kind, cmOf(f)) && !mine.some(o => o.mode === 'strike')) { j.mode = 'strike'; j.at = t; setState(f, STRIKE); }
-      else if (j.bored > 110 || age > 620) letGo(f, 240);
+      if (d < gap + .7 && age > 14 + big * 22 && Math.random() < p * mood(dim, kind, f) && !mine.some(o => o.mode === 'strike')) { j.mode = 'strike'; j.at = t; setState(f, STRIKE); }
+      else if (j.bored > 110 || age > (taste(kindOf(f), kind) < .1 ? 130 : 620)) letGo(f, taste(kindOf(f), kind) < .1 ? 900 : 240);        // not its thing: a look, then off
     } else if (j.mode === 'strike') {
       steer(f, unit(to, Math.min(d, .52)), to, 45);
       if (d < .42 && age > 3) { takeOver(f, { mode: 'hooked' }); return f; }
@@ -159,7 +166,7 @@ function spawnFry(a, b) {
   const t = world.getAbsoluteTime(), p = a.location, gp = f => f.getDynamicProperty('bass:gp') ?? 40;
   for (const f of [a, b]) { f.setDynamicProperty('bass:bred', t); f.setDynamicProperty('bass:love', undefined); }
   const n = 2 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < n; i++) spawnFish(a.dimension, { x: p.x, y: p.y + .1, z: p.z }, born(clamp((gp(a) + gp(b)) / 2 - 4 + 11 * Math.random(), 28, 75), 8 + 3 * Math.random()));
+  for (let i = 0; i < n; i++) spawnFish(a.dimension, { x: p.x, y: p.y + .1, z: p.z }, born(kindOf(a), clamp((gp(a) + gp(b)) / 2 - 4 + 11 * Math.random(), 28, 75), 8 + 3 * Math.random()));
   sound(a.dimension, 'random.orb', p, .5, 1.4); puff(a.dimension, 'minecraft:heart_particle', add(p, { x: 0, y: .6, z: 0 }));
   return n;
 }
@@ -178,19 +185,20 @@ system.runInterval(() => {                    // food in the water: the nearest 
 }, 4);
 /** Swims toward p for a few ticks, on top of the fish's own wandering. */
 function swim(f, p, ticks) {
+  led.set(f.id, now() + ticks + 2);
   for (let k = 0; k < ticks; k++) system.runTimeout(() => { if (alive(f) && !isBusy(f)) { const to = sub(p, mouthOf(f)); steer(f, unit(to, Math.min(.16, len(to))), to, 14); } }, k);
 }
 let beat = 0;
 system.runInterval(() => {                    // four times a second: growing, courting, spawning
   const t = world.getAbsoluteTime(); beat++;
   for (const name of ['overworld', 'nether', 'the_end']) {
-    const all = quietly(() => world.getDimension(name).getEntities({ type: FISH })) ?? [];
+    const all = quietly(() => world.getDimension(name).getEntities({ families: [FAMILY] })) ?? [];
     for (const f of all) {
       if (!f.isValid) continue; greet(f); if (!f.getDynamicProperty('bass:kept')) continue;
       if (beat % 40 === 0) growTo(f);
       if (!inLove(f, t) || isBusy(f) || f.getDynamicProperty('bass:sex') !== 1) continue;
       if (beat % 8 === 0) puff(f.dimension, 'minecraft:heart_particle', add(f.location, { x: 0, y: .6, z: 0 }));
-      const mate = all.filter(o => o.isValid && o.id !== f.id && !isBusy(o) && o.getDynamicProperty('bass:sex') === 0 && inLove(o, t) && dist(o.location, f.location) < 10)
+      const mate = all.filter(o => o.isValid && o.id !== f.id && o.typeId === f.typeId && !isBusy(o) && o.getDynamicProperty('bass:sex') === 0 && inLove(o, t) && dist(o.location, f.location) < 10)
         .sort((a, b) => dist(a.location, f.location) - dist(b.location, f.location))[0];
       if (!mate) continue;
       if (dist(mate.location, f.location) > 1.3) { swim(f, mate.location, 5); swim(mate, f.location, 5); continue; }
@@ -200,6 +208,6 @@ system.runInterval(() => {                    // four times a second: growing, c
       else spawnFry(f, mate);
     }
   }
-  if (beat % 240 === 0) for (const [id, until] of wary) if (until < now()) wary.delete(id);
+  if (beat % 240 === 0) for (const notes of [wary, led]) for (const [id, until] of notes) if (until < now()) notes.delete(id);
   if (beat % 240 === 0) close.clear();
 }, 5);

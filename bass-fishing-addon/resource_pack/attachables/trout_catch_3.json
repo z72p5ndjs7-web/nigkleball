@@ -1,0 +1,5 @@
+{"format_version":"1.20.30","minecraft:attachable":{"description":{"identifier":"bass:trout_catch_3","materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},"textures":{"default":"textures/entity/rainbow_trout","enchanted":"textures/misc/enchanted_item_glint"},"geometry":{"default":"geometry.rainbow_trout_held"},"animations":{"hold_first_person":
+"animation.rainbow_trout.hold_first_person","hold_third_person":
+"animation.rainbow_trout.hold_third_person","held":
+"animation.rainbow_trout.held"},"scripts":{"pre_animation":["variable.length = 13.65;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
+"controller.render.bass"]}}}

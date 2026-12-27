@@ -27,6 +27,12 @@ export function surfaceY(dim, p) {
   for (let i = 0; i < 24 && isWater(dim, { x: p.x, y: y + 1, z: p.z }); i++) y++;
   return y + .88;
 }
+/** The water above and below `p`: height of the surface, of the floor, and the depth between. Undefined on dry ground. */
+export function column(dim, p) {
+  if (!isWater(dim, p)) return undefined;
+  let y = Math.floor(p.y); for (let i = 0; i < 40 && isWater(dim, { x: p.x, y: y - 1, z: p.z }); i++) y--;
+  const top = surfaceY(dim, p); return { top, floor: y, depth: top - y };
+}
 /** True when a fish could swim straight from a to b without leaving the water. */
 export function waterBetween(dim, a, b) {
   const d = sub(b, a), n = Math.max(1, Math.ceil(len(d) / .6));

@@ -1,35 +1,36 @@
 // Caught fish: up to five live in one inventory slot, and the one on top is lifted by the lip.
 import { world, system, ItemStack } from '@minecraft/server';
 import { ActionFormData } from '@minecraft/server-ui';
-import { CATCH, FISH, NET, PER_SLOT, SCOOP, SIZES, kilos, label, sizeOf } from './config.js';
+import { NET, PER_SLOT, SCOOP, SPECIES, blocksOf, kilos, label, readId, sizeOf } from './config.js';
 import { actionBar, add, aim, alive, blockAt, isWater, now, puff, quietly, sound, sub, waterAhead } from './util.js';
-import { flee, forgetFish, isBusy, isHooked, readFish, spawnFish } from './fish.js';
+import { flee, forgetFish, isBusy, isFish, isHooked, near, readFish, spawnFish } from './fish.js';
 
 const bagOf = p => p.getComponent('minecraft:inventory')?.container;
-export const isCatch = item => !!item && item.typeId.startsWith(CATCH);
-export const readSlot = item => isCatch(item) ? JSON.parse(String(item.getDynamicProperty('bass:fish') ?? '[]')) : [];
+const kindIn = item => readId(item?.typeId, 'catch')?.kind;
+export const isCatch = item => !!kindIn(item);
+export const readSlot = item => { const kind = kindIn(item); return kind ? JSON.parse(String(item.getDynamicProperty('bass:fish') ?? '[]')).map(f => ({ kind, ...f })) : []; };
 const pack = f => ({ cm: +f.cm.toFixed(2), gp: +f.gp.toFixed(2), sex: f.sex, ...(f.name ? { name: f.name } : {}) });
 
 /** The item for these fish; the first is the one in the hand. */
 function itemFor(fish) {
   if (!fish.length) return undefined;
-  const top = fish[0], item = new ItemStack(CATCH + (sizeOf(top.cm) + 1), 1);
+  const top = fish[0], kind = SPECIES[top.kind], item = new ItemStack(kind.catch + (sizeOf(top.kind, top.cm) + 1), 1);
   item.setDynamicProperty('bass:fish', JSON.stringify(fish.map(pack)));
-  item.nameTag = `§r§f${top.name ?? 'Largemouth Bass'} ${top.cm.toFixed(1)} ซม. §7(${fish.length}/${PER_SLOT})`;
+  item.nameTag = `§r§f${top.name ?? kind.name} ${top.cm.toFixed(1)} ซม. §7(${fish.length}/${PER_SLOT})`;
   item.setLore(fish.map((f, i) => `§r${i ? '§7' : '§e'}${i + 1}. ${f.name ? f.name + ' ' : ''}${label(f)}`));
   return item;
 }
-/** Puts a fish on the stringer. Returns the slot, or -1 when the inventory is full. */
+/** Puts a fish on the stringer, with others of its kind. Returns the slot, or -1 when the inventory is full. */
 export function stow(player, fish) {
   const bag = bagOf(player); if (!bag) return -1;
-  const slots = [...Array(bag.size).keys()], at = slots.find(i => { const n = readSlot(bag.getItem(i)).length; return n > 0 && n < PER_SLOT; }) ?? slots.find(i => !bag.getItem(i)) ?? -1;
+  const slots = [...Array(bag.size).keys()], at = slots.find(i => { const n = readSlot(bag.getItem(i)); return n.length > 0 && n.length < PER_SLOT && n[0].kind === fish.kind; }) ?? slots.find(i => !bag.getItem(i)) ?? -1;
   if (at >= 0) bag.setItem(at, itemFor([fish, ...readSlot(bag.getItem(at))]));
   return at;
 }
 export function showCatch(player, fish) {
-  const best = Number(player.getDynamicProperty('bass:best') ?? 0), record = fish.cm > best;
-  if (record) player.setDynamicProperty('bass:best', fish.cm);
-  player.onScreenDisplay.setTitle('§fLargemouth Bass', { fadeInDuration: 4, stayDuration: 60, fadeOutDuration: 12, subtitle: `§f${SIZES[sizeOf(fish.cm)].name}  §e${fish.cm.toFixed(2)} ซม. §f${kilos(fish.cm).toFixed(2)} กก.${record && best ? '  §6สถิติใหม่!' : ''}` });
+  const kind = SPECIES[fish.kind], best = Number(player.getDynamicProperty(kind.best) ?? 0), record = fish.cm > best;
+  if (record) player.setDynamicProperty(kind.best, fish.cm);
+  player.onScreenDisplay.setTitle('§f' + kind.name, { fadeInDuration: 4, stayDuration: 60, fadeOutDuration: 12, subtitle: `§f${kind.sizes[sizeOf(fish.kind, fish.cm)].name}  §e${fish.cm.toFixed(2)} ซม. §f${kilos(fish.kind, fish.cm).toFixed(2)} กก.${record && best ? '  §6สถิติใหม่!' : ''}` });
   quietly(() => player.playSound(record ? 'random.levelup' : 'random.orb'));
 }
 
@@ -63,7 +64,7 @@ function collect(player, target, verb) {
   actionBar(player, `§a${verb}ปลา ${fish.cm.toFixed(1)} ซม. ขึ้นมาแล้ว`); return slot;
 }
 function pickUp(player, target) {
-  if (!alive(target) || target.typeId !== FISH || target.isInWater || isBusy(target) || justPicked(player)) return;
+  if (!alive(target) || !isFish(target) || target.isInWater || isBusy(target) || justPicked(player)) return;
   picked.set(player.id, now()); const slot = collect(player, target, 'หยิบ');
   if (slot >= 0 && slot < 9 && !holdsNet(player)) { player.selectedSlotIndex = slot; system.runTimeout(() => { if (player.isValid) lift(player); }, 2); }
 }
@@ -72,7 +73,7 @@ world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => pic
 world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => {
   if (eventId !== 'bass:handled') return;
   system.run(() => { if (!alive(entity)) return; const who = entity.dimension.getPlayers({ location: entity.location, maxDistance: 8 }).map(p => ({ p, off: offAim(p, entity).side })).sort((a, b) => a.off - b.off)[0]; if (who) pickUp(who.p, entity); });
-}, { entityTypes: [FISH] });
+}, { entityTypes: Object.values(SPECIES).map(s => s.type) });
 
 // ------------------------------------------------------------------ the hand net
 const holdsNet = player => quietly(() => bagOf(player)?.getItem(player.selectedSlotIndex)?.typeId) === NET;
@@ -82,15 +83,16 @@ function offAim(player, f) {
   const e = player.getHeadLocation(), v = player.getViewDirection(), d = sub({ ...f.location, y: f.location.y + .15 }, e), along = d.x * v.x + d.y * v.y + d.z * v.z;
   return { along, side: Math.sqrt(Math.max(0, d.x * d.x + d.y * d.y + d.z * d.z - along * along)) + (along < 0 ? 9 : 0) };
 }
+const holds = f => { const { kind, cm } = readFish(f), n = blocksOf(kind, cm); return SCOOP.wild[n <= .3 ? 0 : n <= .6 ? 1 : n <= .9 ? 2 : 3]; };
 const scooped = new Map();                    // one press can arrive through several events
 export function scoop(player, struck) {
   if (now() - (scooped.get(player.id) ?? -99) < 8) return; scooped.set(player.id, now());
-  const dim = player.dimension, near = struck ? [{ f: struck }] : dim.getEntities({ type: FISH, location: player.getHeadLocation(), maxDistance: SCOOP.reach + 1 })
+  const dim = player.dimension, seen = struck ? [{ f: struck }] : near(dim, player.getHeadLocation(), SCOOP.reach + 1)
     .map(f => ({ f, ...offAim(player, f) })).filter(o => o.along > 0 && o.along < SCOOP.reach && o.side < SCOOP.width).sort((a, b) => a.side - b.side);
-  const f = near.find(o => !isHooked(o.f))?.f, spot = f?.location ?? aim(player)?.p;
+  const f = seen.find(o => !isHooked(o.f))?.f, spot = f?.location ?? aim(player)?.p;
   sound(dim, f && !f.isInWater ? 'random.pop' : 'random.splash', spot ?? player.location, .7, 1.2); if (spot && isWater(dim, spot)) puff(dim, 'bass:splash', add(spot, { x: 0, y: .3, z: 0 }));
   if (!f) return actionBar(player, '§7ไม่มีปลาในกระชอน เล็งให้ตรงตัวปลาแล้วตักใหม่');
-  if (f.isInWater && !f.getDynamicProperty('bass:kept') && Math.random() > SCOOP.wild[sizeOf(readFish(f).cm)]) { flee(f, player.location, 400); return actionBar(player, '§eปลาดิ้นหลุดจากกระชอน'); }
+  if (f.isInWater && !f.getDynamicProperty('bass:kept') && Math.random() > holds(f)) { flee(f, player.location, 400); return actionBar(player, '§eปลาดิ้นหลุดจากกระชอน'); }
   collect(player, f, 'ตัก');
 }
 world.afterEvents.playerLeave.subscribe(({ playerId }) => { picked.delete(playerId); scooped.delete(playerId); });
@@ -100,7 +102,7 @@ export async function menu(player) {
   const slot = player.selectedSlotIndex, fish = readSlot(bagOf(player)?.getItem(slot)); if (!fish.length) return;
   open.add(player.id);
   try {
-    const form = new ActionFormData().title('Largemouth Bass').body(fish.map((f, i) => `${i ? '   ' : '§e▶ '}${i + 1}. ${label(f)}§r`).join('\n'));
+    const form = new ActionFormData().title(SPECIES[fish[0].kind].name).body(fish.map((f, i) => `${i ? '   ' : '§e▶ '}${i + 1}. ${label(f)}§r`).join('\n'));
     const where = putDown(player).wet ? 'ลงน้ำ' : 'บนพื้น';
     form.button(`ปล่อยตัวที่ถืออยู่${where}`); if (fish.length > 1) form.button('ยกตัวถัดไป').button(`ปล่อยทั้งหมด ${fish.length} ตัว${where}`);
     const { selection } = await form.show(player);
@@ -111,14 +113,14 @@ export async function menu(player) {
 }
 
 // ------------------------------------------------------------------ the raised arm other players see
-const held = [1, 2, 3, 4, 5, 6].map(i => `'${CATCH}${i}'`).join(', ');
+const held = Object.entries(SPECIES).flatMap(([k, s]) => Array.from({ length: k === 'lb' ? 6 : s.sizes.length }, (_, i) => `'${s.catch}${i + 1}'`)).join(', ');
 export function lift(player) {
   quietly(() => player.playAnimation('animation.largemouth_bass.player_lift', { controller: 'bass_lift', blendOutTime: .2, stopExpression: `!query.is_item_name_any('slot.weapon.mainhand', 0, ${held})` }));
 }
 /** Fish caught before the four sizes existed sit in items of another size: move them over. */
 function refit(player) {
   const bag = bagOf(player), slot = player.selectedSlotIndex, item = bag?.getItem(slot), fish = readSlot(item);
-  if (bag && fish.length && item?.typeId !== CATCH + (sizeOf(fish[0].cm) + 1)) bag.setItem(slot, itemFor(fish));
+  if (bag && fish.length && item?.typeId !== SPECIES[fish[0].kind].catch + (sizeOf(fish[0].kind, fish[0].cm) + 1)) bag.setItem(slot, itemFor(fish));
 }
 world.afterEvents.playerHotbarSelectedSlotChange.subscribe(({ player, itemStack }) => {
   if (!isCatch(itemStack)) return;

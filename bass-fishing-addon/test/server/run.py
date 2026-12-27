@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock Dedicated Server with simulated players.
-usage: run.py <unpacked server folder> fishing|keeping|land|natural [seconds]   (server must match the game version; get it from minecraft.net)"""
+usage: run.py <unpacked server folder> fishing|kinds|keeping|land|habits|natural [seconds]   (server must match the game version; get it from minecraft.net)"""
 import json, os, re, shutil, struct, subprocess, sys, threading, time
 srv, suite, limit = sys.argv[1], sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 75
 here = os.path.dirname(os.path.abspath(__file__)); addon = os.path.join(here, '..', '..'); world = os.path.join(srv, 'worlds', 'bass')
@@ -22,7 +22,8 @@ threading.Thread(target=read, daemon=True).start(); t = time.time()
 def send(line): q.stdin.write(line + '\n'); q.stdin.flush()
 if suite == 'natural':
     while time.time() - t < 30 and not any('[T] READY' in l for l in out): time.sleep(.2)
-    for b in ('minecraft:river', 'minecraft:swampland', 'minecraft:plains'):
+    for b in ('river', 'swampland', 'plains', 'frozen_river', 'taiga', 'extreme_hills'):
+        b = 'minecraft:' + b
         n = len(out); send(f'locate biome {b}'); time.sleep(1.5)
         m = next((m for l in out[n:] if (m := re.search(r'block (-?\d+), \S+ (-?\d+)', l))), None); print(b, m and m[0])
         if m: send(f'scriptevent bass:goto {b} {m[1]} {m[2]}')

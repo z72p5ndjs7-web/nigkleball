@@ -22,13 +22,17 @@ def particle(name, u, count, comps):
         'components': {'minecraft:emitter_rate_instant': {'num_particles': count}, 'minecraft:emitter_lifetime_once': {'active_time': 1}, **comps,
             'minecraft:particle_appearance_billboard': {'size': ['variable.particle_random_1 * 0.03 + 0.025'] * 2, 'facing_camera_mode': 'lookat_xyz', 'uv': {'texture_width': 16, 'texture_height': 8, 'uv': [u, 0], 'uv_size': [8, 8]}},
             'minecraft:particle_appearance_lighting': {}}}})
-def egg_icon(size):                                  # an egg in the fish's colours; bigger fish, bigger egg, more pips
+def egg_icon(size, back=(92, 108, 70), belly=(222, 220, 196), band=(40, 46, 34), rim=(46, 52, 38), spots=False):                                  # an egg in the fish's colours; bigger fish, bigger egg, more pips
     img = np.zeros((32, 32, 4)); y, x = np.mgrid[0:32, 0:32] + .5; h = [9.5, 11.2, 12.9, 14.6][size - 1]; w = h * .78; v = (y - 16.5) / h; u = (x - 16) / (w * (1 + .16*v)); d = np.hypot(u, v)
-    k = noise(x*.55, y*.55); col = np.where((v < .02 - (k - .5)*.22)[..., None], (92, 108, 70), (222, 220, 196)); col = np.where((np.abs(v - .02 + (k - .5)*.22) < .15)[..., None], (40, 46, 34), col)
-    col = col * (1.10 - .30*np.clip(u*.7 + v*.5, -.3, 1))[..., None]; col = np.where((d > .86)[..., None], np.array([46, 52, 38]), col); img[:] = rgba(col, d < 1)
+    k = noise(x*.55, y*.55); col = np.where((v < .02 - (k - .5)*.22)[..., None], back, belly); col = np.where((np.abs(v - .02 + (k - .5)*.22) < .15)[..., None], band, col)
+    if spots: col = np.where((v < -.1)[..., None] & (noise(x*1.1 + 3, y*1.1) > .66)[..., None], (52, 50, 36), col)
+    col = col * (1.10 - .30*np.clip(u*.7 + v*.5, -.3, 1))[..., None]; col = np.where((d > .86)[..., None], np.array(rim), col); img[:] = rgba(col, d < 1)
     for i in range(size): cx = 16 + (i - (size - 1)/2)*4; img[(np.abs(x - cx) < 1.4) & (np.abs(y - 16.5 - h*.52) < 1.4)] = (214, 62, 40, 255)
     return np.clip(img, 0, 255).astype(np.uint8)
 for i in range(1, 5): write_png(f'textures/items/bass_egg_{i}.png', egg_icon(i))
+for i in range(1, 4):
+    write_png(f'textures/items/bass_smallmouth_egg_{i}.png', egg_icon(i, (120, 92, 52), (226, 204, 158), (62, 46, 28), (58, 44, 28)))
+    write_png(f'textures/items/bass_trout_egg_{i}.png', egg_icon(i, (178, 166, 104), (236, 232, 222), (218, 140, 134), (84, 76, 48), True))
 write_png('textures/particle/bass_dots.png', dots()); write_png('textures/items/bass_feed.png', feed_icon())
 particle('splash', 0, 22, {'minecraft:emitter_shape_disc': {'radius': .22, 'direction': ['(variable.particle_random_2 - 0.5) * 1.2', 2, '(variable.particle_random_3 - 0.5) * 1.2']},
     'minecraft:particle_initial_speed': '1.4 + variable.particle_random_4 * 2.2', 'minecraft:particle_lifetime_expression': {'max_lifetime': '0.35 + variable.particle_random_1 * 0.4'},
