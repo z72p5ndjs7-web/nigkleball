@@ -18,10 +18,6 @@ header{position:absolute;left:0;right:0;top:0;padding:14px 16px 28px;background:
 h1{font-weight:600;font-size:clamp(24px,4.4vw,38px);line-height:1.15;margin:0}
 header p{margin:2px 0 0;font-size:15px}
 #likes:empty{display:none}
-#tint{display:flex;gap:6px;margin-top:8px;pointer-events:auto;text-shadow:none}
-#tint[hidden]{display:none}
-#tint button{background:#0f2f2ed0;padding:6px 12px}
-#tint button[aria-pressed=true]{background:var(--hot)}
 #views{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
 #msg{position:absolute;inset:auto 16px 45%;text-align:center;font-size:17px}
 #panel{padding:12px max(16px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--line)}
@@ -45,8 +41,7 @@ button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#2
 <body>
 <div id="stage">
   <canvas id="view" aria-label="โมเดลปลา 3 มิติ ลากเพื่อหมุน"></canvas>
-  <header><h1 id="title">Largemouth bass</h1><p id="spec">ลากเพื่อหมุน จีบนิ้วเพื่อซูม</p><p id="likes"></p>
-    <div id="tint" hidden><button id="c-clip" aria-pressed="true">เขียวตามคลิป</button><button id="c-bronze" aria-pressed="false">น้ำตาลทอง</button></div></header>
+  <header><h1 id="title">Largemouth bass</h1><p id="spec">ลากเพื่อหมุน จีบนิ้วเพื่อซูม</p><p id="likes"></p></header>
   <p id="msg">กำลังโหลดโมเดล…</p>
   <div id="views"><button id="v-side">ข้าง</button><button id="v-front">หน้า</button><button id="v-top">บน</button></div>
 </div>
@@ -200,7 +195,7 @@ function pose(dt){
     fish.position.z=t>0&&t<1.6?-13*Math.sin(Math.min(1,Math.max(0,(t-.14)/.24))*Math.PI/2)*(t<.45?1:Math.max(0,1-(t-.45)/1.1)):0}
   else{want[now]=1;if(now==='turn')want.swim=1;fish.position.z*=.85}
   if(fish.visible)for(const f of Object.values(FISH)){const r=rigs[f.key],on=shown.includes(f);r.holder.visible=on;if(!on)continue;
-    r.holder.position.y=all?{lb:20,sb:0,rt:-17}[Object.keys(FISH).find(k=>FISH[k]===f)]:0;animate(r,Object.fromEntries(Object.entries(want).map(([k,v])=>[`animation.${f.move}.${k}`,v])),dt,now==='strike'?.07:.28)}
+    r.holder.position.y=all?{lb:20,sb:0,rt:-19}[Object.keys(FISH).find(k=>FISH[k]===f)]:0;animate(r,Object.fromEntries(Object.entries(want).map(([k,v])=>[`animation.${f.move}.${k}`,v])),dt,now==='strike'?.07:.28)}
   const pull=lure?Math.max(0,Math.min(1,2.5*Math.sin(since*1.9)+.6)):.4;ctx['variable.go']=pull;
   for(const k of LURES){const r=rigs[k],on=now===k||bait&&k===sp.bait;r.holder.visible=on;if(!on)continue;
     animate(r,{[k]:1},dt);const big=now===k;r.holder.scale.setScalar(big?k==='fly'?7.5:7:2.3);
@@ -245,7 +240,7 @@ $('v-side').onclick=()=>face(-90,3);$('v-front').onclick=()=>{face(-16,6);goal.d
 function pick(a){
   state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));
   const gear=GEAR.includes(a[0]),r=rigs[gear?a[0]:sp.key];$('note').textContent=tab==='all'?'บนลงล่าง: Largemouth, Smallmouth, Rainbow trout ยาวเท่ากันเพื่อเทียบทรง':!gear&&sp.notes&&sp.notes[a[0]]||a[2];
-  $('title').textContent=gear?r&&r.title||a[1]:tab==='all'?'เทียบ 3 ชนิด':sp.title;$('spec').textContent=tab==='all'?'ลากเพื่อหมุน จีบนิ้วเพื่อซูม':r?r.spec:'';$('likes').textContent=gear||tab==='all'?'':'ชอบเหยื่อ '+sp.likes;$('tint').hidden=!(tab==='sb'||tab==='all');
+  $('title').textContent=gear?r&&r.title||a[1]:tab==='all'?'เทียบ 3 ชนิด':sp.title;$('spec').textContent=tab==='all'?'ลากเพื่อหมุน จีบนิ้วเพื่อซูม':r?r.spec:'';$('likes').textContent=gear||tab==='all'?'':'ชอบเหยื่อ '+sp.likes;
   const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';
 }
 function open(t,first){
@@ -261,15 +256,13 @@ const flip=(id,on)=>$(id).setAttribute('aria-pressed',on);
 $('t-slow').onclick=()=>flip('t-slow',slow=!slow);
 $('t-pause').onclick=()=>flip('t-pause',paused=!paused);flip('t-pause',paused);
 $('t-wire').onclick=()=>{const on=!wires[0].visible;wires.forEach(w=>w.visible=on);flip('t-wire',on)};
-const tint=n=>{for(const k of['smallmouth_bass','held_smallmouth_bass'])rigs[k].mat.map=skins[n];flip('c-clip',n==='clip');flip('c-bronze',n==='bronze')},skins={};
-$('c-clip').onclick=()=>tint('clip');$('c-bronze').onclick=()=>tint('bronze');
 
 const PACK='resource_pack/',json=u=>fetch(PACK+u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
 const skin=n=>new Promise((ok,no)=>new THREE.TextureLoader().load(PACK+'textures/entity/'+n+'.png',t=>{t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;ok(t)},0,no));
 const every=(names,f)=>Promise.all(names.map(f)),KEYS=Object.values(FISH).map(f=>f.key);
 Promise.all([every([...KEYS,'bass_lures','bass_rod','bass_net'],n=>json(`models/entity/${n}.geo.json`)),every(['largemouth_bass','bass_tackle','rainbow_trout'],n=>json(`animations/${n}.animation.json`)),
-  every([...KEYS,'smallmouth_bass_bronze','bass_rod','bass_net'],skin),every(LURES,k=>skin('bass_lure_'+k))]).then(([geo,moves,[lbs,sbs,rts,sbb,rt,nt],ls])=>{
-  const lg=geo[3],rg=geo[4],ng=geo[5];skins.clip=sbs;skins.bronze=sbb;
+  every([...KEYS,'bass_rod','bass_net'],skin),every(LURES,k=>skin('bass_lure_'+k))]).then(([geo,moves,[lbs,sbs,rts,rt,nt],ls])=>{
+  const lg=geo[3],rg=geo[4],ng=geo[5];
   KEYS.forEach((k,i)=>{const t=[lbs,sbs,rts][i],hh=new THREE.Group();build(k,geo[i],'geometry.'+k,t,new THREE.Group(),fish);hh.position.set(0,18,-6);build('held_'+k,geo[i],`geometry.${k}_held`,t,hh,scene)});rigs.fish=rigs.largemouth_bass;
   LURES.forEach((k,i)=>{build(k,lg,'geometry.bass_lure_'+k,ls[i],new THREE.Group(),scene);rigs[k].bones.line.o.visible=false;rigs[k].title=act(k)[1]});
   const rh=new THREE.Group();rh.scale.setScalar(1.35);rh.position.set(0,-24*1.35+9,18);build('rod',rg,'geometry.bass_rod',rt,rh,scene);rigs.rod.title='Bass rod';
@@ -279,7 +272,7 @@ Promise.all([every([...KEYS,'bass_lures','bass_rod','bass_net'],n=>json(`models/
   $('msg').remove();let last=performance.now(),first=true;
   const frame=now=>{const dt=Math.min(.05,(now-last)/1e3);last=now;if(!paused||first)pose(paused?.3:slow?dt/4:dt);first=false;look();renderer.render(scene,cam)};
   renderer.setAnimationLoop(frame);
-  window.bass={pose,look,goal,orbit,pick:n=>{const[t,a]=n.includes('/')?n.split('/'):[GEAR.includes(n)?'gear':MENU[tab].includes(n)?tab:'lb',n];open(t,a)},tint,draw:()=>renderer.render(scene,cam),stop:()=>renderer.setAnimationLoop(null),reset:()=>{for(const r in rigs)rigs[r].play.clear();since=0;heading=0},rigs,build,animate,scene,cam,THREE,ctx,anims,renderer,fish};
+  window.bass={pose,look,goal,orbit,pick:n=>{const[t,a]=n.includes('/')?n.split('/'):[GEAR.includes(n)?'gear':MENU[tab].includes(n)?tab:'lb',n];open(t,a)},draw:()=>renderer.render(scene,cam),stop:()=>renderer.setAnimationLoop(null),reset:()=>{for(const r in rigs)rigs[r].play.clear();since=0;heading=0},rigs,build,animate,scene,cam,THREE,ctx,anims,renderer,fish};
 }).catch(e=>{$('msg').textContent='โหลดโมเดลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง';console.error(e)});
 }
 </script>

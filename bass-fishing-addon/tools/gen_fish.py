@@ -31,15 +31,15 @@ if SMALL:                                            # same build, but the mouth
     mouth = curve([(0,-.42),(.8,-.90),(2.4,-1.95),(4,-3.0),(5,-3.6),(5.7,-3.95)])
     HINGE, MOUTH_END, EYE = (5.15, -3.65), 5.0, (4.35, 1.2, .98)
     LIP_A, LIP_B, LIP_W = np.array([.5, -.5]), np.array([5.0, -3.25]), .74
-if TROUT:                                            # long and low, small head
-    top = curve([(0,.05),(.5,.55),(1.6,1.35),(3.6,2.45),(6.5,3.65),(10,4.65),(15,5.35),(20,5.45),(26,4.8),(31,3.75),(35,2.8),(38,2.45),(41,2.9)])
-    bot = curve([(0,-.75),(.5,-1.2),(1.6,-1.95),(3.6,-3.0),(6.5,-4.15),(10,-5.05),(15,-5.6),(20,-5.55),(26,-4.8),(31,-3.45),(35,-2.4),(38,-2.05),(41,-2.45)])
-    wid = curve([(0,.55),(.5,.95),(1.6,1.5),(3.6,2.1),(6.5,2.7),(10,3.15),(15,3.4),(20,3.25),(25,2.75),(30,1.95),(35,1.1),(38,.8),(41,.38)])
-    mouth = curve([(0,-.38),(.8,-.72),(2.4,-1.35),(4,-2.0),(5.2,-2.5),(5.9,-2.75)])
-    HINGE, MOUTH_END, EYE = (5.35, -2.6), 5.2, (3.55, .72, .82)
-    LIP_A, LIP_B, LIP_W = np.array([.45, -.42]), np.array([5.15, -2.3]), .50
-    HL, HD, HW = .76, .72, .70
-    JOINTS = [10.95, 17.0, 22.6, 27.4, 31.6, 35.4, 39.0]
+if TROUT:                                            # traced from the reference: blunt snout, arched back, flat belly, thick tail root
+    top = curve([(0,.10),(.5,.72),(1.5,1.28),(3.8,2.75),(6.2,3.9),(8.6,4.75),(10.9,5.3),(13.3,5.65),(15.7,5.95),(18,6.14),(20.4,6.15),(22.7,5.92),(25.1,5.45),(27.5,4.92),(29.8,4.4),(32.2,3.86),(34.6,3.32),(37,2.85),(39.3,2.65),(41,2.95)])
+    bot = curve([(0,-1.5),(.5,-1.82),(1.5,-2.3),(3.8,-3.24),(6.2,-3.84),(8.6,-4.14),(11.9,-4.34),(15.7,-4.55),(20.4,-4.65),(22.7,-4.58),(25.1,-4.4),(27.5,-4.12),(29.8,-3.7),(32.2,-3.1),(34.6,-2.4),(37,-1.84),(39.3,-1.72),(41,-2.1)])
+    wid = curve([(0,.72),(.5,1.12),(1.5,1.55),(3.8,2.15),(6.2,2.65),(8.6,3.0),(12,3.3),(16,3.45),(20,3.35),(25,2.85),(30,2.1),(35,1.25),(38,.9),(41,.4)])
+    mouth = curve([(0,-1.0),(.8,-1.2),(2.2,-1.78),(4.2,-2.72),(5.4,-3.28),(6,-3.55)])
+    HINGE, MOUTH_END, EYE = (5.5, -3.2), 5.3, (4.05, -.40, .70)
+    LIP_A, LIP_B, LIP_W = np.array([.7, -.98]), np.array([5.5, -3.08]), .50
+    HL, HD, HW = .765, .70, .70
+    JOINTS = [11.0, 17.0, 22.6, 27.4, 31.6, 35.4, 39.0]
 
 def ring(t, phi):
     """Surface point; phi runs 0 (back) to pi (belly) on the +X side."""
@@ -64,17 +64,14 @@ SKIN_C = np.array([[247,243,216],[240,236,210],[219,220,200],[200,206,190],[184,
 DARK = (34, 41, 34)
 PALE = (205, 203, 182)
 IRIS = (214, 194, 128)
-BRONZE = 'bronze' in sys.argv                        # the smallmouth in its natural brown instead of the green of the reference clip
-if SMALL and not BRONZE:
-    SKIN_C = np.array([[240,242,226],[230,235,216],[198,212,190],[168,188,164],[144,169,142],[122,149,121],[95,121,97],[70,92,75],[54,70,60],[41,51,46]], float)
-    DARK, PALE = (36, 52, 42), (196, 208, 188)
-if SMALL and BRONZE:
+if SMALL:                                            # bronze, with a red eye
     SKIN_C = np.array([[242,236,212],[232,222,190],[210,192,146],[190,166,112],[172,144,90],[152,124,74],[125,101,60],[98,80,49],[74,62,41],[52,46,34]], float)
     DARK, PALE, IRIS = (54, 41, 25), (212, 192, 146), (206, 84, 42)
-if TROUT:
-    SKIN_H = [-1.0, -.62, -.42, -.26, -.10, .10, .26, .45, .70, 1.0]
-    SKIN_C = np.array([[246,244,238],[238,238,234],[216,221,220],[206,205,205],[214,150,152],[212,126,132],[178,168,142],[126,138,100],[88,104,70],[60,74,50]], float)
-    DARK, PALE = (32, 36, 30), (222, 222, 216)
+if TROUT:                                            # olive gold back, silver shoulder, soft rose band, silver-grey flank, white belly
+    SKIN_H = [-1.0, -.86, -.70, -.44, -.26, -.04, .09, .20, .36, .54, .74, .90, 1.0]
+    SKIN_C = np.array([[240,210,200],[244,238,230],[222,221,211],[208,208,198],[221,194,185],[222,180,171],[232,208,200],[246,244,236],[241,237,214],[214,205,148],[168,157,98],[122,113,70],[92,86,56]], float)
+    DARK, PALE = (42, 41, 30), (222, 222, 212)
+    IRIS = (196, 184, 140)
 
 def specks(u, v, size, chance, seed=0):
     """Scattered round spots. chance (0..1, may vary over the surface) decides how many are there."""
@@ -103,12 +100,28 @@ def smallmouth_flank(col, t, y, hn, hw, body):
         col = mix(col, DARK, (1 - step(.72, 1.15, end)) * (1 - .62*step(.30, .52, hn)) * k * .82 * body)
     row = (1 - step(.03, .12, np.abs(hn - .20 + .02*np.sin(t)) + (.5 - noise(t*1.7 + 2, 3.5)) * .16 + grain*.10)) * body
     return mix(col, DARK, row * .55)
+def wrapped(t, y): return y + np.sign(y) * (wid(t) - half_width(t, y))      # distance round the body, so spots stay round over the back
 def trout_flank(col, t, y, hn, hw, body):
-    # a rosy stripe from cheek to tail, black pepper over it
-    pink = np.exp(-((hn - .02 + .03*np.sin(t*.35)) / .17)**2) * (.62 + .5*(fbm(t*.55, y*.9) - .5)) * step(5.5, 9, t)
-    col = mix(col, (214, 92, 108), np.clip(pink, 0, 1) * .85)
-    return mix(col, DARK, specks(t, y*1.02, .84, np.interp(hn, [-.10, .10, .40, .9], [.0, .22, .56, .74]) * (.75 + .25*step(26, 38, t))) * .92)
+    # upright black pepper over back, shoulder and lower flank; the rose band and the belly stay nearly clear
+    col = mix(col, (112, 102, 62), (1 - step(10.6, 15.5, t - 1.5*noise(t*.9, y*1.4))) * step(.30, .62, hn) * .8)             # the dark crown runs out over the shoulder
+    col = mix(col, (196, 184, 128), step(29, 38, t) * step(-.75, .1, hn) * .72)                      # bands give way to olive gold at the tail root
+    col = mix(col, (118, 111, 78), step(37.6, 39.4, t + .5*noise(t*2, y*2)) * .45)
+    many = np.interp(hn, [-.88, -.72, -.45, -.24, -.10, .06, .20, .45, .8], [.0, .50, .60, .26, .08, .18, .54, .60, .70])
+    many = np.maximum(many, np.interp(hn, [-.92, -.70, .9], [.0, .80, .84]) * step(27, 35, t))            # closing in toward the tail
+    return mix(col, DARK, specks(t*1.32, wrapped(t, y)*.86 + t*.12, .76, many) * .88)
 FLANK = trout_flank if TROUT else smallmouth_flank if SMALL else bass_flank
+
+def trout_head(col, t, y, head):
+    # dark olive crown with round spots, silver cheek, rose gill cover, olive smudge under it
+    head = 1 - step(9.6, 11.6, t)
+    lid = 1.05 + .10*(t - 4) - .55*(1 - step(1.5, 4, t))                                          # lower edge of the crown
+    col = mix(col, (206, 203, 188), head * (1 - step(lid - .5, lid + .7, y)) * .85)
+    col = mix(col, (104, 95, 58), head * step(lid - .5, lid + .8, y) * .92)
+    col = mix(col, (112, 98, 66), (1 - step(1.0, 2.9, t)) * step(-1.1, -.3, y) * .85)
+    col = mix(col, (222, 150, 138), np.exp(-(np.hypot((t - 9.3) / 2.1, (y + 1.25) / 1.7))**4) * .74)
+    col = mix(col, (150, 142, 108), np.exp(-(np.hypot((t - 7.3) / 1.6, (y + 3.1) / .7))**2) * .55)
+    many = np.interp(y - lid, [-.9, .1, .8, 3], [.0, .34, .74, .80]) * step(.6, 2, t)
+    return mix(col, DARK, specks(t*1.05, wrapped(t, y)*1.05, .70, many, 3) * head * .90)
 
 def skin(part):
     def paint(P):
@@ -120,15 +133,15 @@ def skin(part):
         ok = np.ones(t.shape, bool)
         up = step(-.35, .15, hn)
         # short upright flecks, the way the flank looks in life
-        col = col * (1 + (noise(t*3.3, y*.8) - .5) * (.10 + .26*up) + (noise(t*1.1 + 9, y*.6) - .5) * .14*up)[..., None]
-        col = mix(col, SKIN_C[6]*.94 if KIND != 'largemouth_bass' else (92, 116, 84), step(.55, .75, fbm(t*.4 + 3, y*.5)) * step(.1, .3, hn) * .30)
+        col = col * (1 + (noise(t*3.3, y*.8) - .5) * (.10 + (.12 if TROUT else .26)*up) + (noise(t*1.1 + 9, y*.6) - .5) * .14*up)[..., None]
+        if not TROUT: col = mix(col, SKIN_C[6]*.94 if SMALL else (92, 116, 84), step(.55, .75, fbm(t*.4 + 3, y*.5)) * step(.1, .3, hn) * .30)
         # scales, faint
         a = t / .62; b = (y + 40) / .56; row = np.floor(b)
         r = np.hypot((a + .5*(row % 2)) % 1 - .5, b % 1 - .5)
         col = col * (1 + body * (.06*(1 - step(.1, .4, r)) - .10*step(.40, .62, r)))[..., None]
         col = FLANK(col, t, y, hn, hw, body)
         # lateral line
-        col = mix(col, (150, 160, 142), np.exp(-((hn - (.10 if TROUT else .40)) / .022)**2) * body * (.25 if TROUT else .42))
+        col = mix(col, (150, 160, 142), np.exp(-((hn - (.09 if TROUT else .40)) / .022)**2) * body * (.30 if TROUT else .42))
         # dark tail root
         if not TROUT: col = mix(col, DARK, step(37.4, 39.5, t) * (1 - step(.45, .8, np.abs(hn - .1))) * .45)
 
@@ -137,11 +150,11 @@ def skin(part):
             cheek = head * (1 - step(-.05, .18, hn))
             if not TROUT: col = mix(col, PALE, cheek * .55)
             snout = 1 - step(3.2, 6.2, t)
-            col = mix(col, (104, 114, 108) if not TROUT else (118, 126, 108), snout * step(-.7, -.2, hn) * (1 - step(.45, .8, hn)) * .75)
+            col = mix(col, (104, 114, 108), snout * step(-.7, -.2, hn) * (1 - step(.45, .8, hn)) * .75) if not TROUT else trout_head(col, t, y, head)
             grain = fbm(t*1.5 + 2, y*1.5) - .5
             blots, bars = ((8.0, 2.35, 1.7, 1.05), (11.2, 2.0, 1.75, 1.15), (13.6, 1.75, 1.0, .85)), (((5.4, .75), (10.6, -2.4), .40), ((.7, .35), (4.0, 1.1), .24))
             if SMALL: blots, bars = ((12.4, 2.3, 1.0, .7),), (((5.2, 1.5), (11.8, 1.6), .30), ((5.2, .8), (11.4, -1.5), .34), ((4.7, .3), (8.8, -3.7), .32), ((.7, .35), (3.6, 1.0), .22))   # three stripes fanning back from the eye
-            if TROUT: blots, bars = (), (((.6, .45), (2.8, .75), .16),)
+            if TROUT: blots = bars = ()
             for ct, cy, rt, ry in blots:                                                             # behind the eye
                 d = np.hypot((t - ct) / rt, (y - cy) / ry) + grain * 1.1
                 col = mix(col, DARK, (1 - step(.55, 1.12, d)) * head * .74)
@@ -149,13 +162,11 @@ def skin(part):
                 k = np.clip(((t - t0)*(t1 - t0) + (y - y0)*(y1 - y0)) / ((t1 - t0)**2 + (y1 - y0)**2), 0, 1)
                 d = np.hypot(t - t0 - k*(t1 - t0), y - y0 - k*(y1 - y0))
                 col = mix(col, DARK, (1 - step(w*.55, w*1.35, d + grain*.5)) * .78)
-            if TROUT:                                                                                # rosy gill cover, peppered crown
-                col = mix(col, (208, 96, 108), np.exp(-((y + .35) / 1.35)**2) * step(4.6, 6.4, t) * .72)
-                col = mix(col, DARK, specks(t, y, .74, np.interp(y, [.9, 1.8, 3.4], [.08, .34, .60]), 3) * head * .88)
             if part == 'head': ok = ~((t < MOUTH_END) & (y < mouth(t) - .10))
         if part == 'gill':
             te = gill_edge(y); v = y / HD
             crease = (10.4 + .85*np.sin(np.clip((v + 6.2) / 8.6, 0, 1) * math.pi)) * HL           # preopercle
+            if TROUT: crease = crease + .35
             col = mix(col, (206, 208, 194), np.exp(-((t - crease + .34) / .26)**2) * step(-6.4, -5.2, v) * (1 - step(1.8, 2.8, v)) * .55)
             col = mix(col, (66, 74, 64), np.exp(-((t - crease) / .15)**2) * step(-6.4, -5.2, v) * (1 - step(1.8, 2.8, v)) * (.45 if TROUT else .75))
             col = mix(col, (188, 193, 180), np.exp(-((t - te + .75) / .34)**2) * (.35 if TROUT else .55))
@@ -168,15 +179,16 @@ def skin(part):
             hidden = (t < gill_edge(y) - .55) & (y > -6.75*HD) & (y < 3.6*HD)
             col = np.where(hidden[..., None], red, col)
         if part == 'jaw':
-            col = mix(col, (214, 212, 196), .55)
+            col = mix(col, (216, 210, 200) if TROUT else (214, 212, 196), .75 if TROUT else .55)
             lip = y - mouth(np.minimum(t, MOUTH_END + .5))
-            col = mix(col, (112, 122, 118), (1 - step(.25, .95, -lip)) * .70)
-            col = mix(col, (92, 100, 92), step(.52, .68, fbm(t*1.8 + 3, y*1.8 + x*1.2)) * step(-.95, -.4, hn) * .40)
+            col = mix(col, (222, 214, 204) if TROUT else (112, 122, 118), (1 - step(.25, .95, -lip)) * .70)
+            col = mix(col, (92, 100, 92), step(.52, .68, fbm(t*1.8 + 3, y*1.8 + x*1.2)) * step(-.95, -.4, hn) * (.12 if TROUT else .40))
             ok = lip < .12
         return rgba(np.clip(col, 0, 255), ok)
     return paint
 
 def gill_edge(y):
+    if TROUT: d = y + 1.2; return 11.5 - np.where(d > 0, .20, .30) * d**2
     d = y / HD - 1.75
     return np.where(d > 0, 14.95 - .17*d**2, 14.95 - .030*d**2 - .085*np.abs(d)) * HL
 
@@ -190,7 +202,8 @@ def maxilla(P):
     hi = np.interp(s, [-.02, .1, .45, .8, .93, 1.0], [.18, .40, .72, 1.10, .98, .35])
     lo = np.interp(s, [-.02, .1, .45, .8, .93, 1.0], [-.22, -.34, -.52, -.78, -.70, -.2])
     k = (v - lo) / (hi - lo)
-    col = mix(solid(s.shape, (190, 197, 188)), (112, 122, 118), step(.15, .85, k))
+    pale, deep = ((232, 226, 210), (164, 152, 122)) if TROUT else ((190, 197, 188), (112, 122, 118))
+    col = mix(solid(s.shape, pale), deep, step(.15, .85, k))
     col = col * (1 + (noise(s*22, v*2) - .5) * .20)[..., None]
     col = mix(col, (66, 74, 70), np.exp(-((k - .60) / .07)**2) * step(.12, .3, s) * .55)         # seam along the leaf
     col = mix(col, (52, 60, 54), step(.86, .98, k) * .75)
@@ -234,8 +247,8 @@ def jaw_floor(P):
 
 # fins -------------------------------------------------------------------
 FIN, RAY, FIN_PALE = (150, 159, 140), (92, 102, 88), (198, 203, 184)
-if SMALL: FIN, RAY, FIN_PALE = ((156, 134, 88), (96, 78, 48), (206, 190, 146)) if BRONZE else ((138, 156, 134), (80, 98, 82), (188, 202, 180))
-if TROUT: FIN, RAY, FIN_PALE = (150, 146, 112), (104, 104, 78), (206, 194, 166)
+if SMALL: FIN, RAY, FIN_PALE = (156, 134, 88), (96, 78, 48), (206, 190, 146)
+if TROUT: FIN, RAY, FIN_PALE = (194, 189, 152), (110, 104, 76), (222, 220, 200)
 def rays(col, k, depth=.75, w=.55):
     f = np.abs((k % 1) - .5) * 2
     return mix(col, RAY, step(w, 1.05, f) * depth)
@@ -253,13 +266,15 @@ ANAL = [(28.2,-4),(28.4,-6.6),(30.2,-8.2),(31.9,-8.95),(33.7,-7.95),(34.7,-6.4),
 CAUDAL = [(38.2,-2.0),(39.2,-2.75),(41.8,-3.9),(44.8,-5.2),(47.5,-6.05),(48.0,-5.9),(47.7,-3.9),(46.7,-1.5),(45.9,.45),
           (46.7,2.4),(47.6,4.8),(47.9,6.8),(47.4,7.0),(44.6,6.1),(41.6,4.7),(39.2,3.5),(38.2,2.9)]
 if TROUT:
-    SOFT = [(18.4,4),(18.7,6.6),(19.9,9.0),(21.3,9.95),(23.2,9.3),(25.2,7.75),(26.4,6.3),(26.2,5.2),(25.8,3.8)]
-    ADIPOSE = [(32.2,2.4),(32.7,3.75),(33.8,4.85),(35.2,5.35),(36.0,5.0),(35.6,4.0),(35.1,3.0),(35.0,2.2)]
-    ANAL = [(30.0,-2.4),(30.3,-5.3),(31.2,-7.5),(32.3,-8.1),(33.8,-6.9),(35.0,-5.2),(35.1,-4.2),(34.6,-3.1),(34.2,-1.6)]
-    CAUDAL = [(38.2,-1.75),(39.6,-2.5),(42.4,-4.2),(45.4,-5.7),(47.3,-6.2),(47.7,-5.8),(47.4,-3.9),(46.8,-1.8),(46.5,.2),(46.8,2.3),(47.4,4.4),(47.6,6.2),(47.1,6.6),(45.2,6.0),(42.4,4.4),(39.6,2.9),(38.2,2.15)]
+    SOFT = [(20.3,4.6),(20.4,6.2),(22.3,8.5),(24.0,10.5),(25.1,10.75),(25.8,9.1),(27.2,7.2),(29.0,5.75),(28.0,5.0),(27.8,3.8)]
+    ADIPOSE = [(32.7,3.0),(32.9,3.9),(34.6,4.15),(35.6,4.55),(36.7,4.5),(37.3,3.85),(37.0,3.1),(36.2,2.3)]
+    ANAL = [(30.7,-2.6),(30.7,-3.7),(32.2,-5.1),(34.1,-6.0),(36.0,-6.4),(36.45,-4.2),(36.75,-1.9),(36.6,-1.0)]
+    CAUDAL = [(38.2,-1.3),(40.3,-1.9),(41.6,-2.5),(43.5,-3.8),(45.4,-4.95),(47.7,-5.6),(47.5,-3.4),(47.1,-1.5),(46.9,.15),(47.0,1.4),(47.5,3.9),(47.9,6.0),(45.4,5.6),(43.5,4.75),(41.6,3.55),(39.8,2.7),(38.2,2.2)]
 def adipose(P):
-    t, y = ty(P); col = mix(solid(t.shape, (134, 140, 96)), (92, 100, 66), step(3.0, 5.2, y))
-    return rgba(mix(col, DARK, specks(t, y, .9, .55, 9) * .9), inside(t, y, ADIPOSE))
+    t, y = ty(P); col = mix(solid(t.shape, (150, 142, 90)), (128, 130, 108), step(33.4, 35.2, t))
+    rim = inside(t, y, ADIPOSE) & ~(inside(t + .30, y + .12, ADIPOSE) & inside(t, y + .26, ADIPOSE))
+    col = mix(col, DARK, np.maximum(rim * step(34.4, 35.2, t) * .75, np.where(np.minimum(np.hypot(t - 35.0, y - 3.75), np.hypot(t - 36.1, y - 3.8)) < .27, .9, 0)))
+    return rgba(col, inside(t, y, ADIPOSE))
 def dorsal(P):
     t, y = ty(P); h = y - top(t); k = (t - 16.7 - h*.22) / .92
     col = mix(solid(t.shape, FIN), FIN_PALE, step(.3, 3.2, h) * .55)
@@ -271,22 +286,22 @@ def soft_dorsal(P):
     t, y = ty(P); h = y - top(t); k = (t - h*.60) / .80
     col = mix(solid(t.shape, FIN), FIN_PALE, step(.6, 4.6, h) * .60)
     col = mix(col, (84, 94, 80), step(.52, .7, noise(t*1.5 + 4, h*1.5)) * .35)
-    col = rays(col, k, .60 if TROUT else .85)
-    if TROUT: col = mix(col, DARK, specks(t - h*.6, y, .86, .55, 21) * .9)
+    col = rays(col, k, .35 if TROUT else .85)
+    if TROUT: col = mix(mix(col, DARK, specks((t - h*.6)*1.25, y*1.1, .78, .92, 21) * .92), (124, 128, 104), step(3.7, 4.9, h) * .8)
     return rgba(col, inside(t, y, SOFT))
 def anal(P):
     t, y = ty(P); h = bot(t) - y; k = (t - h*.60) / .80
     col = mix(solid(t.shape, (160, 166, 150)), (202, 204, 188), step(.4, 4, h) * .7)
-    if TROUT: col = mix(mix(solid(t.shape, (214, 158, 138)), (206, 176, 156), step(.4, 4, h)), (248, 244, 238), 1 - step(.25, .95, t - 30.0 - h*.42))    # white front edge
+    if TROUT: col = mix(solid(t.shape, (224, 150, 130)), (200, 118, 106), step(.4, 3.6, h))
     if SMALL: col = mix(solid(t.shape, FIN), FIN_PALE, step(.4, 4, h) * .7)
-    return rgba(rays(col, k, .62), inside(t, y, ANAL))
+    return rgba(rays(col, k, .34 if TROUT else .62), inside(t, y, ANAL))
 def caudal(P):
     t, y = ty(P); c = .45; s = (t - 38.4) / 9.5
     k = (y - c) / (2.2 + np.maximum(t - 38.4, 0)*.44) * 7
     col = mix(solid(t.shape, (128, 137, 122)), (188, 192, 178), step(.05, .7, s)) if not SMALL else mix(solid(t.shape, np.array(FIN)*.86), FIN_PALE, step(.05, .7, s)*.85)
-    if TROUT: col = mix(solid(t.shape, (128, 130, 92)), (176, 164, 128), step(.05, .8, s))
-    col = rays(col, k, .55 if TROUT else .78, .45)
-    if TROUT: col = mix(col, DARK, specks(t, y*1.05, .90, .58, 33) * .9)
+    if TROUT: col = mix(mix(mix(solid(t.shape, (214, 208, 196)), (198, 186, 126), step(-1.4, .4, y)), (92, 87, 62), step(.08, .34, s)), (160, 146, 118), step(.44, .88, s))      # dark root, paler toward the edge
+    col = rays(col, k, .45*step(.12, .40, s) if TROUT else .78, .45)
+    if TROUT: col = mix(col, DARK, specks(t*.80, (y - c)*1.5/(1 + .05*np.maximum(t - 40, 0)), .70, np.interp(s, [.1, .7, 1], [.78, .66, .30]), 33) * .85)
     else: col = mix(col, DARK, (1 - step(38.8, 40.6, t + np.abs(y - c)*.2)) * .55)
     if SMALL: col = mix(col, DARK, step(45.6, 47.4, t + np.abs(y - c)*.10) * .45)
     return rgba(col, inside(t, y, CAUDAL))
@@ -297,6 +312,15 @@ def fan(root, e_len, e_wid, length, width, base, tip):
         col = mix(solid(a.shape, base), tip, step(.12, .38, a))
         ray = rays(col, b / (.25 + .75*np.clip(a, 0, 1)) * 6 + .5, .80, .40)
         return rgba(np.where((a > .2)[..., None], ray, col), (np.abs(b) < half) & (a < lim) & (a > -.03))
+    return f
+
+def blade(root, e_len, e_wid, length, width, base, tip, outline):
+    """Straight-edged paired fin; outline in shares of length and width."""
+    def f(P):
+        a = (P - root) @ e_len / length; b = (P - root) @ e_wid / width
+        col = mix(solid(a.shape, base), tip, step(.25, .95, a)); k = np.arctan2(b*width, a*length + .9) * 9 + .5
+        col = mix(col, np.array(base) * .55, step(.35, 1.05, np.abs((k % 1) - .5) * 2) * step(.12, .3, a) * .55)
+        return rgba(col, inside(a, b, outline))
     return f
 
 # ---------------------------------------------------------------- bones
@@ -325,9 +349,9 @@ ME = MOUTH_END / 6.4; mid = 11.4*HL
 M.tube('head', ring, [q*ME for q in (.12, .7, 1.6, 2.8, 4.2, 5.4, 6.4)], upper, skin('head'), (0, .4))
 M.tube('head', ring, [MOUTH_END + q*(mid - MOUTH_END) for q in (0, .32, .68, 1)], full, skin('head'), (.1, .1))
 M.tube('head', ring, [mid, 12.9*HL, 14.3*HL], full, skin('under'), (.1, 1.2))
-M.plate('head', at(.13, -.1), [0,1,0], [0,0,-1], 2.6, 1.0, cut(skin('head'), .13))
+M.plate('head', at(.13, -.42 if TROUT else -.1), [0,1,0], [0,0,-1], 2.6, 1.4 if TROUT else 1.0, cut(skin('head'), .13))
 M.tube('jaw', ring, [q*ME for q in (.0, .7, 1.7, 3.0, 4.4, 5.6, 6.9)], lower, skin('jaw'), (0, .9), lined=True)
-M.plate('jaw', at(.01, -.7), [0,1,0], [0,0,-1], 2.0, .8, cut(skin('jaw'), .01))
+M.plate('jaw', at(.01, -1.27 if TROUT else -.7), [0,1,0], [0,0,-1], 2.0, .8, cut(skin('jaw'), .01))
 M.atlas.begin()
 for a, b in ((.15*ME, 2.3*ME), (2.3*ME, 4.4*ME), (4.4*ME, 6.6*ME)):
     for nm, dy, sgn, paint in (('head', .03, -1, palate), ('jaw', -.38, 1, jaw_floor)):
@@ -367,22 +391,22 @@ def fin(prefix, paint, a, b, ylo, yhi, anchor):
 low = lambda p, q: float(min(top(p), top(q))) - .8
 if TROUT:
     FINS['dorsal'] = []
-    fin('soft_dorsal', soft_dorsal, 18.4, 26.5, low, lambda p, q: 10.1, 'low')
-    fin('adipose', adipose, 32.2, 36.1, low, lambda p, q: 5.5, 'low')
-    fin('anal', anal, 30.0, 35.2, lambda p, q: -8.2, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
+    fin('soft_dorsal', soft_dorsal, 20.3, 29.1, low, lambda p, q: 10.9, 'low')
+    fin('adipose', adipose, 32.7, 37.4, low, lambda p, q: 4.7, 'low')
+    fin('anal', anal, 30.6, 36.9, lambda p, q: -6.6, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
 else:
     fin('dorsal', dorsal, 16.5, 24.75, low, lambda p, q: 11.4, 'low')
     fin('soft_dorsal', soft_dorsal, 24.75, 35.4, low, lambda p, q: 10.5 if p < 32 else 9.9, 'low')
     fin('anal', anal, 28.2, 35.1, lambda p, q: -9.1, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
 M.upright('tail', 38.2, 43.6, -4.9, 5.8, caudal, Z0, Y0); M.upright('tail_tip', 43.6, 48.2, -6.2, 7.1, caudal, Z0, Y0)
 
-def paired(name, root, direction, wide, length, width, base, tip):
+def paired(name, root, direction, wide, length, width, base, tip, outline=None):
     d = unit(np.array(direction, float)); w = np.array(wide, float); w = unit(w - d*(w @ d))
     M.bone(name + '_r', 'body', root); M.bone(name + '_l', 'body', root * MIRROR)
-    M.plate(name + '_r', root + d*length*.48, w, np.cross(d, w), length*1.04, width, fan(root, d, w, length, width, base, tip), name + '_l', True)
+    M.plate(name + '_r', root + d*length*.48, w, np.cross(d, w), length*1.04, width, blade(root, d, w, length, width, base, tip, outline) if outline else fan(root, d, w, length, width, base, tip), name + '_l', True)
 if TROUT:
-    paired('pectoral', at(11.7, -3.9, 2.35), (.46, -.12, 1), (.35, 1, 0), 5.2, 3.0, (224, 196, 172), (190, 164, 134))
-    paired('pelvic', at(23.4, -5.0, 1.1), (.34, -.62, 1), (.6, .8, .6), 4.2, 2.7, (232, 188, 170), (206, 164, 142))
+    paired('pectoral', at(11.9, -3.3, 2.35), (.44, -.14, 1), (.35, 1, 0), 5.4, 2.5, (150, 118, 62), (198, 168, 104), [(0,.14),(.45,.40),(.96,.46),(1,.30),(.86,-.12),(.62,-.46),(.24,-.40),(0,-.16)])
+    paired('pelvic', at(22.4, -4.2, 1.1), (.28, -.52, 1), (.5, .8, .6), 5.6, 4.1, (212, 168, 76), (238, 220, 160), [(0,.16),(.52,.48),(.80,.10),(1,-.30),(.94,-.44),(.60,-.42),(.24,-.30),(0,-.14)])
 else:
     fore, hind = ((212, 211, 194), (158, 166, 152)), ((196, 197, 180), (146, 154, 142))
     if SMALL: fore = hind = (FIN_PALE, FIN)
@@ -536,7 +560,6 @@ if __name__ == '__main__':
     # head...) to the player instead of the hand, so the held fish's bones carry a prefix.
     held = M.geometry(f'geometry.{KIND}_held', (0, 24 - GRIP[1], -GRIP[2]), wrap, (6, 6, [0, 1, 0]), prefix='bass_')
     next(b for b in held['bones'] if b['name'] == 'bass_glove')['parent'] = 'hand'
-    if BRONZE: write_png('textures/entity/smallmouth_bass_bronze.png', img); sys.exit()        # same shape, other skin
     write_geo(f'models/entity/{KIND}.geo.json', M.geometry(f'geometry.{KIND}', skip=('glove',)), held)
     if not SMALL: write_json(f'animations/{KIND}.animation.json', {'format_version': '1.8.0', 'animations': ANIMS})     # both bass move alike and share bones
     write_png(f'textures/entity/{KIND}.png', img)
