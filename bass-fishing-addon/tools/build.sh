@@ -3,7 +3,8 @@
 # Icons are only redrawn by tools/render_icons.js, which needs Playwright.
 set -e
 cd "$(dirname "$0")"
-for f in gen_bass gen_tackle gen_fx gen_pack check; do python3 $f.py; done
+python3 gen_fish.py largemouth_bass; python3 gen_fish.py smallmouth_bass; python3 gen_fish.py smallmouth_bass bronze; python3 gen_fish.py rainbow_trout
+for f in gen_tackle gen_fx gen_pack check; do python3 $f.py; done
 cd .. && mkdir -p dist && python3 - <<'PY'
 import os, zipfile
 with zipfile.ZipFile('dist/BassFishing.mcaddon', 'w', zipfile.ZIP_DEFLATED) as z:

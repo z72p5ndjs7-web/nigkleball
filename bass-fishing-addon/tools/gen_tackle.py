@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Popper, minnow, grub, and the rod and reel: geometry, skins and animations.
+"""Popper, minnow, grub, gold spoon, fly, and the rod, reel and net: geometry, skins and animations.
 
 Lures: 1 unit = 1/16 block, nose toward -Z, middle at the entity's origin. Every lure
-has the same bones, so one animation file drives all three. `line` is one block long
+has the same bones, so one animation file drives them all. `line` is one block long
 and is stretched and aimed at the rod tip by the client entity.
 """
 import math
@@ -34,8 +34,8 @@ def add_eye(m, bone, c, n, r, iris=(236, 206, 60)):
         d = np.hypot((P - c) @ fw, (P - c) @ up) / r; col = np.where((d < .55)[..., None], (12, 12, 12), solid(d.shape, iris))
         return rgba(np.where((d > .86)[..., None], (30, 30, 30), col), d < 1)
     m.plate(bone, c + n*.07, up, n, r*2.1, r*2.1, f, bone, px=16)
-def new(nose, tail, tail2):
-    m = Model(128, 64, 9); m.bone('root', None, [0,0,0]); m.bone('lure', 'root', [0,0,0]); m.bone('tail', 'lure', tail); m.bone('tail2', 'tail', tail2)
+def new(nose, tail, tail2, tex=64):
+    m = Model(128, tex, 9); m.bone('root', None, [0,0,0]); m.bone('lure', 'root', [0,0,0]); m.bone('tail', 'lure', tail); m.bone('tail2', 'tail', tail2)
     m.bone('line', 'root', [0,0,0])
     for n, up in (([1,0,0], [0,1,0]), ([0,1,0], [1,0,0])):
         m.plate('line', [0,0,-8], up, n, 16, .30, lambda P: rgba(solid(P.shape[:2], (228, 236, 226)), np.ones(P.shape[:2], bool)), px=.5, double=True)
@@ -115,6 +115,59 @@ def grub():
     m.plate('lure', [0, 1.0, -.3], [0,1,0], [1,0,0], 4.4, 1.5, hook, double=True)
     return m
 
+def spoon():
+    """A bent, dished leaf of hammered gold. The broad side faces sideways so the flash shows."""
+    m = new([0, 0, -2.9], [0, 0, 2.95], [0, 0, 4], 128); L = 5.7
+    w = curve([(0,.20),(.5,.62),(1.5,1.0),(3.0,1.36),(4.2,1.36),(5.1,.92),(5.7,.22)])
+    def leaf(t, v):                                  # v runs -1..1 across; S-bend along, dish across
+        return np.array([.30*math.sin(t/L*2*math.pi) + .38*(1 - v*v)*float(w(t))/1.36, v*float(w(t)), t - L/2], float)
+    def gold(P):
+        t, y = P[...,2] + L/2, P[...,1]; v = y / np.maximum(w(t), .1)
+        a, b = t / .52, y / .52; i = np.floor(b); u = (a + .5*(i % 2)) % 1 - .5; q = b % 1 - .5           # hammer marks: lit above, dark below
+        dent = np.clip(q*1.5 + u*.6, -1, 1) * (1 - step(.38, .52, np.hypot(u, q)))
+        k = .5 + .5*np.sin(v*3.4 + .5 + .9*math.pi*np.sin(t*.62)) + dent*.42                     # bands of reflected light and dark, as polished metal shows
+        col = np.stack([np.interp(k, [-.1, .18, .45, .72, .95, 1.2], c) for c in ([168, 208, 246, 255, 255, 255], [110, 148, 194, 220, 242, 252], [18, 30, 48, 86, 158, 214])], -1)
+        col = mix(col, (150, 98, 18), step(.88, .99, np.abs(v)) * .7)
+        return rgba(col, np.abs(v) < 1.02)
+    ts, vs = [0, .5, 1.5, 2.6, 3.7, 4.7, 5.35, 5.7], [1, .36, -.36, -1]
+    for a, b in zip(ts, ts[1:]):
+        for hi, lo in zip(vs, vs[1:]): m.patch('lure', [leaf(a, hi), leaf(b, hi), leaf(a, lo), leaf(b, lo)], gold, grow=(.02, .02), px=13, lined=True)
+        m.atlas.newline()
+    m.atlas.begin()
+    ring = lambda c, r: (lambda P: rgba(solid(P.shape[:2], STEEL), np.abs(np.hypot(P[...,1] - c[1], P[...,2] - c[2]) - r) < .10))
+    for bone, c, r in (('lure', [0, 0, -3.0], .30), ('tail', [0, 0, 3.05], .32)): m.plate(bone, c, [0,1,0], [1,0,0], r*2.8, r*2.8, ring(c, r), double=True, px=12)
+    add_treble(m, 'tail', -.42, 3.2, 1.35)
+    return m
+
+def fly():
+    """A small hackled fly: peacock body with a red waist, white wings, brown collar, one bent hook."""
+    m = new([0, .1, -1.9], [0, .15, 1.2], [0, .2, 2], 128); Z = -1.7
+    r = curve([(0,.14),(.25,.26),(.6,.30),(1.0,.36),(1.5,.27),(2.0,.36),(2.6,.32),(3.0,.12)]); body = shape(r, lambda t: r(t) + .1, lambda t: -r(t) + .1, Z)
+    def herl(P):
+        t, y = P[...,2] - Z, P[...,1]; k = noise(t*9, y*9 + P[...,0]*7); col = mix(solid(t.shape, (40, 86, 58)), (96, 136, 60), k)
+        col = np.where(((t > 1.25) & (t < 1.80))[..., None], mix(solid(t.shape, (198, 34, 36)), (236, 74, 60), k), col); return rgba(np.where((t < .32)[..., None], (30, 28, 30), col), np.ones(t.shape, bool))
+    m.tube('lure', body, [0, .3, .7, 1.25, 1.8, 2.4, 3.0], half, herl, mirror='lure')
+    def collar(P, c, n):                             # stiff fibres standing out all round
+        q = P - c; e = unit(np.cross(n, [0, 1., 0])); f = np.cross(n, e); a, b = q @ e, q @ f; d, th = np.hypot(a, b), np.arctan2(b, a); k = noise(th*7 + 20, d*.4)
+        return rgba(mix(solid(d.shape, (132, 74, 34)), (222, 160, 92), step(.35, 1.25, d)), (d > .2) & (d < .95 + .55*k) & (np.abs((th*30/(2*math.pi)) % 1 - .5) > .23 + .10*step(.5, 1.4, d)))
+    for z, lean in ((-1.02, .18), (-.72, -.10), (-.45, -.34)):
+        c = np.array([0, .1, z]); n = unit(np.array([0, lean, -1.])); m.plate('lure', c, [0,1,0], n, 3.0, 3.0, lambda P, c=c, n=n: collar(P, c, n), double=True, px=10)
+    def feather(P, c, up, side, long, wide, pale, dark):
+        q = P - c; a, b = q @ up / long, q @ side / wide; k = noise(b*7 + 5, a*1.4)
+        return rgba(mix(solid(a.shape, pale), dark, step(.5, .8, k) * .5), (a > 0) & (a < .86 + .14*k) & (np.abs(b) < .22 + .75*np.sin(np.clip(a, 0, 1)*2.2)*.5))
+    for x in (1, -1):                                # two upright wings, spread in a V, swept back a little
+        up = unit(np.array([.42*x, 1., .30])); side = unit(np.array([0, -.30, 1.])); side = unit(side - up*(side @ up)); c = np.array([0, .25, -1.05])
+        m.plate('lure', c + up*.95, up, np.cross(up, side), 1.3, 2.0, lambda P, up=up, side=side: feather(P, c, up, side, 1.9, .62, (250, 248, 240), (206, 208, 206)), double=True, px=10)
+    up = unit(np.array([0, .28, 1.])); c = np.array([0, .15, 1.15])
+    for side in (np.array([1., 0, 0]), unit(np.cross(up, [1., 0, 0]))):
+        m.plate('tail', c + up*.95, up, np.cross(up, side), 1.0, 2.0, lambda P, side=side: feather(P, c, up, side, 1.9, .42, (206, 150, 84), (120, 76, 38)) * np.array([1, 1, 1, 0]) + np.array([0, 0, 0, 1]) * (feather(P, c, up, side, 1.9, .42, (0, 0, 0), (0, 0, 0))[..., 3:] * (np.abs((((P - c) @ side) * 6.5) % 1 - .5) > .2)[..., None]), double=True, px=13)
+    def hook(P):
+        z, y = P[...,2], P[...,1]; shank = (np.abs(y - .02) < .06) & (z > -1.95) & (z < 1.05); bend = (np.abs(np.hypot(z - 1.05, y + .50) - .52) < .075) & (z > 1.0)
+        point = (np.abs(y + 1.02) < .065) & (z > .25) & (z < 1.1) | (np.hypot(z - .38, y + .90) < .13); eye = np.abs(np.hypot(z + 2.05, y - .05) - .15) < .06
+        return rgba(solid(z.shape, (176, 182, 188)), shank | bend | point | eye)
+    m.plate('lure', [0, -.45, -.25], [0,1,0], [1,0,0], 4.0, 1.5, hook, double=True, px=12)
+    return m
+
 # ---------------------------------------------------------------- rod: grip at the origin, tip toward -Z
 TIP = 38.0
 def rod():
@@ -176,6 +229,8 @@ ANIMS = {
   'animation.bass_lure.popper': b(lure={'rotation': [f'-14 + {GO} * 20 + {sin(.7, 2.5)}', f'{sin(2.6, 16)} * {GO}', f'{sin(.5, 3)}'], 'position': [0, f'.5 + {sin(.6, .35)}', 0]}, tail=[f'8 - {GO} * 8', f'{sin(2.6, 14, 60)} * {GO}', 0]),
   'animation.bass_lure.minnow': b(lure=[f'-6 + {GO} * 16', f'{sin(5.5, 13)} * {GO}', f'{sin(5.5, 24, 60)} * {GO} + {sin(.6, 3)}'], tail=[0, f'{sin(5.5, 10, 90)} * {GO}', 0]),
   'animation.bass_lure.grub': b(lure=[f'14 - {GO} * 10', f'{sin(1.4, 5)} * {GO}', 0], tail=[0, f'{sin(4.2, 34)} * (0.2 + {GO} * 0.8)', 0], tail2=[0, f'{sin(4.2, 52, 80)} * (0.2 + {GO} * 0.8)', 0]),
+  'animation.bass_lure.spoon': b(lure=[f'10 - {GO} * 8', f'{sin(3.2, 20)} * {GO}', f'{sin(3.2, 48, 70)} * {GO} + {sin(.5, 6)}'], tail=[0, f'{sin(3.2, 22, 120)} * {GO}', f'{sin(3.2, 30, 20)} * {GO}']),
+  'animation.bass_lure.fly': b(lure={'rotation': [f'6 + {sin(.8, 4)} - {GO} * 14', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),
   'animation.bass_rod.hold_first_person': b(rod={'rotation': ROD_FP[0], 'position': ROD_FP[1]}),
   'animation.bass_rod.hold_third_person': b(rod={'rotation': ROD_TP[0], 'position': ROD_TP[1]}),
   'animation.bass_net.hold_first_person': b(net_hold={'rotation': NET_FP[0], 'position': NET_FP[1]}),
@@ -185,7 +240,7 @@ ANIMS = {
 }
 if __name__ == '__main__':
     geos = []
-    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', grub)):
+    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', grub), ('spoon', spoon), ('fly', fly)):
         m = f(); img, used = m.atlas.pack(); write_png(f'textures/entity/bass_lure_{nm}.png', img)
         geos.append(m.geometry(f'geometry.bass_lure_{nm}', bounds=(70, 40, [0, 0, 0]))); print(nm, 'pieces', m.pieces(), 'rows', used, '/', m.tex[1])
     write_geo('models/entity/bass_lures.geo.json', *geos)
