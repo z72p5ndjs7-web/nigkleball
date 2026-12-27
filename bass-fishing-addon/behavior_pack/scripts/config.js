@@ -39,7 +39,8 @@ export const HAUNT = { cover: 12, weeds: 4, loop: 2.4, rest: [120, 420], idle: [
 // Trout: water they like, in blocks deep; ticks between leaps; how high a leap goes; and how the small cold ponds are stocked.
 export const TROUT = { deep: 4, leap: [300, 1100], rise: .37, pond: { every: 300, tries: 90, from: 12, to: 42 } };
 // How close a person can come before fish bolt, in blocks. Fish after a lure or being fed do not mind.
-export const FEAR = { moving: 5, still: 2.5, sneaking: 1.5 };
+// `ashore` holds for anyone out of the water: on the bank, a pier or a boat. The rest are for people in the water.
+export const FEAR = { ashore: 1, moving: 5, still: 2.5, sneaking: 1.5 };
 // `day` and `dim` (dusk to dawn) shift how well each works, but never so far that a fish's order of liking changes.
 export const LURES = [
   { id: 'bass:lure_popper', key: 'popper', name: '§cPopper§r', radius: 13, tip: 'ลอยผิวน้ำ กดเป็นจังหวะให้น้ำแตกดังป๊อป',

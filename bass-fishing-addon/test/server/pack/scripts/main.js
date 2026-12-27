@@ -160,6 +160,17 @@ async function run() {
       for (const cm of [18, 30, 45, 62]) { const m = await meet(cm, 30); top.push(m.fast); far.push(m.gone); }
       pass('the bigger the fish, the faster it flees', top.every((v, i) => v > .1 && (!i || v > top[i - 1] * 1.2)), `blocks per tick ${top.map(v => v.toFixed(2))}, away after 1.5 s ${far.map(v => v.toFixed(1))}`);
       s.isSneaking = true; await wait(8); here.x = 11.6; const m = await meet(45, 12); s.isSneaking = false; pass('sneaking does not scare it', m.ran === 0, `ran ${m.ran} of 12 ticks`);
+      // out of the water, on a rock standing in the pool: only a fish within a block minds
+      for (let y = 0; y < 5; y++) dim.setBlockType({ x: 12, y: Y + y, z: p.z }, 'minecraft:stone');
+      const top_ = { x: 12.5, y: Y + 5, z: p.z + .5 }, ashore = async off => {
+        s.teleport(top_); await wait(10); const f = stock(p, 28, 45); f.teleport({ x: 12.5 + off, y: Y + 4.2, z: p.z + .5 }); let ran = 0, closest = 9;
+        for (let i = 0; i < 14; i++) { await wait(1); s.teleport({ ...top_, x: 12.5 + (i % 6 < 3 ? .0 : .3) }); if (f.getProperty('bass:state') === 3) ran++; else closest = Math.min(closest, Math.hypot(f.location.x - s.location.x, f.location.z - s.location.z)); }
+        const wet = s.isInWater; f.remove(); return { ran, wet, closest };
+      };
+      const a = await ashore(2.2), b = await ashore(.9);
+      pass('from dry land, a fish two blocks off is not scared', a.ran === 0 && !a.wet, `ran ${a.ran} of 14 ticks, closest ${a.closest.toFixed(1)}, in water ${a.wet}`);
+      pass('from dry land, a fish within a block is', b.ran > 0 && !b.wet, `ran ${b.ran} of 14 ticks`);
+      for (let y = 0; y < 5; y++) dim.setBlockType({ x: 12, y: Y + y, z: p.z }, 'minecraft:water');
     },
     // the hand net takes a fish out of the water, and only one that is in front of it
     async net() {

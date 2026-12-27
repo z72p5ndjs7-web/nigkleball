@@ -93,7 +93,7 @@ system.runInterval(() => {
   for (const player of world.getAllPlayers()) {
     const p = player.location, last = stood.get(player.id) ?? p; stood.set(player.id, p);
     if (player.getGameMode() === 'Spectator') continue;
-    const reach = player.isSneaking ? FEAR.sneaking : dist(p, last) > .25 ? FEAR.moving : FEAR.still, t = world.getAbsoluteTime();
+    const reach = !player.isInWater ? FEAR.ashore : player.isSneaking ? FEAR.sneaking : dist(p, last) > .25 ? FEAR.moving : FEAR.still, t = world.getAbsoluteTime();
     for (const f of near(player.dimension, p, reach + 1)) {
       if (isBusy(f) || !f.isInWater || Math.hypot(f.location.x - p.x, f.location.z - p.z) > reach) continue;
       if (inLove(f, t) || t - (f.getDynamicProperty('bass:fed') ?? -1e9) < GROW.mealEvery || meals.some(m => m.dim.id === f.dimension.id && dist(m.p, f.location) < 10)) continue;
