@@ -75,20 +75,21 @@ const ACTS = [
   ['fly','Fly','แมลงปลอมตัวเล็ก ขนนกพันรอบเบ็ด ลอยปริ่มผิวน้ำแล้วกระตุกเบา ๆ',7,'lake'],
   ['shiner','Golden shiner','ปลาเล็กตัวป้อม เกล็ดสีเงินอมทองสะท้อนแสง ครีบสีส้มทอง ตัวจริงในเกมยาวราว 0.15 บล็อก',16,'lake'],
   ['bminnow','Minnow','ปลาเล็กตัวเรียว หลังเขียวมะกอก แถบดำพาดจากจมูกถึงหาง ตัวจริงในเกมยาวราว 0.15 บล็อก',16,'lake'],
-  ['school','ฝูงปลา','ว่ายเกาะกันเป็นฝูง พอแบสพุ่งเข้ามาก็แตกกระจาย แล้วกลับมารวมกันใหม่',12,'lake'],
+  ['school2','ฝูง shiner','golden shiner ล้วนทั้งฝูง พอแบสพุ่งเข้ามาก็แตกกระจาย แล้วกลับมารวมกันใหม่',12,'lake'],
+  ['school','ฝูง minnow','minnow ล้วนทั้งฝูง ว่ายเกาะกันเป็นฝูง พอแบสพุ่งเข้ามาก็แตกกระจาย แล้วกลับมารวมกันใหม่',12,'lake'],
   ['drift','ไหลๆ','ดับเครื่อง ปล่อยให้ลอยตามน้ำ เดินบนเรือและตกปลาได้',5,'water'],
   ['cruise','ขับช้า','ความเร็วปกติ หัวเรือเกือบราบ',55,'water'],
   ['fast','เร็วสุด','หัวเรือเชิดขึ้น ท้ายเรือกดน้ำ',150,'water'],
   ['net','กระชอน','กระชอนตักปลาใกล้ตัว ทั้งในน้ำและบนบก',0,'lake'],
   ['rod','คันเบ็ด','คันกับรอกสปินนิ่ง ตอนกรอสาย มือหมุนจะหมุนและคันจะโค้ง',0,'lake']];
-const LURES=['popper','minnow','grub','spoon','fly'],BAIT=['shiner','bminnow'],BOAT=['drift','cruise','fast'],GEAR=[...LURES,'net','rod'],SOLO=[...GEAR,...BAIT,'school',...BOAT];
+const LURES=['popper','minnow','grub','spoon','fly'],BAIT=['shiner','bminnow'],BOAT=['drift','cruise','fast'],GEAR=[...LURES,'net','rod'],SOLO=[...GEAR,...BAIT,'school','school2',...BOAT];
 const FISH={
   lb:{key:'largemouth_bass',move:'largemouth_bass',tab:'Largemouth',title:'Largemouth bass',bait:'minnow',likes:'minnow › popper › grub › spoon'},
   sb:{key:'smallmouth_bass',move:'largemouth_bass',tab:'Smallmouth',title:'Smallmouth bass',bait:'grub',likes:'grub › minnow › spoon › popper'},
   rt:{key:'rainbow_trout',move:'rainbow_trout',tab:'Rainbow trout',title:'Rainbow trout',bait:'fly',likes:'fly › spoon › minnow',
     notes:{swim:'ว่ายตลอดเวลาไม่หยุดนิ่ง สะบัดหางถี่และแคบกว่าปลาแบส ครีบหลังไม่พับ',turn:'งอทั้งตัวเข้าโค้ง ลำตัวเพรียวเลยเลี้ยวได้ลื่นกว่าแบส'}}};
 const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',all:'เทียบ 3 ชนิด',bait:'ปลาเล็ก',boat:'เรือ',gear:'เหยื่อและอุปกรณ์'};
-const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],all:['swim','turn','burst','fight'],bait:['school',...BAIT],boat:BOAT,gear:GEAR};
+const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,gear:GEAR};
 let tab='lb',sp=FISH.lb;
 
 // Molang, just the part the animations use, evaluated in degrees like the game.
@@ -225,15 +226,15 @@ function pose(dt){
 }
 
 // small fish, and the boat with someone aboard for scale
-const SCHOOL=[...Array(11)].map((_,i)=>{const a=i*2.4,r=4+Math.sqrt(i)*6.4;return{p:[Math.cos(a)*r*.8,8+Math.sin(a)*r*.55+(i%3)*2,Math.sin(a*1.7)*r*1.5],k:i%4===1?'shiner':'bminnow',v:[0,0,0],o:[0,0,0],yaw:0}});
+const SCHOOL=[...Array(11)].map((_,i)=>{const a=i*2.4,r=4+Math.sqrt(i)*6.4;return{p:[Math.cos(a)*r*.8,8+Math.sin(a)*r*.55+(i%3)*2,Math.sin(a*1.7)*r*1.5],v:[0,0,0],o:[0,0,0],yaw:0}});
 const person=new THREE.Group(),foam=new THREE.Group();
 function extras(now,dt){
   for(const k of BAIT){rigs[k].holder.visible=now===k;if(now===k)animate(rigs[k],{'animation.baitfish.swim':1},dt)}
-  const hunt=now==='school',t=since%7,charge=hunt&&t>3&&t<4.7,lb=rigs.largemouth_bass;
+  const hunt=now==='school'||now==='school2',t=since%7,charge=hunt&&t>3&&t<4.7,lb=rigs.largemouth_bass;
   if(hunt){fish.visible=true;fish.position.set(0,0,0);for(const f of Object.values(FISH))rigs[f.key].holder.visible=charge&&f===FISH.lb;
     lb.holder.position.set(0,0,150-(t-3)*190);if(charge)animate(lb,{'animation.largemouth_bass.burst':1},dt)}
   else if(lb.holder.position.z)lb.holder.position.set(0,0,0);
-  SCHOOL.forEach((f,i)=>{const r=rigs['school'+i];r.holder.visible=hunt;if(!hunt)return;
+  SCHOOL.forEach((f,i)=>{const[r,other]=now==='school2'?[rigs['s'+i],rigs['m'+i]]:[rigs['m'+i],rigs['s'+i]];other.holder.visible=false;r.holder.visible=hunt;if(!hunt)return;
     const sway=j=>Math.sin(since*(.7+.13*j)+i*1.9+j*2)*2.2,b=lb.holder.position,d=[f.p[0]+f.o[0]-b.x,f.p[1]+f.o[1]-8,f.p[2]+f.o[2]-b.z+8],l=Math.hypot(...d)||1;
     const scare=charge&&l<46?(1-l/46)*900:0;
     for(let j=0;j<3;j++){f.v[j]+=(d[j]/l*scare*(j===1?.7:1)-f.o[j]*2.2-f.v[j]*2.6)*dt;f.o[j]+=f.v[j]*dt}
@@ -280,8 +281,8 @@ $('v-side').onclick=()=>face(-90,3);$('v-front').onclick=()=>{face(-16,6);goal.d
 
 function pick(a){
   state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));
-  const gear=SOLO.includes(a[0]),r=rigs[BOAT.includes(a[0])?'boat':a[0]==='school'?'bminnow':gear?a[0]:sp.key];$('note').textContent=tab==='all'?'บนลงล่าง: Largemouth, Smallmouth, Rainbow trout ยาวเท่ากันเพื่อเทียบทรง':!gear&&sp.notes&&sp.notes[a[0]]||a[2];
-  $('title').textContent=a[0]==='school'?'ฝูงปลาเล็ก':gear?r&&r.title||a[1]:tab==='all'?'เทียบ 3 ชนิด':sp.title;$('spec').textContent=tab==='all'?'ลากเพื่อหมุน จีบนิ้วเพื่อซูม':r?r.spec:'';$('likes').textContent=gear||tab==='all'?'':'ชอบเหยื่อ '+sp.likes;
+  const gear=SOLO.includes(a[0]),r=rigs[BOAT.includes(a[0])?'boat':a[0]==='school'?'bminnow':a[0]==='school2'?'shiner':gear?a[0]:sp.key];$('note').textContent=tab==='all'?'บนลงล่าง: Largemouth, Smallmouth, Rainbow trout ยาวเท่ากันเพื่อเทียบทรง':!gear&&sp.notes&&sp.notes[a[0]]||a[2];
+  $('title').textContent=a[0]==='school'?'ฝูง minnow':a[0]==='school2'?'ฝูง golden shiner':gear?r&&r.title||a[1]:tab==='all'?'เทียบ 3 ชนิด':sp.title;$('spec').textContent=tab==='all'?'ลากเพื่อหมุน จีบนิ้วเพื่อซูม':r?r.spec:'';$('likes').textContent=gear||tab==='all'?'':'ชอบเหยื่อ '+sp.likes;
   const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';
 }
 function open(t,first){
@@ -289,7 +290,7 @@ function open(t,first){
   document.querySelectorAll('#tabs button').forEach(b=>{const on=b.id==='tab-'+t;b.setAttribute('aria-selected',on);if(on)b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-60});
   $('acts').innerHTML=MENU[t].map(n=>`<button id="a-${n}" aria-pressed="false">${act(n)[1]}</button>`).join('');MENU[t].forEach(n=>$('a-'+n).onclick=()=>pick(act(n)));
   if(near(t)!==near(was)){goal.dist=near(t);if(t==='boat')goal.pitch=22}
-  pick(act(first||(MENU[t].includes(state[0])?state[0]:t==='gear'?'spoon':t==='bait'?'school':t==='boat'?'drift':'swim')));
+  pick(act(first||(MENU[t].includes(state[0])?state[0]:t==='gear'?'spoon':t==='bait'?'school2':t==='boat'?'drift':'swim')));
 }
 $('tabs').innerHTML=Object.keys(TABS).map(t=>`<button id="tab-${t}" role="tab" aria-selected="false">${TABS[t]}</button>`).join('');
 Object.keys(TABS).forEach(t=>$('tab-'+t).onclick=()=>open(t));
@@ -310,14 +311,14 @@ Promise.all([every([...KEYS,'bass_lures','bass_rod','bass_net',...MORE],n=>json(
   const nh=new THREE.Group();nh.scale.setScalar(1.35);nh.position.set(0,-24*1.35+13,12);build('net',ng,'geometry.bass_net',nt,nh,scene);rigs.net.title='Hand net';
   const put=(n,i,holder=new THREE.Group())=>build(n,geo[6+i],'geometry.'+MORE[i],xt[i],holder,scene);
   put('shiner',0);put('bminnow',1);put('boat',2);rigs.shiner.title='Golden shiner';rigs.bminnow.title='Minnow';rigs.boat.title='Bass boat';
-  SCHOOL.forEach((f,i)=>{const h=new THREE.Group();h.scale.setScalar(.2+.03*(i%3));put('school'+i,f.k==='shiner'?0:1,h)});
+  SCHOOL.forEach((f,i)=>{['s','m'].forEach((n,k)=>{const h=new THREE.Group();h.scale.setScalar(.2+.03*(i%3));put(n+i,k,h)})});
   crew();rigs.boat.bones.boat.o.add(person);rigs.boat.holder.add(foam);
   for(const[k,a]of moves.flatMap(m=>Object.entries(m.animations))){const o=anims[k]={},n=k.split('.').pop();anims[n]=anims[n]||o;for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
   open('lb','swim');
   $('msg').remove();let last=performance.now(),first=true;
   const frame=now=>{const dt=Math.min(.05,(now-last)/1e3);last=now;if(!paused||first)pose(paused?.3:slow?dt/4:dt);first=false;look();renderer.render(scene,cam)};
   renderer.setAnimationLoop(frame);
-  window.bass={pose,look,goal,orbit,pick:n=>{const[t,a]=n.includes('/')?n.split('/'):[GEAR.includes(n)?'gear':BOAT.includes(n)?'boat':[...BAIT,'school'].includes(n)?'bait':MENU[tab].includes(n)?tab:'lb',n];open(t,a)},draw:()=>renderer.render(scene,cam),stop:()=>renderer.setAnimationLoop(null),reset:()=>{for(const r in rigs)rigs[r].play.clear();since=0;heading=0},rigs,build,animate,scene,cam,THREE,ctx,anims,renderer,fish};
+  window.bass={pose,look,goal,orbit,pick:n=>{const[t,a]=n.includes('/')?n.split('/'):[GEAR.includes(n)?'gear':BOAT.includes(n)?'boat':[...BAIT,'school','school2'].includes(n)?'bait':MENU[tab].includes(n)?tab:'lb',n];open(t,a)},draw:()=>renderer.render(scene,cam),stop:()=>renderer.setAnimationLoop(null),reset:()=>{for(const r in rigs)rigs[r].play.clear();since=0;heading=0},rigs,build,animate,scene,cam,THREE,ctx,anims,renderer,fish};
 }).catch(e=>{$('msg').textContent='โหลดโมเดลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง';console.error(e)});
 }
 </script>
