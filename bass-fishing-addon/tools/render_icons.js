@@ -28,6 +28,7 @@ const ROOT = path.join(__dirname, '..'), PORT = 8141, OUT = path.join(ROOT, 'res
   });
   const save = async (file, ...a) => { const d = await p.evaluate(a => icon(...a), a); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(d, 'base64')); };
   await save(OUT + '/bass_rod.png', 'rod', null, 32, 45, -90, 0);
+  await save(OUT + '/bass_net.png', 'net', null, 32, 40, -90, 28);
   await save(OUT + '/bass_catch.png', 'fish', 'animation.largemouth_bass.swim', 32, 28, -90, 0);
   for (const k of ['popper', 'minnow', 'grub']) await save(`${OUT}/bass_lure_${k}.png`, k, null, 32, 24, -90, 0);
   for (const d of ['resource_pack', 'behavior_pack']) await save(path.join(ROOT, d, 'pack_icon.png'), 'fish', 'animation.largemouth_bass.swim', 256, 18, -68, 8, 0x2f8079);

@@ -174,13 +174,13 @@ class Model:
             self.plate(bone, c + np.array(n)*o/2, up, n, a, b, paint, px=px)
         self.atlas.begin()
 
-    def geometry(self, ident, shift=(0, 0, 0), wrap=None, bounds=(5, 3, [0, .5, 0]), skip=()):
+    def geometry(self, ident, shift=(0, 0, 0), wrap=None, bounds=(5, 3, [0, .5, 0]), skip=(), prefix=''):
         s = lambda p: [round(float(a) + b, 3) + 0. for a, b in zip(p, shift)]
         out = list(wrap or [])
         for b in self.bones.values():
             if b['name'] in skip: continue
-            p = b['pivot']; o = {'name': b['name'], 'pivot': s([-p[0], p[1], p[2]])}
-            parent = b['parent'] or (wrap[-1]['name'] if wrap else None)
+            p = b['pivot']; o = {'name': prefix + b['name'], 'pivot': s([-p[0], p[1], p[2]])}
+            parent = prefix + b['parent'] if b['parent'] else (wrap[-1]['name'] if wrap else None)
             if parent: o['parent'] = parent
             if b['cubes']: o['cubes'] = [{**c, 'origin': s(c['origin']), 'pivot': s(c['pivot'])} for c in b['cubes']]
             out.append(o)

@@ -63,6 +63,7 @@ const ACTS = [
   ['popper','Popper','เหยื่อผิวน้ำ ปากเว้า ดึงทีหนึ่งน้ำแตกดังป๊อป เรียกปลาได้ไกลสุด ได้ผลดีตอนเช้า เย็น และกลางคืน',16,'lake'],
   ['minnow','Minnow','เหยื่อดำกลางน้ำ ลิ้นใสข้างหน้าทำให้ดำลงและส่ายตัวตอนดึง หยุดแล้วลอยขึ้นช้า ๆ',22,'lake'],
   ['grub','Grub','หนอนยางหัวจิ๊ก จมถึงพื้น หางสะบัดตอนดึง ปลามักกัดตอนปล่อยให้จม',10,'lake'],
+  ['net','กระชอน','กระชอนตักปลาใกล้ตัว ทั้งในน้ำและบนบก',0,'lake'],
   ['rod','คันเบ็ด','คันกับรอกสปินนิ่ง ตอนกรอสาย มือหมุนจะหมุนและคันจะโค้ง',0,'lake']];
 const LURES=['popper','minnow','grub'];
 
@@ -171,7 +172,7 @@ function animate(rig,want,dt,fade=.28){
 }
 function pose(dt){
   since+=dt;const now=state[0],lure=LURES.includes(now),want={};ctx['variable.turn']=turn=now==='turn'?Math.max(-1,Math.min(1,1.5*Math.sin(since*1.05))):turn*.9;
-  let bait=now==='stalk';fish.visible=!lure&&now!=='rod'&&now!=='held';
+  let bait=now==='stalk';fish.visible=!lure&&now!=='rod'&&now!=='net'&&now!=='held';
   if(now==='strike'){const t=since%2.6-.8;want[t>0&&t<1.1?'strike':'stalk']=1;if(t<=0&&rigs.fish.play.has('strike'))rigs.fish.play.get('strike').t=0;bait=t<.33;
     fish.position.z=t>0&&t<1.6?-13*Math.sin(Math.min(1,Math.max(0,(t-.14)/.24))*Math.PI/2)*(t<.45?1:Math.max(0,1-(t-.45)/1.1)):0}
   else{want[now]=1;if(now==='turn')want.swim=1;fish.position.z*=.85}
@@ -180,9 +181,10 @@ function pose(dt){
   for(const k of LURES){const r=rigs[k],on=now===k||bait&&k==='minnow';r.holder.visible=on;if(!on)continue;
     animate(r,{[k]:1},dt);const big=now===k;r.holder.scale.setScalar(big?7:2.3);
     r.holder.position.set(0,big?9+(k==='grub'?-12*(1-pull):k==='minnow'?6-9*pull:6):4,big?0:-42)}
+  rigs.net.holder.visible=now==='net';if(now==='net'){ctx['variable.dip']=Math.max(0,Math.sin(since*2.2));animate(rigs.net,{scoop:1},dt)}
   rigs.rod.holder.visible=now==='rod';if(now==='rod')animate(rigs.rod,since%5>2?{reel:1}:{},dt);
   const up=rigs.held;up.holder.visible=now==='held';
-  if(now==='held'){ctx['variable.length']=48;animate(up,{held:1},dt);up.bones.grip.o.rotation.x=86*RAD;up.bones.glove.o.rotation.set(.42,Math.PI,0);up.bones.glove.o.scale.set(1.25,1.25,1.5)}
+  if(now==='held'){ctx['variable.length']=48;animate(up,{held:1},dt);up.bones.grip.o.rotation.x=86*RAD;up.bones.bass_glove.o.rotation.set(.42,Math.PI,0);up.bones.bass_glove.o.scale.set(1.25,1.25,1.5)}
   heading=state[0]==='turn'?heading+turn*dt*1.1:heading*.94;fish.rotation.y=heading;
   if(now==='jump'){fish.position.x=0;const t=since%2.5,s=Math.min(1,t/1.5);fish.position.y=-34+50*4*s*(1-s);fish.rotation.x=(62-124*s)*RAD}
   else{fish.position.y=0;fish.rotation.x=0}
@@ -217,7 +219,7 @@ const face=(yaw,pitch)=>{while(goal.yaw-yaw>180)yaw+=360;while(yaw-goal.yaw>180)
 $('v-side').onclick=()=>face(-90,3);$('v-front').onclick=()=>{face(-16,6);goal.dist=80};$('v-top').onclick=()=>face(-90,86);
 
 function pick(a){
-  state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));$('note').textContent=a[2];const r=rigs[LURES.includes(a[0])||a[0]==='rod'?a[0]:'fish'];if(r)$('spec').textContent=r.spec;$('title').textContent=r&&r.title||'Largemouth bass';
+  state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));$('note').textContent=a[2];const r=rigs[LURES.includes(a[0])||a[0]==='rod'||a[0]==='net'?a[0]:'fish'];if(r)$('spec').textContent=r.spec;$('title').textContent=r&&r.title||'Largemouth bass';
   const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';
 }
 $('acts').innerHTML=ACTS.map(a=>`<button id="a-${a[0]}" aria-pressed="false">${a[1]}</button>`).join('');
@@ -230,12 +232,13 @@ pick(ACTS[1]);
 
 const PACK='resource_pack/',json=u=>fetch(PACK+u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
 const skin=n=>new Promise((ok,no)=>new THREE.TextureLoader().load(PACK+'textures/entity/'+n+'.png',t=>{t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;ok(t)},0,no));
-Promise.all([json('models/entity/largemouth_bass.geo.json'),json('models/entity/bass_lures.geo.json'),json('models/entity/bass_rod.geo.json'),json('animations/largemouth_bass.animation.json'),json('animations/bass_tackle.animation.json'),
-  skin('largemouth_bass'),...LURES.map(k=>skin('bass_lure_'+k)),skin('bass_rod')]).then(([bg,lg,rg,ba,ta,bt,t0,t1,t2,rt])=>{
+Promise.all([json('models/entity/largemouth_bass.geo.json'),json('models/entity/bass_lures.geo.json'),json('models/entity/bass_rod.geo.json'),json('models/entity/bass_net.geo.json'),json('animations/largemouth_bass.animation.json'),json('animations/bass_tackle.animation.json'),
+  skin('largemouth_bass'),...LURES.map(k=>skin('bass_lure_'+k)),skin('bass_rod'),skin('bass_net')]).then(([bg,lg,rg,ng,ba,ta,bt,t0,t1,t2,rt,nt])=>{
   build('fish',bg,'geometry.largemouth_bass',bt,new THREE.Group(),fish);
   const hh=new THREE.Group();hh.position.set(0,18,-6);build('held',bg,'geometry.largemouth_bass_held',bt,hh,scene);
   LURES.forEach((k,i)=>{build(k,lg,'geometry.bass_lure_'+k,[t0,t1,t2][i],new THREE.Group(),scene);rigs[k].bones.line.o.visible=false;rigs[k].title=ACTS.find(a=>a[0]===k)[1]});
   const rh=new THREE.Group();rh.scale.setScalar(1.35);rh.position.set(0,-24*1.35+9,18);build('rod',rg,'geometry.bass_rod',rt,rh,scene);rigs.rod.title='Bass rod';
+  const nh=new THREE.Group();nh.scale.setScalar(1.35);nh.position.set(0,-24*1.35+13,12);build('net',ng,'geometry.bass_net',nt,nh,scene);rigs.net.title='Hand net';
   for(const[k,a]of Object.entries({...ba.animations,...ta.animations})){const o=anims[k.split('.').pop()]=anims[k]={};for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
   pick(state);
   $('msg').remove();let last=performance.now(),first=true;

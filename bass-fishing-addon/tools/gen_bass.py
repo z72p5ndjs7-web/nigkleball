@@ -394,17 +394,18 @@ def by_length(where, *a):
     lo, hi = (hold(*a, where(n)) for n in (10., 20.)); out = {'rotation': lo[0], 'position': [], 'scale': [f'{LEN} / 48'] * 3}
     for p, q in zip(lo[1], hi[1]): out['position'].append(f'{p - (q - p):.2f} + {LEN} * {(q - p) / 10:.3f}')
     return out
-LIP = lambda n: [3.4 + n*.10, EYE_Y - .4 + n*.40, -10.0 - n*.55]
+LIP = lambda n: [2.6 + n*.11, EYE_Y - .3 + n*.42, -7.5 - n*.70]
 FP = by_length(LIP, *FIRST_PERSON, UPRIGHT)
-ARM_FP = by_length(LIP, *FIRST_PERSON, facing([-.80, .50, -.33], [.2, 1, .35])); ARM_FP['scale'] = [.62, .62, .8]
+ARM_FP = by_length(LIP, *FIRST_PERSON, facing([-.80, .50, -.33], [.2, 1, .35])); ARM_FP['scale'] = [f'0.24 + {LEN} * 0.022'] * 2 + [f'0.4 + {LEN} * 0.024']     # a smaller hand keeps small fish in sight
 TP_ARM = [-78, -14, 0]
-TP = by_length(lambda n: [6.0, 27.0, -12.2], TP_ARM, [0, 0, 0], np.eye(3), facing([0, 1, 0], [.5, 0, -.86]))
+PALM = np.array([5., 22, 0]) + matrix(TP_ARM) @ np.array([1., -10.2, -.6])       # end of the raised arm
+TP = by_length(lambda n: PALM, TP_ARM, [0, 0, 0], np.eye(3), facing([0, 1, 0], [.5, 0, -.86]))
 ANIMS = {}
 for nm, (b, length) in A.items():
-    ANIMS['animation.largemouth_bass.' + nm] = {**({'loop': True} if length is None else {'animation_length': length}), 'bones': b}
+    ANIMS['animation.largemouth_bass.' + nm] = {**({'loop': True} if length is None else {'animation_length': length}), 'bones': {('bass_' if nm == 'held' else '') + k: v for k, v in b.items()}}
 ANIMS['animation.largemouth_bass.tilt'] = {'loop': True, 'bones': {'root': rot('variable.pitch')}}
-ANIMS['animation.largemouth_bass.hold_first_person'] = {'loop': True, 'bones': {'grip': FP, 'glove': ARM_FP}}
-ANIMS['animation.largemouth_bass.hold_third_person'] = {'loop': True, 'bones': {'grip': TP, 'glove': {'scale': [0, 0, 0]}}}
+ANIMS['animation.largemouth_bass.hold_first_person'] = {'loop': True, 'bones': {'grip': FP, 'bass_glove': ARM_FP}}
+ANIMS['animation.largemouth_bass.hold_third_person'] = {'loop': True, 'bones': {'grip': TP, 'bass_glove': {'scale': [0, 0, 0]}}}
 ANIMS['animation.largemouth_bass.player_lift'] = {'loop': True, 'bones': {
     'rightarm': rot(*[f'variable.is_first_person ? 0 : {v}' for v in (TP_ARM[0] + 18, TP_ARM[1], 0)])}}
 
@@ -425,8 +426,10 @@ for x in (-1.35, -.45, .45, 1.35): g([x, -2.15, .8], .82, 1.2, 3.4, paint=BLACK)
 if __name__ == '__main__':
     img, used = M.atlas.pack()
     wrap = [{'name': 'hand', 'pivot': [0, 24, 0], 'binding': 'query.item_slot_to_bone_name(context.item_slot)'}, {'name': 'grip', 'parent': 'hand', 'pivot': [0, 24, 0]}]
-    held = M.geometry('geometry.largemouth_bass_held', (0, 24 - GRIP[1], -GRIP[2]), wrap, (6, 6, [0, 1, 0]))
-    next(b for b in held['bones'] if b['name'] == 'glove')['parent'] = 'hand'
+    # The game pins any bone of a held model that shares a name with one of the player's (root, body,
+    # head...) to the player instead of the hand, so the held fish's bones carry a prefix.
+    held = M.geometry('geometry.largemouth_bass_held', (0, 24 - GRIP[1], -GRIP[2]), wrap, (6, 6, [0, 1, 0]), prefix='bass_')
+    next(b for b in held['bones'] if b['name'] == 'bass_glove')['parent'] = 'hand'
     write_geo('models/entity/largemouth_bass.geo.json', M.geometry('geometry.largemouth_bass', skip=('glove',)), held)
     write_json('animations/largemouth_bass.animation.json', {'format_version': '1.8.0', 'animations': ANIMS})
     write_png('textures/entity/largemouth_bass.png', img)

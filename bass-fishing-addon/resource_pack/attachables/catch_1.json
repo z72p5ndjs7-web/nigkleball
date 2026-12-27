@@ -1,5 +1,5 @@
 {"format_version":"1.20.30","minecraft:attachable":{"description":{"identifier":"bass:catch_1","materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},"textures":{"default":"textures/entity/largemouth_bass","enchanted":"textures/misc/enchanted_item_glint"},"geometry":{"default":"geometry.largemouth_bass_held"},"animations":{"hold_first_person":
 "animation.largemouth_bass.hold_first_person","hold_third_person":
 "animation.largemouth_bass.hold_third_person","held":
-"animation.largemouth_bass.held"},"scripts":{"pre_animation":["variable.length = 10.84;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
+"animation.largemouth_bass.held"},"scripts":{"pre_animation":["variable.length = 3.41;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
 "controller.render.bass"]}}}

@@ -36,9 +36,9 @@ def add_eye(m, bone, c, n, r, iris=(236, 206, 60)):
     m.plate(bone, c + n*.07, up, n, r*2.1, r*2.1, f, bone, px=16)
 def new(nose, tail, tail2):
     m = Model(128, 64, 9); m.bone('root', None, [0,0,0]); m.bone('lure', 'root', [0,0,0]); m.bone('tail', 'lure', tail); m.bone('tail2', 'tail', tail2)
-    m.bone('line', 'root', nose); nose = np.array(nose, float)
+    m.bone('line', 'root', [0,0,0])
     for n, up in (([1,0,0], [0,1,0]), ([0,1,0], [1,0,0])):
-        m.plate('line', nose - [0,0,8], up, n, 16, .30, lambda P: rgba(solid(P.shape[:2], (228, 236, 226)), np.ones(P.shape[:2], bool)), px=.5, double=True)
+        m.plate('line', [0,0,-8], up, n, 16, .30, lambda P: rgba(solid(P.shape[:2], (228, 236, 226)), np.ones(P.shape[:2], bool)), px=.5, double=True)
     m.atlas.begin(); return m
 half = lambda t: np.linspace(0, math.pi, 6)
 
@@ -138,6 +138,28 @@ def rod():
         m.plate(nm, g, [0,1,0], [0,0,1], r*1.3, r*1.3, lambda P, g=g, r=r: rgba(solid(P.shape[:2], (176, 184, 190)), np.abs(np.hypot(P[...,0], P[...,1] - g[1]) - r*.45) < r*.17), double=True, px=6)
         m.plate(nm, [0, -s/2 - .55, (a+b)/2], [0,1,0], [1,0,0], abs(b - a), .12, lambda P: rgba(solid(P.shape[:2], (226, 234, 224)), np.ones(P.shape[:2], bool)), double=True, px=.5)
     return m
+# ---------------------------------------------------------------- hand net: grip at the origin, hoop toward -Z, bag hanging down
+def net():
+    m = Model(128, 128, 2.6); m.bone('net_hold', None, [0,0,0]); m.bone('net_scoop', 'net_hold', [0,0,0]); B = 'net_scoop'
+    def tone(rgb, grain=.12):
+        def f(P): k = noise(P[...,2]*2.4 + P[...,0]*5, P[...,1]*5 + P[...,2]); return rgba(solid(k.shape, rgb) * (1 + (k - .5)*2*grain)[..., None], np.ones(k.shape, bool))
+        return f
+    wood, wrap, steel = tone((158, 112, 66), .24), tone((40, 46, 50)), tone((176, 184, 190), .07)
+    m.box(B, [0,0,1.6], 1.5, 1.5, 7.2, wrap); m.box(B, [0,0,-6.4], 1.15, 1.15, 9.0, wood); m.box(B, [0,0,-11.4], 1.4, 1.4, 1.4, steel)
+    N, R, Z = 10, 5.4, -17.2; ring = lambda i, r, y: np.array([r*math.sin(i*2*math.pi/N), y, Z + r*math.cos(i*2*math.pi/N)])
+    def mesh(P):                                     # string squares, with holes between
+        a = np.arctan2(P[...,0], P[...,2] - Z) * R; g = lambda v, s: np.abs((v / s) % 1 - .5) > .36
+        return rgba(solid(a.shape, (214, 224, 206)), g(a, 1.13) | g(P[...,1], 1.05))
+    for i in range(N):                               # hoop, then two rows of bag
+        a, b = ring(i, R, 0), ring(i + 1, R, 0); c, d = (a + b)/2, b - a; w = np.linalg.norm(d) + .34; out = unit(c - [0, 0, Z])
+        for n, up in ((out, [0,1,0]), (-out, [0,1,0]), ([0,1,0], out), ([0,-1,0], out)): m.plate(B, c + np.array(n)*.36, up, n, w, .72, steel)
+        for (r0, y0), (r1, y1) in (((R, -.2), (R*.86, -3.6)), ((R*.86, -3.6), (R*.42, -6.6))):
+            q = [ring(i, r0, y0), ring(i+1, r0, y0), ring(i, r1, y1), ring(i+1, r1, y1)]; mid = sum(q)/4; up = unit((q[0] + q[1]) - (q[2] + q[3])); n = unit(np.cross(q[1] - q[0], up)); n = n if n @ out > 0 else -n
+            m.plate(B, mid, up, n, np.linalg.norm(q[1] - q[0]), np.linalg.norm((q[0] + q[1]) - (q[2] + q[3]))/2, mesh, double=True, px=5)
+    m.plate(B, [0, -6.6, Z], [0,0,-1], [0,-1,0], R*.86, R*.86, lambda P: (lambda g: rgba(solid(P.shape[:2], (214, 224, 206)), g(P[...,0]) | g(P[...,2])))(lambda v: np.abs((v / 1.1) % 1 - .5) > .36), double=True, px=5)
+    return m
+NET_FP = hold(*FIRST_PERSON, facing([-.34, .30, -.88], [-.05, 1, .3]), [9.0, 17.4, -13.0])
+NET_TP = hold([-20, 0, 0], [0,0,0], np.eye(3), facing([.03, .10, -.99], [0, 1, .1]), [6.0, 13.4, -4.2])
 AIM = np.array([-.30, .47, -.83]); GRIP_AT = np.array([11.2, 16.6, -19.5])      # first person: where the grip sits, which way the tip points
 ROD_FP = hold(*FIRST_PERSON, facing(AIM, [.10, 1, .3]), GRIP_AT)
 ROD_TP = hold([-20, 0, 0], [0,0,0], np.eye(3), facing([.05, .62, -.78], [0, 1, .3]), [6.0, 13.4, -4.2])
@@ -150,12 +172,15 @@ sin = lambda hz, amp, ph=0: f'math.sin(query.anim_time * {hz*360:g} - {ph}) * {a
 GO = 'variable.go'                                   # 0 resting, 1 being pulled
 ANIMS = {
   'animation.bass_lure.line': b(line={'rotation': ['variable.lp', 'variable.ly - query.body_y_rotation', 0], 'scale': [1, 1, 'variable.ll']}),
-  'animation.bass_lure.heading': b(lure={'rotation': [0, 'query.property(\'bass:yaw\') - query.body_y_rotation', 0]}),
+  'animation.bass_lure.heading': b(lure={'rotation': [0, 'query.property(\'bass:yaw\') - query.body_y_rotation', 0], 'scale': [.6, .6, .6]}),
   'animation.bass_lure.popper': b(lure={'rotation': [f'-14 + {GO} * 20 + {sin(.7, 2.5)}', f'{sin(2.6, 16)} * {GO}', f'{sin(.5, 3)}'], 'position': [0, f'.5 + {sin(.6, .35)}', 0]}, tail=[f'8 - {GO} * 8', f'{sin(2.6, 14, 60)} * {GO}', 0]),
   'animation.bass_lure.minnow': b(lure=[f'-6 + {GO} * 16', f'{sin(5.5, 13)} * {GO}', f'{sin(5.5, 24, 60)} * {GO} + {sin(.6, 3)}'], tail=[0, f'{sin(5.5, 10, 90)} * {GO}', 0]),
   'animation.bass_lure.grub': b(lure=[f'14 - {GO} * 10', f'{sin(1.4, 5)} * {GO}', 0], tail=[0, f'{sin(4.2, 34)} * (0.2 + {GO} * 0.8)', 0], tail2=[0, f'{sin(4.2, 52, 80)} * (0.2 + {GO} * 0.8)', 0]),
   'animation.bass_rod.hold_first_person': b(rod={'rotation': ROD_FP[0], 'position': ROD_FP[1]}),
   'animation.bass_rod.hold_third_person': b(rod={'rotation': ROD_TP[0], 'position': ROD_TP[1]}),
+  'animation.bass_net.hold_first_person': b(net_hold={'rotation': NET_FP[0], 'position': NET_FP[1]}),
+  'animation.bass_net.hold_third_person': b(net_hold={'rotation': NET_TP[0], 'position': NET_TP[1]}),
+  'animation.bass_net.scoop': b(net_scoop={'rotation': ['26 * variable.dip', '-8 * variable.dip', 0], 'position': [0, '-1 * variable.dip', '-1.5 * variable.dip']}),
   'animation.bass_rod.reel': b(crank=['query.anim_time * -640', 0, 0], **{f'blank{i}': [f'{k} + {sin(7, .5, i*30)}', 0, 0] for i, k in zip(range(1, 6), (3, 5, 7, 9, 10))}),
 }
 if __name__ == '__main__':
@@ -166,5 +191,7 @@ if __name__ == '__main__':
     write_geo('models/entity/bass_lures.geo.json', *geos)
     m = rod(); img, used = m.atlas.pack(); write_png('textures/entity/bass_rod.png', img)
     write_geo('models/entity/bass_rod.geo.json', m.geometry('geometry.bass_rod', (0, 24, 0), [{'name': 'hand', 'pivot': [0, 24, 0], 'binding': 'query.item_slot_to_bone_name(context.item_slot)'}], (6, 6, [0, 1, 0])))
+    n = net(); img, low = n.atlas.pack(); write_png('textures/entity/bass_net.png', img)
+    write_geo('models/entity/bass_net.geo.json', n.geometry('geometry.bass_net', (0, 24, 0), [{'name': 'hand', 'pivot': [0, 24, 0], 'binding': 'query.item_slot_to_bone_name(context.item_slot)'}], (5, 5, [0, 1, 0]))); print('net pieces', n.pieces(), 'rows', low)
     write_json('animations/bass_tackle.animation.json', {'format_version': '1.8.0', 'animations': {k: {'loop': True, 'bones': v} for k, v in ANIMS.items()}})
     print('rod pieces', m.pieces(), 'rows', used, '| tip', tip_offset(), '| FP', ROD_FP, '| TP', ROD_TP)

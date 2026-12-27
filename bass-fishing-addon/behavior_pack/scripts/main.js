@@ -1,21 +1,23 @@
 // Rod, lure and fight. One session per player who has a line in the water.
 import { world, system } from '@minecraft/server';
-import { BITE_WINDOW, CAST, FEED, FIGHT as F, LURE, LURES, ROD, clamp, lerp, strength } from './config.js';
-import { actionBar, add, alive, blockAt, dist, flat, isWater, len, now, pitchOf, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterAhead, yawOf } from './util.js';
-import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, letGo, mouthOf, readFish, scatter, setState } from './fish.js';
-import { isCatch, lift, menu, release, showCatch, stow } from './stringer.js';
+import { BITE_WINDOW, CAST, EGG, FEED, FIGHT as F, FISH, LURE, LURES, NET, ROD, SCOOP, SIZES, clamp, lerp, strength } from './config.js';
+import { actionBar, add, aim, alive, blockAt, dist, flat, isWater, len, now, pitchOf, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterAhead, yawOf } from './util.js';
+import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, letGo, mouthOf, newFish, readFish, scatter, setState, spawnFish } from './fish.js';
+import { carriesNet, isCatch, justPicked, lift, menu, release, scoop, showCatch, stow } from './stringer.js';
 
 /** @type {Map<string, any>} */
 const sessions = new Map();
 const pressing = new Map();                   // player id -> tick the button went down
-const TIP = { right: 0, up: .44, ahead: 2.99 };       // rod tip from the eye; printed by tools/gen_tackle.py
+// Where the rod tip appears, from the eye: straight, and bent while reeling. Measured on a real screen,
+// and set a touch inside the tip so that the end of the line hides behind the rod.
+const TIP = [{ right: -.26, up: .39 }, { right: -.30, up: -.16 }], TIP_AHEAD = 2.99;
 const heldItem = p => quietly(() => p.getComponent('minecraft:inventory')?.container?.getItem(p.selectedSlotIndex));
 
-function rodTip(player) {
+function rodTip(player, bend) {
   const { x: pitch, y: yaw } = player.getRotation(), a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, e = player.getHeadLocation();
   const f = { x: -Math.sin(a) * Math.cos(b), y: -Math.sin(b), z: Math.cos(a) * Math.cos(b) }, u = { x: -Math.sin(a) * Math.sin(b), y: Math.cos(b), z: Math.cos(a) * Math.sin(b) };
   const r = { x: -Math.cos(a), y: 0, z: -Math.sin(a) };
-  return add(add(add(e, f, TIP.ahead), u, TIP.up), r, TIP.right);
+  return add(add(add(e, f, TIP_AHEAD), u, lerp(TIP[0].up, TIP[1].up, bend)), r, lerp(TIP[0].right, TIP[1].right, bend));
 }
 
 // ------------------------------------------------------------------ which lure is tied on
@@ -71,27 +73,44 @@ function press(player) {
 }
 function letUp(player) {
   const since = pressing.get(player.id); if (since === undefined) return; pressing.delete(player.id);
-  if (!sessions.has(player.id) && heldItem(player)?.typeId === ROD) cast(player, power(now() - since));
+  if (!sessions.has(player.id) && heldItem(player)?.typeId === ROD && !justPicked(player)) cast(player, power(now() - since));
 }
 /** Rises to full in a second, then swings back and forth until let go. A quick tap still casts. */
 function power(t) { const x = t / CAST.full; return lerp(CAST.min, 1, x <= 1 ? x : .75 + .25 * Math.cos((x - 1) * Math.PI)); }
 /** Held down, or tapped within the last few ticks. */
 const pulling = s => pressing.has(s.player.id) || s.tap !== undefined && now() - s.tap < 7;
 
-world.afterEvents.itemStartUse.subscribe(({ source, itemStack }) => { if (itemStack?.typeId === ROD) press(source); });
+world.afterEvents.itemStartUse.subscribe(({ source, itemStack }) => { if (itemStack?.typeId === ROD) press(source); else if (itemStack?.typeId === NET) scoop(source); });
 world.afterEvents.itemReleaseUse.subscribe(({ source }) => letUp(source));
 world.afterEvents.itemStopUse.subscribe(({ source }) => letUp(source));
 world.afterEvents.itemUse.subscribe(({ source: player, itemStack: item }) => {
-  if (isCatch(item)) return void (player.isSneaking ? release(player, 1) : menu(player));
+  // Wait a moment: the same tap may have picked a fish up off the ground.
+  if (isCatch(item)) return void system.runTimeout(() => { if (player.isValid && !justPicked(player)) player.isSneaking ? release(player, 1) : menu(player); }, 2);
   const k = LURES.findIndex(l => l.id === item?.typeId); if (k >= 0) return tie(player, k);
   if (item?.typeId === FEED) feed(player);
+  if (item?.typeId === NET) scoop(player);
+  if (item?.typeId.startsWith(EGG)) hatch(player, item);
 });
+world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack: item }) => { if (item?.typeId.startsWith(EGG)) hatch(player, item); });
+// On a touch screen, tapping a fish in the water counts as a hit.
+world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId === 'minecraft:player' && alive(f) && f.typeId === FISH && heldItem(who)?.typeId === NET) scoop(/** @type {any} */ (who), f); });
+const hatched = new Map();                    // one tap can arrive through both events
+function hatch(player, item) {
+  if (now() - (hatched.get(player.id) ?? -99) < 5) return; hatched.set(player.id, now());
+  const p = aim(player, 8)?.p, size = Number(item.typeId.slice(EGG.length)) - 1;
+  if (!p || !SIZES[size] || !quietly(() => spawnFish(player.dimension, p, newFish(size)))) return;
+  takeOne(player); sound(player.dimension, 'random.pop', p, .6, 1.2);
+}
+/** Uses up one of the item in hand, except in creative. */
+function takeOne(player) {
+  if (player.getGameMode() === 'Creative') return;
+  const bag = player.getComponent('minecraft:inventory').container, i = player.selectedSlotIndex, it = bag.getItem(i); if (!it) return;
+  if (it.amount > 1) { it.amount--; bag.setItem(i, it); } else bag.setItem(i);
+}
 function feed(player) {
   const p = waterAhead(player, 9);
   if (!p) return actionBar(player, '§eหันหน้าไปหาน้ำใกล้ ๆ แล้วโปรยอาหาร');
-  const bag = player.getComponent('minecraft:inventory').container, i = player.selectedSlotIndex, it = bag.getItem(i);
-  if (player.getGameMode() !== 'Creative') { if (it.amount > 1) { it.amount--; bag.setItem(i, it); } else bag.setItem(i); }
-  scatter(player.dimension, p);
+  takeOne(player); scatter(player.dimension, p);
 }
 
 // ------------------------------------------------------------------ the lure in the water
@@ -144,7 +163,7 @@ function waitForHook(s) {
   const f = s.fish, t = now() - s.at, away = unit({ ...sub(f.location, s.player.location), y: -.3 }, .06); steer(f, away, away, 10); carry(s);
   if (!s.fresh || pulling(s)) {
     const p = strength(cmOf(f));
-    Object.assign(s, { phase: 'fight', p, tension: .45, power: 1, run: true, until: now() + 16, side: Math.random() < .5 ? -1 : 1, hot: 0, slack: 0, stuck: 0, near: 1e9 });
+    Object.assign(s, { phase: 'fight', p, tension: .45, power: 1, run: true, until: now() + 16, side: Math.random() < .5 ? -1 : 1, hot: 0, slack: 0, stuck: 0, near: 1e9, reach: carriesNet(s.player) ? SCOOP.landing : 2.6 });
     return quietly(() => s.player.playSound('random.bow', { pitch: 1.3 }));
   }
   actionBar(s.player, t % 6 < 3 ? '§c§l!! ปลากินเหยื่อแล้ว กดเลย !!' : '§e§l!! ปลากินเหยื่อแล้ว กดเลย !!');
@@ -172,7 +191,7 @@ function fight(s) {
   const reel = go ? lerp(F.reel[0], F.reel[1], p) * (s.run ? .22 : 1.15 - .3 * s.power) : 0;
   const out = s.run ? lerp(F.run[0], F.run[1], p) * s.power * (go ? .55 : 1) * (d > CAST.maxLine - 6 ? 0 : 1) : 0;
   v.x = toMe.x * (reel - out) + cross.x * (s.run ? .09 : .02); v.z = toMe.z * (reel - out) + cross.z * (s.run ? .09 : .02);
-  if (s.jump !== undefined) { v.y = s.jump; s.jump -= .055; if (wet && s.jump < -.1) { s.jump = undefined; splash(s, pos); } }
+  if (s.jump !== undefined) { v.y = s.jump; s.jump -= .055; if (s.jump < -.1 && (wet || f.isOnGround)) { s.jump = undefined; if (wet) splash(s, pos); } }
   else if (!wet) v.y = -.25;
   else { const depth = surfaceY(s.dim, pos) - pos.y; v.y = s.run ? (depth > 1 ? .02 : -.05) : go ? clamp((depth - .55) * .08, -.05, .08) : -.02; }
   // against a bank or a log: come up, then around
@@ -184,8 +203,8 @@ function fight(s) {
   if (go && t % 6 === 0) quietly(() => player.playSound('random.click', { volume: .15, pitch: 1.6 + s.tension * .4 }));
   carry(s); s.e.setProperty('bass:go', 0);
 
-  if (go && s.jump === undefined && (d < 2.6 || s.stuck > 22 && d < 9 || s.stuck > 70)) {
-    if (s.power <= lerp(F.tame[0], F.tame[1], p)) return land(s);
+  if (go && s.jump === undefined && (d < s.reach || !wet && d < 9 || s.stuck > 22 && d < 9 || s.stuck > 70)) {
+    if (!wet || s.power <= lerp(F.tame[0], F.tame[1], p)) return land(s);
     if (!s.run) { s.until = t; s.stuck = 0; }                                  // still strong: it sees you and runs again
   }
   if (t % 2 === 0) {
@@ -206,7 +225,10 @@ function landing(s) {                         // the fish swings up to your hand
 
 // ------------------------------------------------------------------ every tick
 function drawLine(s) {
-  const a = s.e.location, d = sub(rodTip(s.player), { x: a.x, y: a.y + .03, z: a.z });
+  // Players see the lure where it was a couple of ticks ago, so aim the line from there.
+  const trail = s.trail ??= []; trail.push(s.e.location); if (trail.length > 3) trail.shift();
+  s.bend = lerp(s.bend ?? 0, pressing.has(s.player.id) ? 1 : 0, .3);
+  const d = sub(rodTip(s.player, s.bend), trail[0]);
   s.e.setProperty('bass:ll', clamp(len(d), 0, 64)); s.e.setProperty('bass:lp', clamp(pitchOf(d), -90, 90)); s.e.setProperty('bass:ly', clamp(yawOf(d), -180, 180));
 }
 const PHASE = { air: flyLure, water: workLure, bite: waitForHook, fight, land: landing };
@@ -228,4 +250,4 @@ system.runInterval(() => {
 // Lures left behind by a crash or a player who logged off mid-cast
 const stray = e => { if (e.isValid && e.typeId === LURE && ![...sessions.values()].some(s => s.e.id === e.id)) e.remove(); };
 world.afterEvents.entityLoad.subscribe(({ entity }) => system.run(() => stray(entity)));
-world.afterEvents.playerLeave.subscribe(({ playerId }) => { const s = sessions.get(playerId); pressing.delete(playerId); lastPress.delete(playerId); if (s) quietly(() => end(s)); sessions.delete(playerId); });
+world.afterEvents.playerLeave.subscribe(({ playerId }) => { const s = sessions.get(playerId); pressing.delete(playerId); lastPress.delete(playerId); hatched.delete(playerId); if (s) quietly(() => end(s)); sessions.delete(playerId); });

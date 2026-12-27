@@ -36,6 +36,14 @@ export function waterBetween(dim, a, b) {
   }
   return true;
 }
+/** The spot a player is pointing at: in the water, or on the ground in front of the block they look at. */
+export function aim(player, reach = 6) {
+  const dim = player.dimension, hit = quietly(() => player.getBlockFromViewDirection({ includeLiquidBlocks: true, maxDistance: reach })), c = hit?.block.location;
+  if (!hit || !c) return undefined;
+  const middle = { x: c.x + .5, y: c.y + .3, z: c.z + .5 }; if (isWater(dim, middle)) return { p: middle, wet: true };
+  const n = { Up: [0, 1, 0], Down: [0, -1, 0], North: [0, 0, -1], South: [0, 0, 1], West: [-1, 0, 0], East: [1, 0, 0] }[hit.face];
+  const p = { x: middle.x + n[0], y: c.y + n[1] + .05, z: middle.z + n[2] }; return { p, wet: isWater(dim, p) };
+}
 /** Water the player is facing: what they look at, or else the nearest water in that direction. */
 export function waterAhead(player, reach = 8) {
   const dim = player.dimension, hit = quietly(() => player.getBlockFromViewDirection({ includeLiquidBlocks: true, maxDistance: reach }));

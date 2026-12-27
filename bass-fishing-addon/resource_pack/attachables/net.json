@@ -1,0 +1,5 @@
+{"format_version":"1.20.30","minecraft:attachable":{"description":{"identifier":"bass:net","materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},"textures":{"default":"textures/entity/bass_net","enchanted":"textures/misc/enchanted_item_glint"},"geometry":{"default":"geometry.bass_net"},"animations":{"hold_first_person":
+"animation.bass_net.hold_first_person","hold_third_person":
+"animation.bass_net.hold_third_person","scoop":
+"animation.bass_net.scoop"},"scripts":{"pre_animation":["variable.dip = math.lerp(variable.dip ?? 0, query.main_hand_item_use_duration > 0 ? 1 : 0, 0.22);"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"scoop"]},"render_controllers":[
+"controller.render.bass"]}}}

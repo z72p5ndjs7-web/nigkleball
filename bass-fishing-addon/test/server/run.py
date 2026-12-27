@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock Dedicated Server with simulated players.
-usage: run.py <unpacked server folder> fishing|keeping|natural [seconds]   (server must match the game version; get it from minecraft.net)"""
+usage: run.py <unpacked server folder> fishing|keeping|land|natural [seconds]   (server must match the game version; get it from minecraft.net)"""
 import json, os, re, shutil, struct, subprocess, sys, threading, time
 srv, suite, limit = sys.argv[1], sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 75
 here = os.path.dirname(os.path.abspath(__file__)); addon = os.path.join(here, '..', '..'); world = os.path.join(srv, 'worlds', 'bass')

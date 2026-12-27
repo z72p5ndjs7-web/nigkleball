@@ -1,10 +1,16 @@
 entity.bass:largemouth.name=Largemouth Bass
-item.spawn_egg.entity.bass:largemouth.name=ไข่เกิด Largemouth Bass
+item.spawn_egg.entity.bass:largemouth.name=ไข่เกิด Largemouth Bass (สุ่มขนาด)
+item.bass:egg_1=ไข่เกิด Largemouth Bass ตัวเล็ก (0.2 บล็อก)
+item.bass:egg_2=ไข่เกิด Largemouth Bass ตัวกลาง (0.4 บล็อก)
+item.bass:egg_3=ไข่เกิด Largemouth Bass ตัวใหญ่ (0.8 บล็อก)
+item.bass:egg_4=ไข่เกิด Largemouth Bass ตัวยักษ์ (1 บล็อก)
 entity.bass:lure.name=เหยื่อปลอม
+action.interact.bass_pickup=หยิบปลา
 item.bass:rod=คันเบ็ดตีเหยื่อปลอม
 item.bass:lure_popper=เหยื่อ Popper
 item.bass:lure_minnow=เหยื่อ Minnow
 item.bass:lure_grub=เหยื่อ Grub
+item.bass:net=กระชอนตักปลา
 item.bass:feed=อาหารปลา
 item.bass:catch_1=Largemouth Bass
 item.bass:catch_2=Largemouth Bass

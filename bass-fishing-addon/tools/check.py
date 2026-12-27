@@ -7,7 +7,7 @@ BP = os.path.join(ROOT, 'behavior_pack'); bad = []; J = lambda p: json.load(open
 def need(ok, *msg):
     if not ok: bad.append(' '.join(map(str, msg)))
 
-SKIN = {'geometry.largemouth_bass': 'largemouth_bass', 'geometry.largemouth_bass_held': 'largemouth_bass', 'geometry.bass_rod': 'bass_rod', **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub')}}
+SKIN = {'geometry.largemouth_bass': 'largemouth_bass', 'geometry.largemouth_bass_held': 'largemouth_bass', 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub')}}
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; cubes = 0
 for n, g in geos.items():
     d = g['description']; W, H = d['texture_width'], d['texture_height']; img = Image.open(f'{RP}/textures/entity/{SKIN[n]}.png'); need(img.size == (W, H), n, 'texture size', img.size); seen = set()
@@ -36,10 +36,14 @@ def walk(o, f):
     if isinstance(o, dict): [walk(v, f) for v in o.values()]
     elif isinstance(o, list): [walk(v, f) for v in o]
     else: f(o)
+# Bones of a held model that share a name with one of the player's are moved to the player, not the hand.
+PLAYER = set('root waist body head hat helmet cape jacket cloak rightarm leftarm rightsleeve leftsleeve rightleg leftleg rightpants leftpants rightboot leftboot rightitem leftitem'.split())
 used = set()
 for p in every(RP, 'entity/*.json') + every(RP, 'attachables/*.json'):
     D = J(p); D = (D.get('minecraft:client_entity') or D['minecraft:attachable'])['description']; who = os.path.basename(p); S = D['scripts']; known = set(re.findall(r'variable\.(\w+) *=[^=]', json.dumps(S)))
-    for k in D['geometry'].values(): need(k in geos, who, k)
+    for k in D['geometry'].values():
+        need(k in geos, who, k)
+        if 'attachables' in p: clash = {b['name'] for b in geos[k]['bones'] if b['name'].lower() in PLAYER}; need(not clash, who, 'bones named like the player\'s:', clash)
     for k in D['textures'].values(): need('misc/' in k or os.path.exists(f'{RP}/{k}.png'), who, k)
     for k in D['render_controllers']: need(k in rend, who, k)
     walk(S, lambda s: molang(s, who, known))

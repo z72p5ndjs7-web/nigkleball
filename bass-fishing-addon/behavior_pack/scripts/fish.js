@@ -1,7 +1,7 @@
 // The living fish: size, noticing a lure, stalking, striking, growing and breeding.
 import { world, system } from '@minecraft/server';
-import { FISH, GROW, clamp, lerp, strength } from './config.js';
-import { add, alive, dist, len, now, puff, quietly, sound, steer, sub, unit, waterBetween } from './util.js';
+import { FEAR, FISH, GROW, SIZES, clamp, lerp, sizeOf, strength } from './config.js';
+import { add, alive, dist, isWater, len, now, puff, quietly, sound, steer, sub, unit, waterBetween } from './util.js';
 
 export const ROAM = 0, STALK = 1, STRIKE = 2, RUN = 3, FIGHT = 4, JUMP = 5;
 const busy = new Map();       // fish id -> what the script is doing with it
@@ -10,16 +10,23 @@ const wary = new Map();       // fish id -> tick when it will look at lures agai
 export const cmOf = f => f.getProperty('bass:cm');
 export const setState = (f, s) => { if (f.getProperty('bass:state') !== s) f.setProperty('bass:state', s); };
 export const isBusy = f => busy.has(f.id);
+export const isHooked = f => busy.get(f.id)?.mode === 'hooked';
+const lengthOf = f => SIZES[sizeOf(cmOf(f))].blocks;
 export const mouthOf = f => {
-  const r = f.getRotation().y * Math.PI / 180, l = f.getProperty('bass:cm') < 25 ? .2 : .25 + (cmOf(f) - 25) * .0073, p = f.location;
-  return { x: p.x - Math.sin(r) * l, y: p.y + .2, z: p.z + Math.cos(r) * l };
+  const r = f.getRotation().y * Math.PI / 180, n = lengthOf(f), l = n * .42, p = f.location;
+  return { x: p.x - Math.sin(r) * l, y: p.y + .03 + n * .15, z: p.z + Math.cos(r) * l };
 };
 
 // ------------------------------------------------------------------ birth
 const born = (gp, cm) => ({ cm, gp, sex: Math.random() < .5 ? 0 : 1 });
-function wildFish() {                         // mostly 28-45 cm; about 1 in 25 passes 60
-  const gp = clamp(34 + 44 * Math.random() ** 2.2, 34, 78);
-  return born(gp, clamp(lerp(25, gp, .25 + .75 * Math.random()), 25, gp));
+/** @param {number[]} range */
+const within = range => lerp(range[0], range[1], Math.random());
+/** How big it can get if someone raises it: usually medium or large, now and then a giant. */
+const promise = cm => { const x = Math.random(); return Math.max(cm + 2, within(x < .5 ? [28, 37] : x < .9 ? [39, 52] : [54, 68])); };
+export function newFish(size) { const cm = within(SIZES[size].wild); return born(promise(cm), cm); }
+function wildFish() {
+  let x = Math.random() * SIZES.reduce((n, s) => n + s.odds, 0);
+  return newFish(Math.max(0, SIZES.findIndex(s => (x -= s.odds) < 0)));
 }
 export function dress(f, d) {
   f.setProperty('bass:cm', clamp(d.cm, 4, 100));
@@ -49,15 +56,45 @@ export function letGo(f, rest = 0) {
 }
 /** For a fish that is about to be taken out of the water. */
 export const forgetFish = f => busy.delete(f.id);
+/** Away from the danger, turning aside where a bank is in the way. */
+function wayOut(f, from) {
+  const p = add(f.location, { x: 0, y: .2, z: 0 }), d = { x: p.x - from.x, z: p.z - from.z }, a = Math.hypot(d.x, d.z) > .1 ? Math.atan2(d.z, d.x) : Math.random() * 6.28;
+  let best = { x: 0, y: 0, z: 0 }, top = -9;
+  for (const turn of [0, 30, -30, 60, -60, 95, -95, 130, -130]) {
+    const r = a + turn * Math.PI / 180, u = { x: Math.cos(r), y: 0, z: Math.sin(r) }; let free = 0;
+    while (free < 5 && isWater(f.dimension, add(p, u, free + 1))) free++;
+    const score = free + 3 * Math.cos(turn * Math.PI / 180) + Math.random() * .3; if (score > top) { top = score; best = u; }
+  }
+  return best;
+}
 export function flee(f, from, rest = 500) {
-  const away = unit({ ...sub(f.location, from), y: -.4 }, .34); let t = 0;
+  const speed = SIZES[sizeOf(cmOf(f))].dash; let t = 0, dir = wayOut(f, from);
   takeOver(f, { mode: 'flee' }); setState(f, RUN);
   const id = system.runInterval(() => {
     if (!alive(f)) { busy.delete(f.id); return system.clearRun(id); }
-    if (t++ < 22 && f.isInWater) steer(f, { x: away.x, y: away.y * (1 - t / 22), z: away.z }, away, 30);
+    if (t++ < 22 && f.isInWater) {
+      if (t % 5 === 0) dir = wayOut(f, from);
+      const v = speed * Math.min(1, (t + 1) / 4); steer(f, { x: dir.x * v, y: -.3 * v * (1 - t / 22), z: dir.z * v }, dir, 40);
+    }
     else { system.clearRun(id); letGo(f, rest); }
   });
 }
+
+// ------------------------------------------------------------------ shy of people
+const stood = new Map();      // player id -> where they were a moment ago
+system.runInterval(() => {
+  for (const player of world.getAllPlayers()) {
+    const p = player.location, last = stood.get(player.id) ?? p; stood.set(player.id, p);
+    if (player.getGameMode() === 'Spectator') continue;
+    const reach = player.isSneaking ? FEAR.sneaking : dist(p, last) > .25 ? FEAR.moving : FEAR.still, t = world.getAbsoluteTime();
+    for (const f of near(player.dimension, p, reach + 1)) {
+      if (isBusy(f) || !f.isInWater || Math.hypot(f.location.x - p.x, f.location.z - p.z) > reach) continue;
+      if (inLove(f, t) || t - (f.getDynamicProperty('bass:fed') ?? -1e9) < GROW.mealEvery || meals.some(m => m.dim.id === f.dimension.id && dist(m.p, f.location) < 10)) continue;
+      flee(f, p, 60);
+    }
+  }
+}, 5);
+world.afterEvents.playerLeave.subscribe(({ playerId }) => stood.delete(playerId));
 
 // ------------------------------------------------------------------ hunting a lure
 const near = (dim, p, r) => quietly(() => dim.getEntities({ type: FISH, location: p, maxDistance: r })) ?? [];
@@ -71,7 +108,7 @@ export function hunt(lure) {
   const { dim, pos, kind } = lure, t = now();
   const mine = [...busy.values()].filter(j => j.lure === lure);
   if (t % 5 === 0 && mine.length < 2) for (const f of near(dim, pos, kind.radius)) {
-    if (isBusy(f) || (wary.get(f.id) ?? 0) > t || cmOf(f) < 15 || !f.isInWater) continue;
+    if (isBusy(f) || (wary.get(f.id) ?? 0) > t || cmOf(f) < 12 || !f.isInWater) continue;
     const d = dist(f.location, pos), pull = lure.noise * (1.15 - d / kind.radius) * mood(dim, kind, cmOf(f));
     if (Math.random() < pull * .30 && waterBetween(dim, add(f.location, { x: 0, y: .2, z: 0 }), pos)) {
       takeOver(f, { lure, mode: 'notice', at: t, bored: 0, side: Math.random() < .5 ? -1 : 1 }); setState(f, STALK); break;
@@ -85,7 +122,7 @@ export function hunt(lure) {
       steer(f, unit(to, .02), to, 12); if (age > 10 + big * 14) { j.mode = 'stalk'; j.at = t; }
     } else if (j.mode === 'stalk') {
       // hang a body length off the lure, a little below it, keeping pace
-      const gap = 1.1 + big * .5, goal = Math.max(0, d - gap), v = unit({ x: to.x, y: to.y - .25, z: to.z }, Math.min(.26, .03 + goal * .10));
+      const gap = .5 + lengthOf(f) * .9, goal = Math.max(0, d - gap), v = unit({ x: to.x, y: to.y - .25, z: to.z }, Math.min(.26, .03 + goal * .10));
       steer(f, goal > .1 ? v : unit(to, .015), to, 14); setState(f, STALK);
       const still = t - lure.pulledAt, falling = lure.falling && still > 2;
       const p = (falling ? kind.onFall : 0) + (still > 3 && still < 26 ? kind.onPause : still <= 3 ? kind.onMove : .003);
@@ -122,7 +159,7 @@ function spawnFry(a, b) {
   const t = world.getAbsoluteTime(), p = a.location, gp = f => f.getDynamicProperty('bass:gp') ?? 40;
   for (const f of [a, b]) { f.setDynamicProperty('bass:bred', t); f.setDynamicProperty('bass:love', undefined); }
   const n = 2 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < n; i++) spawnFish(a.dimension, { x: p.x, y: p.y + .1, z: p.z }, born(clamp((gp(a) + gp(b)) / 2 - 4 + 11 * Math.random(), 34, 85), 5 + 2 * Math.random()));
+  for (let i = 0; i < n; i++) spawnFish(a.dimension, { x: p.x, y: p.y + .1, z: p.z }, born(clamp((gp(a) + gp(b)) / 2 - 4 + 11 * Math.random(), 28, 75), 8 + 3 * Math.random()));
   sound(a.dimension, 'random.orb', p, .5, 1.4); puff(a.dimension, 'minecraft:heart_particle', add(p, { x: 0, y: .6, z: 0 }));
   return n;
 }
