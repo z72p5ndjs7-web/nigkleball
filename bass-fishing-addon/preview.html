@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>โมเดลปลา Bass Fishing</title>
-<meta name="claude:search" content="Interactive 3D viewer for the fish and tackle of a Minecraft Bedrock fishing add-on: largemouth bass, smallmouth bass, rainbow trout and bluegill, plus popper, minnow, deep minnow, grub, gold spoon, fly, micro jig, small fly, net and rod. Tap a tab to choose a fish or compare all four, then a button to play a movement such as cruising, striking, jumping or being held by the lip. Drag to turn, pinch to zoom. Interface in Thai.">
+<meta name="claude:search" content="Interactive 3D viewer for the fish and tackle of a Minecraft Bedrock fishing add-on: largemouth bass, smallmouth bass, rainbow trout and bluegill, plus popper, minnow, deep minnow, grub, gold spoon, fly, micro jig, small fly, net and rod, and a mock-up of the live well on the bass boat, where caught fish swim behind glass. Tap a tab to choose a fish or compare all four, then a button to play a movement such as cruising, striking, jumping or being held by the lip. Drag to turn, pinch to zoom. Interface in Thai.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&display=swap">
 <style>
@@ -36,6 +36,23 @@ button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#2
 #tools{display:flex;gap:6px}
 @media(max-width:760px){#tabs button{font-size:13px;padding:4px 5px}#acts{grid-template-columns:repeat(4,minmax(0,1fr))}#acts button{font-size:14px;padding:4px 2px}#tools{width:100%}#tools button{flex:1}#note{flex-basis:100%;min-height:4.5em}}
 @media(max-height:560px){#acts{grid-template-columns:repeat(7,minmax(0,1fr))}button{font-size:13px}#note{min-height:0}}
+#well{position:absolute;inset:0;display:none;pointer-events:none;overflow:hidden;text-shadow:0 2px 0 #06222c}
+.well #well{display:block}.well header,.well #views{display:none}.well canvas{cursor:default}
+#well button{pointer-events:auto;background:#0b2731e0;border:2px solid #5f8f98;border-radius:0;box-shadow:inset 0 -4px 0 #06181f}
+#well button:hover{background:#174351}#well button:active{transform:translateY(2px)}
+#well #w-take{background:var(--hot);border-color:#ffab92;box-shadow:inset 0 -4px 0 #b83214;color:#210903;text-shadow:none}
+#w-top{position:absolute;left:0;right:0;top:0;padding:12px 12px 26px 16px;background:linear-gradient(#06222cb0,#06222c00);display:flex;align-items:center;gap:12px}
+#w-top b{font-weight:600;font-size:18px}#w-dots{display:flex;gap:6px;flex:1}
+#w-dots i{width:12px;height:12px;border:2px solid #cfe9ea;background:#06222c80}#w-dots i.on{background:#cfe9ea}#w-dots i.at{width:28px;background:var(--hot);border-color:#ffd9cc}
+.arrow{position:absolute;top:44%;width:52px;height:64px;margin-top:-32px}#w-prev{left:12px}#w-next{right:12px}
+.arrow::before{content:"";position:absolute;left:50%;top:50%;border:12px solid transparent;border-left:16px solid var(--ink);border-right:0;transform:translate(-40%,-50%)}#w-prev::before{transform:translate(-60%,-50%) scaleX(-1)}
+#w-foot{position:absolute;left:12px;right:12px;bottom:12px;text-align:center}
+#w-name{margin:0;font-weight:600;font-size:clamp(21px,3.6vw,30px);line-height:1.2}#w-stat{margin:0 0 8px;font-size:17px}
+#w-do{display:flex;justify-content:center;gap:8px}#w-do button{flex:0 1 170px}
+#w-lid{position:absolute;inset:0;pointer-events:auto;display:grid;place-items:center;background:#1c1f23 repeating-linear-gradient(0deg,#ffffff08 0 3px,#0000 3px 6px);transform:translateY(-102%);transition:transform .45s ease-in}
+#w-lid.shut{transform:none}@media(prefers-reduced-motion:reduce){#w-lid{transition:none}}
+#well[data-now=wellall] .arrow,#well.none .arrow,#well[data-now=wellall] #w-take,#well[data-now=wellall] #w-free,#well.none #w-take,#well.none #w-free,#well.full #w-add{display:none}
+@media(max-height:560px){.well+#panel #row{display:none}.well+#panel{padding-top:4px}.well+#panel #tabs{margin-bottom:6px}#w-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;text-align:left;align-items:center}#w-name{grid-row:1;font-size:20px;align-self:end}#w-stat{grid-row:2;margin:0;font-size:15px;align-self:start}#w-do{grid-column:2;grid-row:1/3}#w-do button{flex:0 0 auto;padding:6px 14px}}
 #tabs{overflow-x:auto;scrollbar-width:none}#tabs button{white-space:nowrap;flex:0 0 auto}
 </style>
 </head>
@@ -44,6 +61,10 @@ button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#2
   <canvas id="view" aria-label="โมเดลปลา 3 มิติ ลากเพื่อหมุน"></canvas>
   <header><h1 id="title">Largemouth bass</h1><p id="spec">ลากเพื่อหมุน จีบนิ้วเพื่อซูม</p><p id="likes"></p></header>
   <p id="msg">กำลังโหลดโมเดล…</p>
+  <div id="well"><div id="w-top"><b>ช่องเก็บปลา</b><span id="w-dots"></span><button id="w-shut">ปิดฝา</button></div>
+    <button id="w-prev" class="arrow" aria-label="ตัวก่อนหน้า"></button><button id="w-next" class="arrow" aria-label="ตัวถัดไป"></button>
+    <div id="w-foot" aria-live="polite"><p id="w-name"></p><p id="w-stat"></p><div id="w-do"><button id="w-take">หยิบขึ้นมา</button><button id="w-free">ปล่อยลงน้ำ</button><button id="w-add">ใส่ปลา</button></div></div>
+    <div id="w-lid"><button id="w-open">เปิดฝาช่องเก็บปลา</button></div></div>
   <div id="views"><button id="v-side">ข้าง</button><button id="v-front">หน้า</button><button id="v-top">บน</button></div>
 </div>
 <div id="panel">
@@ -57,6 +78,9 @@ button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#2
 {
 const $ = i => document.getElementById(i), RAD = Math.PI / 180;
 const ACTS = [
+  ['well','ดูทีละตัว','ตัวที่เลือกว่ายมาอยู่ด้านหน้า ตัวอื่นว่ายอยู่ข้างหลัง กดลูกศรเพื่อเปลี่ยนตัว กล้องขยับเข้าใกล้ตามขนาดปลา',0,'well'],
+  ['wellall','ดูทั้งช่อง','เห็นทุกตัวพร้อมกันตามสัดส่วนจริงในเกม เก็บได้ 5 ตัว ไม่จำกัดชนิด',0,'well'],
+  ['wellnone','ตอนช่องว่าง','ยังไม่มีปลา ถือปลาแล้วแตะที่ช่อง หรือกดใส่ปลา',0,'well'],
   ['leap','กระโดดเล่น','โดดพ้นน้ำเองเป็นพัก ๆ ปากปิด ตัวบิดไปมา แล้วทิ้งหัวลงน้ำ',0,'surface'],
   ['idle','ลอยนิ่ง','ท่าประจำตอนพักตามดงสาหร่ายหรือใต้ใบบัว: ครีบอกโบกประคองตัว เหงือกขยับหายใจ หางส่ายเบา ๆ',0,'lake'],
   ['swim','ว่ายเอื่อย','ตอนว่ายลาดตระเวนในบ่อ: คลื่นไล่จากหัวไปหาง ครีบหลังพับลงครึ่งหนึ่ง',26,'lake'],
@@ -71,7 +95,7 @@ const ACTS = [
   ['popper','Popper','เหยื่อผิวน้ำสีเหลืองทอง ปากเว้า ตาโต ดึงทีหนึ่งน้ำแตกดังป๊อป เรียกปลาได้ไกลสุด ได้ผลดีตอนเช้า เย็น และกลางคืน',16,'lake'],
   ['minnow','Minnow','เหยื่อดำกลางน้ำ ลิ้นใสข้างหน้าทำให้ดำลงและส่ายตัวตอนดึง หยุดแล้วลอยขึ้นช้า ๆ',22,'lake'],
   ['grub','Grub','หนอนยางหัวจิ๊ก จมถึงพื้น หางสะบัดตอนดึง ปลามักกัดตอนปล่อยให้จม',10,'lake'],
-  ['spoon','Gold spoon','แผ่นโลหะสีทองงอเป็นรูปตัว S ดึงแล้วพลิกไปมาให้แสงวาบ',20,'lake'],
+  ['spoon','Gold spoon','แผ่นโลหะสีทองงอเป็นรูปตัว S หัวอยู่บนแกนสายและส่ายแค่นิดเดียว ตัวเอียงออกแล้วเหวี่ยงรอบแกน',20,'lake'],
   ['fly','Fly','แมลงปลอมตัวเล็ก ขนนกพันรอบเบ็ด ลอยปริ่มผิวน้ำแล้วกระตุกเบา ๆ',7,'lake'],
   ['deep','Deep minnow','หลังน้ำเงินเข้ม ท้องขาว ลิ้นใสยาวพาดำลงลึกถึง 8 บล็อกตอนดึง หยุดแล้วลอยขึ้นช้า ๆ ปลาที่ชอบ minnow ชอบตัวนี้ด้วย',22,'lake'],
   ['jig','Micro jig','เหยื่อจิ๋วหัวตะกั่วสีส้ม หางขนนุ่ม จมช้า ๆ ปลาเล็กกับ bluegill ชอบที่สุด',7,'lake'],
@@ -85,7 +109,7 @@ const ACTS = [
   ['fast','เร็วสุด','หัวเรือเชิดขึ้น ท้ายเรือกดน้ำ',150,'water'],
   ['net','กระชอน','กระชอนตักปลาใกล้ตัว ทั้งในน้ำและบนบก',0,'lake'],
   ['rod','คันเบ็ด','คันกับรอกสปินนิ่ง ตอนกรอสาย มือหมุนจะหมุนและคันจะโค้ง',0,'lake']];
-const LURES=['popper','minnow','deep','grub','spoon','fly','jig','bug'],BAIT=['shiner','bminnow'],BOAT=['drift','cruise','fast'],GEAR=[...LURES,'net','rod'],SOLO=[...GEAR,...BAIT,'school','school2',...BOAT];
+const LURES=['popper','minnow','deep','grub','spoon','fly','jig','bug'],BAIT=['shiner','bminnow'],BOAT=['drift','cruise','fast'],GEAR=[...LURES,'net','rod'],WELL=['well','wellall','wellnone'],SOLO=[...WELL,...GEAR,...BAIT,'school','school2',...BOAT];
 const FISH={
   lb:{key:'largemouth_bass',move:'largemouth_bass',tab:'Largemouth',title:'Largemouth bass',bait:'minnow',likes:'minnow › popper › grub › spoon'},
   sb:{key:'smallmouth_bass',move:'largemouth_bass',tab:'Smallmouth',title:'Smallmouth bass',bait:'grub',likes:'grub › minnow › spoon › popper'},
@@ -93,8 +117,8 @@ const FISH={
     notes:{idle:'ลอยนิ่งข้างไม้หรือใต้ใบบัว ขยับแค่ครีบอก อยู่เป็นกลุ่มไม่เกิน 6 ตัว',burst:'ตอนโดนปลาใหญ่ไล่หรือตกใจหนี: หุบครีบแนบตัว สะบัดหางถี่'}},
   rt:{key:'rainbow_trout',move:'rainbow_trout',tab:'Rainbow trout',title:'Rainbow trout',bait:'fly',likes:'fly › spoon › minnow',
     notes:{swim:'ว่ายตลอดเวลาไม่หยุดนิ่ง สะบัดหางถี่และแคบกว่าปลาแบส ครีบหลังไม่พับ',turn:'งอทั้งตัวเข้าโค้ง ลำตัวเพรียวเลยเลี้ยวได้ลื่นกว่าแบส'}}};
-const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bg:'Bluegill',all:'เทียบ 4 ชนิด',bait:'ปลาเล็ก',boat:'เรือ',gear:'เหยื่อและอุปกรณ์'};
-const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,gear:GEAR};
+const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bg:'Bluegill',all:'เทียบ 4 ชนิด',bait:'ปลาเล็ก',boat:'เรือ',well:'ช่องเก็บปลา',gear:'เหยื่อและอุปกรณ์'};
+const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
 let tab='lb',sp=FISH.lb;
 
 // Molang, just the part the animations use, evaluated in degrees like the game.
@@ -138,6 +162,7 @@ const BLOCK=44,SPAN=BLOCK*24;
 const ENV={lake:{sky:0x2f8079,fog:[120,520],floor:tile(['#8f8a62','#857f59','#9a956c','#7a7550'],7),y:-34},
   surface:{sky:0xa9d3e6,fog:[260,900],floor:tile(['#2d7f86','#33888e','#2a767e','#3d959a'],5),y:-9},
   water:{sky:0xa9d3e6,fog:[420,1500],floor:tile(['#2d7f86','#33888e','#2a767e','#3d959a'],5),y:0},
+  well:{sky:0x2a8296,fog:[90,320],floor:tile(['#2d7f86','#33888e'],5),y:-60},
   shore:{sky:0xa9d3e6,fog:[260,900],floor:tile(['#6a9a3f','#5f8c38','#74a647','#55812f'],3),y:0}};
 const floorMat=new THREE.MeshLambertMaterial(),floor=new THREE.Mesh(new THREE.PlaneGeometry(SPAN,SPAN),floorMat);
 floor.rotation.x=-Math.PI/2;for(const e of Object.values(ENV))e.floor.repeat.set(6,6);scene.add(floor);
@@ -216,7 +241,7 @@ function pose(dt){
     r.holder.position.set(0,big?9+(k==='grub'?-12*(1-pull):k==='jig'?-7*(1-pull)+3:k==='bug'?-2:k==='minnow'||k==='deep'?6-(k==='deep'?15:9)*pull:k==='spoon'?4-6*(1-pull):k==='fly'?-4:6):4,big?0:-42)}
   rigs.net.holder.visible=now==='net';if(now==='net'){ctx['variable.dip']=Math.max(0,Math.sin(since*2.2));animate(rigs.net,{scoop:1},dt)}
   rigs.rod.holder.visible=now==='rod';if(now==='rod')animate(rigs.rod,since%5>2?{reel:1}:{},dt);
-  extras(now,dt);
+  extras(now,dt);swimWell(now,dt);
   const up=rigs['held_'+sp.key];for(const f of Object.values(FISH))rigs['held_'+f.key].holder.visible=now==='held'&&f===sp;
   if(now==='held'){ctx['variable.length']=48;animate(up,{[`animation.${sp.move}.held`]:1},dt);up.bones.grip.o.rotation.x=86*RAD;up.bones.bass_glove.o.rotation.set(.42,Math.PI,0);up.bones.bass_glove.o.scale.set(1.25,1.25,1.5)}
   heading=state[0]==='turn'?heading+turn*dt*1.1:heading*.94;fish.rotation.y=heading;
@@ -260,11 +285,50 @@ function crew(){
     const tx=new THREE.CanvasTexture(c);tx.magFilter=THREE.NearestFilter;const geo=new THREE.PlaneGeometry(w,l);geo.translate(0,-l/2,0);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.set(-Math.PI/2,0,ry);m.position.set(x,.4,z-20);tx.flipY=true;foam.add(m)}
 }
 
+// the live well: a lit tank behind a window in the hull, and up to five fish
+const tank=new THREE.Group(),STOCK=[['lb',51.2,.8,'2.11 กก.'],['rt',48.6,.8,'1.13 กก.'],['bg',24.1,.5,'0.31 กก.'],['sb',34.5,.6,'0.58 กก.'],['lb',29.8,.4,'0.39 กก.']];
+const NAME={lb:'Largemouth Bass',sb:'Smallmouth Bass',rt:'Rainbow Trout',bg:'Bluegill'};
+let kept=[0,1,2,3],at=0,gone='';
+const SPOT=[[-36,25,40],[-42,4,46],[-32,1,34],[-45,20,50],[-30,27,30]],HOME=[[-6,25,-26],[-20,20,24],[2,-1,30],[-8,6,-2],[4,2,-32]],swim=STOCK.map((_,i)=>({p:[...HOME[i]],yaw:0,out:0}));
+function fitOut(){
+  const L=190,H=84,D=78,cy=9,add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);tank.add(m);return m};
+  const wall=(w,h,top,low,seed)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),a=new THREE.Color(top),b=new THREE.Color(low);let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=Math.min(1,Math.max(0,y/h+(rnd()-.5)*.09)),ray=Math.max(0,Math.sin(x*.21+y*.05)+Math.sin(x*.083+2))*.09*(1-y/h);g.fillStyle='#'+a.clone().lerp(b,k).lerp(new THREE.Color('#e9ffff'),ray).getHexString();g.fillRect(x,y,1,1)}
+    const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;return new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide,fog:false})};
+  const side=wall(39,42,'#62bccb','#174f66',4),back=wall(95,42,'#7ed3dc','#1d6079',11),top=wall(39,95,'#c9f4f2','#9be0e4',5),low=wall(39,95,'#184d60','#123f51',8);
+  add(new THREE.BoxGeometry(D,H,L),[side,back,top,low,side,side],-D/2+26,cy,3);
+  const frame=new THREE.Shape(),hole=new THREE.Path(),w=L/2-7,h=H/2-3,n=7;frame.moveTo(-500,-400);frame.lineTo(500,-400);frame.lineTo(500,400);frame.lineTo(-500,400);
+  hole.moveTo(-w+n,-h);[[w-n,-h],[w-n,-h+n],[w,-h+n],[w,h-n],[w-n,h-n],[w-n,h],[-w+n,h],[-w+n,h-n],[-w,h-n],[-w,-h+n],[-w+n,-h+n]].forEach(q=>hole.lineTo(...q));frame.holes.push(hole);
+  const hull=tile(['#1d2024','#22262b','#191b1f','#2c3138'],13);hull.repeat.set(1/90,1/90);const f=add(new THREE.ExtrudeGeometry(frame,{depth:5,bevelEnabled:false}),[new THREE.MeshBasicMaterial({map:hull,fog:false}),new THREE.MeshBasicMaterial({color:0x8d979c,fog:false})],26,cy,3);f.rotation.y=Math.PI/2;
+  add(new THREE.BoxGeometry(5,5,12),new THREE.MeshBasicMaterial({color:0x23303a,fog:false}),-48,-24,70);add(new THREE.BoxGeometry(2,2,150),new THREE.MeshBasicMaterial({color:0xf4ffff,fog:false}),-50,46,3);
+  const P=new Float32Array(48*3),G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(P,3));tank.fizz=new THREE.Points(G,new THREE.PointsMaterial({color:0xe9ffff,size:1.5,transparent:true,opacity:.8}));tank.fizz.frustumCulled=false;tank.add(tank.fizz);
+}
+function swimWell(now,dt){
+  tank.visible=WELL.includes(now);if(!tank.visible)return;const all=now==='wellall',here=now==='wellnone'?[]:kept;
+  STOCK.forEach(([k,,len],i)=>{const r=rigs['w'+i],s=swim[i],f=FISH[k],mine=here.includes(i),front=!all&&here[at]===i;
+    if(!mine){s.out=Math.min(1,s.out+dt*1.6)}else s.out=Math.max(0,s.out-dt*1.6);r.holder.visible=s.out<1;if(!r.holder.visible)return;
+    const spot=(all?HOME:SPOT)[i],t=since*.28+i*1.7,sway=all?9:spot[2],to=front?[6,9+Math.sin(since*.9)*.7,Math.sin(since*.5)*1.6]:[spot[0],spot[1]+Math.sin(t*1.9)*2,(all?spot[2]:0)+Math.sin(t)*sway],was=s.p[2];
+    for(let j=0;j<3;j++)s.p[j]+=(to[j]-s.p[j])*Math.min(1,dt*(front?2.6:1.4));const v=(s.p[2]-was)/Math.max(dt,.001),want=front?Math.sin(since*.45)*.22:v>1.2?Math.PI:v<-1.2?0:s.yaw>1.5?Math.PI:0;s.yaw+=(want-s.yaw)*Math.min(1,dt*2.4);
+    r.holder.position.set(s.p[0],s.p[1]-8*len+s.out*s.out*60,s.p[2]);r.holder.scale.setScalar(len);r.holder.rotation.y=s.yaw;animate(r,{[`animation.${f.move}.${Math.abs(v)>4?'swim':'idle'}`]:1},dt,.5)});
+  const a=tank.fizz.geometry.attributes.position;for(let i=0;i<a.count;i++){const u=(since*(.32+.013*(i%7))+i*.137)%1;a.setXYZ(i,-46+u*10+Math.sin(i*5+since*3)*2.4,-22+u*68,68-u*16*(i%3)/2+Math.cos(i*3+since*2)*2.4)}a.needsUpdate=true;
+}
+function showWell(){
+  const now=state[0],here=now==='wellnone'?[]:kept,all=now==='wellall';at=Math.max(0,Math.min(at,here.length-1));const w=$('well'),f=STOCK[here[at]];w.dataset.now=now;w.classList.toggle('none',!here.length);w.classList.toggle('full',here.length>=5);
+  $('w-dots').replaceChildren(...STOCK.map((_,i)=>{const d=document.createElement('i');d.className=i<here.length?!all&&i===at?'at':'on':'';return d}));
+  $('w-name').textContent=!here.length?'ยังไม่มีปลา':all?`${here.length} จาก 5 ตัว`:NAME[f[0]];$('w-stat').textContent=gone||(!here.length?'ถือปลาแล้วแตะที่ช่อง หรือกดใส่ปลา':all?'น้ำหนักรวม '+here.reduce((n,i)=>n+parseFloat(STOCK[i][3]),0).toFixed(2)+' กก.':`${f[1].toFixed(1)} ซม.  ${f[3]}`);gone='';
+  goal.yaw=-90;goal.pitch=4;goal.dist=all||!here.length?136:Math.max(64,f[2]*118);
+}
+const step=n=>{at=(at+n+kept.length)%kept.length;showWell()},remove=msg=>{kept=kept.filter((_,i)=>i!==at);gone=msg;showWell()};
+$('w-prev').onclick=()=>step(-1);$('w-next').onclick=()=>step(1);$('w-take').onclick=()=>remove('หยิบขึ้นมาถือแล้ว');$('w-free').onclick=()=>remove('ปล่อยลงน้ำแล้ว');
+$('w-add').onclick=()=>{const i=STOCK.findIndex((_,k)=>!kept.includes(k)),none=state[0]==='wellnone';if(none)kept=[0];else if(i>=0){kept=[...kept,i];at=kept.length-1}pick(act(state[0]==='wellall'?'wellall':'well'))};
+$('w-shut').onclick=()=>$('w-lid').classList.add('shut');$('w-open').onclick=()=>$('w-lid').classList.remove('shut');
+
 const orbit={yaw:-62,pitch:9,dist:94},goal={...orbit};let fitted=1;
 function look(){
   for(const k in orbit)orbit[k]+=(goal[k]-orbit[k])*.16;
   const y=orbit.yaw*RAD,p=orbit.pitch*RAD,d=orbit.dist*fitted*(state[4]==='surface'?1.25:1);
-  const mid=state[0]==='held'?20:state[4]==='surface'?12:state[4]==='shore'?5:state[4]==='water'?10:8;
+  if(state[4]==='well'){scene.fog.near=d;scene.fog.far=d+(state[0]==='well'?92:190)}
+  const mid=state[4]==='well'?9-d*(innerHeight<560?.02:.05):state[0]==='held'?20:state[4]==='surface'?12:state[4]==='shore'?5:state[4]==='water'?10:8;
   cam.position.set(Math.sin(y)*Math.cos(p)*d*-1,Math.sin(p)*d+mid,-Math.cos(y)*Math.cos(p)*d+3);
   cam.position.y=Math.max(cam.position.y,floor.position.y+3);cam.lookAt(0,mid,3);
 }
@@ -273,13 +337,13 @@ const sizer=new ResizeObserver(size);sizer.observe($('stage'));size();
 
 const touch=new Map(),V=$('view');let gap=0;
 V.addEventListener('pointerdown',e=>{V.setPointerCapture(e.pointerId);touch.set(e.pointerId,[e.clientX,e.clientY]);gap=0});
-V.addEventListener('pointermove',e=>{const o=touch.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
+V.addEventListener('pointermove',e=>{const o=touch.get(e.pointerId);if(!o||tab==='well')return;const n=[e.clientX,e.clientY];
   if(touch.size===1){goal.yaw+=(n[0]-o[0])*.45;goal.pitch=Math.max(-55,Math.min(88,goal.pitch+(n[1]-o[1])*.4))}
   touch.set(e.pointerId,n);
   if(touch.size===2){const[a,b]=[...touch.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(gap/d);gap=d}});
 for(const k of['pointerup','pointercancel'])V.addEventListener(k,e=>{touch.delete(e.pointerId);gap=0});
 const near=t=>({all:165,boat:205,bait:94}[t]||94);
-const zoom=f=>goal.dist=Math.max(34,Math.min(420,goal.dist*f));
+const zoom=f=>{if(tab!=='well')goal.dist=Math.max(34,Math.min(420,goal.dist*f))};
 V.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
 const face=(yaw,pitch)=>{while(goal.yaw-yaw>180)yaw+=360;while(yaw-goal.yaw>180)yaw-=360;goal.yaw=yaw;goal.pitch=pitch;goal.dist=near(tab)};
 $('v-side').onclick=()=>face(-90,3);$('v-front').onclick=()=>{face(-16,6);goal.dist*=.85};$('v-top').onclick=()=>face(-90,86);
@@ -288,14 +352,15 @@ function pick(a){
   state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));
   const gear=SOLO.includes(a[0]),r=rigs[BOAT.includes(a[0])?'boat':a[0]==='school'?'bminnow':a[0]==='school2'?'shiner':gear?a[0]:sp.key];$('note').textContent=tab==='all'?'บนลงล่าง: Largemouth 1.0 บล็อก, Smallmouth 0.9, Rainbow trout 0.8, Bluegill 0.5 ขนาดใหญ่สุดของแต่ละชนิดตามสัดส่วนจริงในเกม':!gear&&sp.notes&&sp.notes[a[0]]||a[2];
   $('title').textContent=a[0]==='school'?'ฝูง minnow':a[0]==='school2'?'ฝูง golden shiner':gear?r&&r.title||a[1]:tab==='all'?'เทียบ 4 ชนิด':sp.title;$('spec').textContent=tab==='all'?'ลากเพื่อหมุน จีบนิ้วเพื่อซูม':r?r.spec:'';$('likes').textContent=gear||tab==='all'?'':'ชอบเหยื่อ '+sp.likes;
-  const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';
+  const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';floor.visible=a[4]!=='well';$('stage').classList.toggle('well',a[4]==='well');
+  if(a[4]==='well'){if(kept.length<1&&a[0]!=='wellnone')kept=[0,1,2,3];showWell()}
 }
 function open(t,first){
   const was=tab;tab=t;if(FISH[t]){sp=FISH[t];rigs.fish=rigs[sp.key]}
   document.querySelectorAll('#tabs button').forEach(b=>{const on=b.id==='tab-'+t;b.setAttribute('aria-selected',on);if(on)b.parentNode.scrollLeft=b.offsetLeft-b.parentNode.offsetLeft-60});
   $('acts').innerHTML=MENU[t].map(n=>`<button id="a-${n}" aria-pressed="false">${act(n)[1]}</button>`).join('');MENU[t].forEach(n=>$('a-'+n).onclick=()=>pick(act(n)));
-  if(near(t)!==near(was)){goal.dist=near(t);if(t==='boat')goal.pitch=22}
-  pick(act(first||(MENU[t].includes(state[0])?state[0]:t==='gear'?'spoon':t==='bait'?'school2':t==='boat'?'drift':'swim')));
+  if(t!=='well'&&(was==='well'||near(t)!==near(was))){goal.dist=near(t);if(t==='boat')goal.pitch=22}
+  pick(act(first||(MENU[t].includes(state[0])?state[0]:t==='gear'?'spoon':t==='bait'?'school2':t==='boat'?'drift':t==='well'?'well':'swim')));
 }
 $('tabs').innerHTML=Object.keys(TABS).map(t=>`<button id="tab-${t}" role="tab" aria-selected="false">${TABS[t]}</button>`).join('');
 Object.keys(TABS).forEach(t=>$('tab-'+t).onclick=()=>open(t));
@@ -312,18 +377,20 @@ Promise.all([every([...KEYS,'bass_lures','bass_rod','bass_net',...MORE],n=>json(
   const lg=geo[4],rg=geo[5],ng=geo[6];
   KEYS.forEach((k,i)=>{const t=[lbs,sbs,bgs,rts][i],hh=new THREE.Group();build(k,geo[i],'geometry.'+k,t,new THREE.Group(),fish);hh.position.set(0,18,-6);build('held_'+k,geo[i],`geometry.${k}_held`,t,hh,scene)});rigs.fish=rigs.largemouth_bass;
   LURES.forEach((k,i)=>{build(k,lg,'geometry.bass_lure_'+k,ls[i],new THREE.Group(),scene);rigs[k].bones.line.o.visible=false;rigs[k].title=act(k)[1]});
+  const cord=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,14),new THREE.MeshBasicMaterial({color:0xe4ece2}));cord.position.set(0,0,-10.2);rigs.spoon.holder.add(cord);
   const rh=new THREE.Group();rh.scale.setScalar(1.35);rh.position.set(0,-24*1.35+9,18);build('rod',rg,'geometry.bass_rod',rt,rh,scene);rigs.rod.title='Bass rod';
   const nh=new THREE.Group();nh.scale.setScalar(1.35);nh.position.set(0,-24*1.35+13,12);build('net',ng,'geometry.bass_net',nt,nh,scene);rigs.net.title='Hand net';
   const put=(n,i,holder=new THREE.Group())=>build(n,geo[7+i],'geometry.'+MORE[i],xt[i],holder,scene);
   put('shiner',0);put('bminnow',1);put('boat',2);rigs.shiner.title='Golden shiner';rigs.bminnow.title='Minnow';rigs.boat.title='Bass boat';
   SCHOOL.forEach((f,i)=>{['s','m'].forEach((n,k)=>{const h=new THREE.Group();h.scale.setScalar(.2+.03*(i%3));put(n+i,k,h)})});
+  fitOut();scene.add(tank);STOCK.forEach(([k],i)=>{const n=KEYS.indexOf(FISH[k].key);build('w'+i,geo[n],'geometry.'+KEYS[n],[lbs,sbs,bgs,rts][n],new THREE.Group(),tank)});
   crew();rigs.boat.bones.boat.o.add(person);rigs.boat.holder.add(foam);
   for(const[k,a]of moves.flatMap(m=>Object.entries(m.animations))){const o=anims[k]={},n=k.split('.').pop();anims[n]=anims[n]||o;for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
   open('lb','swim');
   $('msg').remove();let last=performance.now(),first=true;
   const frame=now=>{const dt=Math.min(.05,(now-last)/1e3);last=now;if(!paused||first)pose(paused?.3:slow?dt/4:dt);first=false;look();renderer.render(scene,cam)};
   renderer.setAnimationLoop(frame);
-  window.bass={pose,look,goal,orbit,pick:n=>{const[t,a]=n.includes('/')?n.split('/'):[GEAR.includes(n)?'gear':BOAT.includes(n)?'boat':[...BAIT,'school','school2'].includes(n)?'bait':MENU[tab].includes(n)?tab:'lb',n];open(t,a)},draw:()=>renderer.render(scene,cam),stop:()=>renderer.setAnimationLoop(null),reset:()=>{for(const r in rigs)rigs[r].play.clear();since=0;heading=0},rigs,build,animate,scene,cam,THREE,ctx,anims,renderer,fish};
+  window.bass={pose,look,goal,orbit,pick:n=>{const[t,a]=n.includes('/')?n.split('/'):[GEAR.includes(n)?'gear':BOAT.includes(n)?'boat':WELL.includes(n)?'well':[...BAIT,'school','school2'].includes(n)?'bait':MENU[tab].includes(n)?tab:'lb',n];open(t,a)},draw:()=>renderer.render(scene,cam),stop:()=>renderer.setAnimationLoop(null),reset:()=>{for(const r in rigs)rigs[r].play.clear();since=0;heading=0},rigs,build,animate,scene,cam,THREE,ctx,anims,renderer,fish};
 }).catch(e=>{$('msg').textContent='โหลดโมเดลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง';console.error(e)});
 }
 </script>

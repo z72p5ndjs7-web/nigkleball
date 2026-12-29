@@ -29,10 +29,10 @@ function follow(m, t, pace) {
 function go(m, t, ...goals) { m.goals = goals.filter(Boolean); m.late = t + 200; m.was = undefined; }
 
 /** The height in this water where the fish feels at home. */
-function level(kind, c, pads = false) {
+function level(kind, c, pads = false, trip = false) {
   const room = Math.max(0, c.depth - .6), x = Math.random(); let y;
   if (kind === 'lb') y = pads ? c.top - .7 - .5 * x : c.floor + .12 + room * .75 * x;
-  else if (kind === 'sb') y = c.floor + .12 + room * (Math.random() < .05 ? x : .35 * x * x);                                         // hugs the bottom, all but one trip in twenty
+  else if (kind === 'sb') y = c.floor + .12 + room * (trip && Math.random() < .05 ? x : .35 * x * x);                                         // hugs the bottom, all but one trip in twenty, and always where it rests
   else if (kind === 'bg') y = pads ? c.top - .6 - .5 * x : c.top - .6 - (.2 + .8 * x) * Math.min(room, BLUEGILL.deep);
   else y = c.top - .55 - x * Math.min(room, TROUT.deep - 1.2);
   return clamp(y, c.floor + .08, Math.max(c.floor + .08, c.top - .5));
@@ -43,7 +43,7 @@ function somewhere(m, around, reach, least = .12) {
   for (let i = 0; i < 9; i++) {
     const a = Math.random() * 6.283, r = reach * Math.sqrt(lerp(least, 1, Math.random())), x = around.x + Math.cos(a) * r, z = around.z + Math.sin(a) * r;
     const c = column(dim, { x, y: sea, z }) ?? column(dim, { x, y: around.y + .2, z }); if (!c) continue;
-    const p = { x, y: level(m.kind, c), z }; if (!waterBetween(dim, from, add(p, { x: 0, y: .2, z: 0 }))) continue;
+    const p = { x, y: level(m.kind, c, false, true), z }; if (!waterBetween(dim, from, add(p, { x: 0, y: .2, z: 0 }))) continue;
     const score = Math.random() + (m.kind === 'sb' ? c.depth * .5 : m.kind === 'rt' ? -3 * Math.max(0, c.depth - TROUT.deep) + .5 * Math.min(1, dist(p, from) / 3) : 0);
     if (score > top) { top = score; best = p; }
   }

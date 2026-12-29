@@ -34,8 +34,8 @@ def add_eye(m, bone, c, n, r, iris=(236, 206, 60)):
         d = np.hypot((P - c) @ fw, (P - c) @ up) / r; col = np.where((d < .55)[..., None], (12, 12, 12), solid(d.shape, iris))
         return rgba(np.where((d > .86)[..., None], (30, 30, 30), col), d < 1)
     m.plate(bone, c + n*.07, up, n, r*2.1, r*2.1, f, bone, px=16)
-def new(nose, tail, tail2, tex=64):
-    m = Model(128, tex, 9); m.bone('root', None, [0,0,0]); m.bone('lure', 'root', [0,0,0]); m.bone('tail', 'lure', tail); m.bone('tail2', 'tail', tail2)
+def new(nose, tail, tail2, tex=64, head=(0, 0, 0)):          # `head`: the point the body swings about
+    m = Model(128, tex, 9); m.bone('root', None, [0,0,0]); m.bone('heading', 'root', [0,0,0]); m.bone('lure', 'heading', list(head)); m.bone('tail', 'lure', tail); m.bone('tail2', 'tail', tail2)
     m.bone('line', 'root', [0,0,0])
     for n, up in (([1,0,0], [0,1,0]), ([0,1,0], [1,0,0])):
         m.plate('line', [0,0,-8], up, n, 16, .30, lambda P: rgba(solid(P.shape[:2], (228, 236, 226)), np.ones(P.shape[:2], bool)), px=.5, double=True)
@@ -171,7 +171,7 @@ def grub():
 
 def spoon():
     """A bent, dished leaf of hammered gold. The broad side faces sideways so the flash shows."""
-    m = new([0, 0, -2.9], [0, 0, 2.95], [0, 0, 4], 128); L = 5.7
+    m = new([0, 0, -2.9], [0, 0, 2.95], [0, 0, 4], 128, head=(0, 0, -3.0)); L = 5.7
     w = curve([(0,.20),(.5,.62),(1.5,1.0),(3.0,1.36),(4.2,1.36),(5.1,.92),(5.7,.22)])
     def leaf(t, v):                                  # v runs -1..1 across; S-bend along, dish across
         return np.array([.30*math.sin(t/L*2*math.pi) + .38*(1 - v*v)*float(w(t))/1.36, v*float(w(t)), t - L/2], float)
@@ -279,11 +279,13 @@ sin = lambda hz, amp, ph=0: f'math.sin(query.anim_time * {hz*360:g} - {ph}) * {a
 GO = 'variable.go'                                   # 0 resting, 1 being pulled
 ANIMS = {
   'animation.bass_lure.line': b(line={'rotation': ['variable.lp', 'variable.ly - query.body_y_rotation', 0], 'scale': [1, 1, 'variable.ll']}),
-  'animation.bass_lure.heading': b(lure={'rotation': [0, 'query.property(\'bass:yaw\') - query.body_y_rotation', 0], 'scale': [.6, .6, .6]}),
+  'animation.bass_lure.heading': b(heading={'rotation': [0, 'query.property(\'bass:yaw\') - query.body_y_rotation', 0], 'scale': [.6, .6, .6]}),
   'animation.bass_lure.popper': b(lure={'rotation': [f'-14 + {GO} * 20 + {sin(.7, 2.5)}', f'{sin(2.6, 16)} * {GO}', f'{sin(.5, 3)}'], 'position': [0, f'.5 + {sin(.6, .35)}', 0]}, tail=[f'8 - {GO} * 8', f'{sin(2.6, 14, 60)} * {GO}', 0]),
   'animation.bass_lure.minnow': b(lure=[f'-6 + {GO} * 16', f'{sin(5.5, 13)} * {GO}', f'{sin(5.5, 24, 60)} * {GO} + {sin(.6, 3)}'], tail=[0, f'{sin(5.5, 10, 90)} * {GO}', 0]),
   'animation.bass_lure.grub': b(lure=[f'14 - {GO} * 10', f'{sin(1.4, 5)} * {GO}', 0], tail=[0, f'{sin(4.2, 34)} * (0.2 + {GO} * 0.8)', 0], tail2=[0, f'{sin(4.2, 52, 80)} * (0.2 + {GO} * 0.8)', 0]),
-  'animation.bass_lure.spoon': b(lure=[f'10 - {GO} * 8', f'{sin(3.2, 20)} * {GO}', f'{sin(3.2, 48, 70)} * {GO} + {sin(.5, 6)}'], tail=[0, f'{sin(3.2, 22, 120)} * {GO}', f'{sin(3.2, 30, 20)} * {GO}']),
+  # the ring at the head stays on the line's axis and only trembles; the body leans out from it and swings round that axis
+  'animation.bass_lure.spoon': b(lure={'rotation': [f'10 + {GO} * 9 + {sin(6.4, 3)} * {GO}', f'{sin(3.2, 5, 40)} * {GO}', f'({sin(3.2, 78)} + {sin(.43, 75)}) * {GO} + {sin(.5, 6)}'],
+      'position': [f'{sin(3.2, .16, 90)} * {GO}', f'{sin(3.2, .16)} * {GO}', 0]}, tail=[f'{sin(6.4, 10, 60)} * {GO}', f'{sin(3.2, 22, 120)} * {GO}', f'{sin(3.2, 24, 20)} * {GO}']),
   'animation.bass_lure.deep': b(lure=[f'-4 + {GO} * 30', f'{sin(4.2, 11)} * {GO}', f'{sin(4.2, 20, 60)} * {GO} + {sin(.6, 3)}'], tail=[0, f'{sin(4.2, 9, 90)} * {GO}', 0]),
   'animation.bass_lure.jig': b(lure=[f'16 - {GO} * 22', f'{sin(1.8, 5)} * {GO}', 0], tail=[f'{sin(1.3, 9)}', f'{sin(2.2, 10)}', 0], tail2=[f'{sin(1.3, 14, 70)}', f'{sin(2.2, 16, 80)}', 0]),
   'animation.bass_lure.bug': b(lure={'rotation': [f'4 + {sin(.8, 4)} - {GO} * 12', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),

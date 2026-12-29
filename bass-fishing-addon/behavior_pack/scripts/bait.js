@@ -49,9 +49,10 @@ function shelter(s, t) {
       const c = column(s.dim, q); if (!c || c.depth < .8 || c.depth > K.most + 3) continue; const spot = { x: q.x, y: q.pads ? c.top - .75 : clamp(c.top - K.deep, c.floor + .3, c.top - .35), z: q.z };
       if (waterBetween(s.dim, s.at, spot)) { s.home = spot; s.out = false; break; }
     }
+    if (!s.home) s.seek = Math.min(s.seek, t + 200);
   }
   if (!s.home) return undefined;
-  if (s.out || dist(s.at, s.home) > 3.2) { s.out = false; if (waterBetween(s.dim, s.at, s.home)) return s.home; s.home = undefined; return undefined; }
+  if (s.out || dist(s.at, s.home) > 3.2) { s.out = false; if (waterBetween(s.dim, s.at, s.home)) return s.home; s.home = undefined; s.seek = t + 20; return undefined; }                   // something is in the way: look for another side of it
   s.out = true; for (let i = 0; i < 6; i++) {
     const a = Math.random() * 6.283, r = 1 + 1.4 * Math.random(), c = column(s.dim, { x: s.home.x + Math.cos(a) * r, y: s.home.y, z: s.home.z + Math.sin(a) * r }), q = c && { x: s.home.x + Math.cos(a) * r, y: clamp(s.home.y + Math.random() - .5, c.floor + .3, c.top - .3), z: s.home.z + Math.sin(a) * r };
     if (q && waterBetween(s.dim, s.at, q)) return q;
