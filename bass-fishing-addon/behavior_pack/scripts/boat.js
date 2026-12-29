@@ -1,4 +1,4 @@
-// The bass boat: three speeds at the wheel, and a deck to walk about and fish from while it drifts.
+// The bass boat: three speeds and an anchor at the wheel, and a deck to walk about and fish from while it drifts.
 // Entities cannot carry people who walk on them, so while nobody is driving the deck is made of unseen blocks
 // ("bass:deck") in the air just above the water. They follow the boat, and clear themselves away if it is gone.
 import { world, system, BlockPermutation, ButtonState, InputButton } from '@minecraft/server';
@@ -8,7 +8,7 @@ import { actionBar, add, alive, blockAt, flat, isWater, len, now, puff, quietly,
 const HELM = 'bass:helm', DECK = 'bass:deck', TYPE = 'bass:boat';
 /** @type {Map<string, any>} boat id -> how it is moving and who is on it */
 const boats = new Map();
-const NAMES = ['§bไหลๆ§r  ดับเครื่อง ลุกเดินและตกปลาได้', '§aขับช้า§r', '§cเร็วสุด§r'];
+const NAMES = ['§bไหลๆ§r  ดับเครื่อง ลุกเดินและตกปลาได้', '§aขับช้า§r', '§cเร็วสุด§r', '§eจอดนิ่ง§r  ทอดสมอแล้ว เรือไม่ไหล ลุกเดินและตกปลาได้'];
 
 // ------------------------------------------------------------------ where things are
 /** A spot on the boat: `right` and `ahead` of its middle, in blocks. */
@@ -59,9 +59,17 @@ export const underDeck = (dim, p) => laid.has(cellKey(dim, Math.floor(p.x), Math
 const PRESSED = new Map();                    // player id -> tick of the last change of speed
 function shift(player) {
   const boat = boatOf(player), b = boat && boats.get(boat.id); if (!b || crewOf(boat)[0]?.id !== player.id || now() - (PRESSED.get(player.id) ?? -99) < 5) return false;
-  PRESSED.set(player.id, now()); b.gear = (b.gear + 1) % 3; actionBar(player, `เรือ: ${NAMES[b.gear]}`); quietly(() => player.playSound('random.click', { volume: .6, pitch: .8 + b.gear * .3 })); return true;
+  PRESSED.set(player.id, now()); const drop = b.gear === 0 && !b.anchor; if (!drop) b.gear = (b.gear + 1) % 3;             // slow, flat out, drifting, at anchor, slow...
+  anchor(b, drop); actionBar(player, `เรือ: ${NAMES[drop ? 3 : b.gear]}`); if (drop) sound(b.dim, 'random.splash', boat.location, .5, .6); quietly(() => player.playSound('random.click', { volume: .6, pitch: .8 + b.gear * .3 })); return true;
 }
 world.afterEvents.playerButtonInput.subscribe(({ player, button, newButtonState }) => { if (button === InputButton.Jump && newButtonState === ButtonState.Pressed) shift(player); });
+/** Lets the anchor down or takes it up. The boat keeps it when nobody is aboard, and when the world is closed. */
+function anchor(b, down) { if (b.anchor === down) return; b.anchor = down; b.moor = undefined; quietly(() => b.boat.setDynamicProperty('bass:anchor', down || undefined)); }
+/** What the breeze does to it: nothing at anchor, where it is drawn back to its spot instead. */
+function adrift(b, t) {
+  if (!b.anchor) return wind(t); const p = b.boat.location; if (Math.abs(b.v) > .02) { b.moor = undefined; return { x: 0, z: 0 }; }
+  if (!b.moor || flat(sub(b.moor, p)) > 2) b.moor = { ...p }; return { x: clamp((b.moor.x - p.x) * .2, -.04, .04), z: clamp((b.moor.z - p.z) * .2, -.04, .04) };
+}
 /** Pushes the hull along without letting it climb the bank. */
 function move(b, vx, vz) {
   const { boat, dim } = b, p = boat.location, next = { x: p.x + vx * 2, y: b.top, z: p.z + vz * 2 };
@@ -77,7 +85,7 @@ function move(b, vx, vz) {
 function drive(b, player) {
   const { boat } = b, stick = quietly(() => player.inputInfo.getMovementVector()) ?? { x: 0, y: 0 }, t = now(), push = b.test ?? stick;
   const most = BOAT.speed[b.gear], want = b.gear === 0 ? 0 : push.y > .2 ? most : push.y < -.2 ? -BOAT.reverse : 0;
-  const rate = want > b.v ? BOAT.gain[b.gear] : b.gear === 0 || !want ? BOAT.glide : BOAT.brake; b.v += clamp(want - b.v, -rate, rate); if (!want && Math.abs(b.v) < .004) b.v = 0;
+  const rate = want > b.v ? BOAT.gain[b.gear] : b.gear === 0 || !want ? b.anchor ? BOAT.brake : BOAT.glide : BOAT.brake; b.v += clamp(want - b.v, -rate, rate); if (!want && Math.abs(b.v) < .004) b.v = 0;
   b.steer = lerp(b.steer, clamp(-push.x, -1, 1), .16);                         // the stick reads +1 to the left
   const bite = clamp(Math.abs(b.v) / .12, b.gear && push.y ? .3 : 0, 1), turn = b.steer * bite * lerp(BOAT.turn[0], BOAT.turn[1], clamp(b.v / BOAT.speed[2], 0, 1)) * Math.sign(b.v || 1), yaw = wrap(b.yaw + turn);
   let nudge = { x: 0, z: 0 }; const here = { ...boat.location, y: b.top };
@@ -86,7 +94,7 @@ function drive(b, player) {
     else for (const r of [.3, -.3]) { const q = onBoat(here, b.yaw, r, 0); if (fits(b.dim, q, yaw)) { b.yaw = yaw; nudge = { x: (q.x - here.x) * .3, z: (q.z - here.z) * .3 }; break; } }        // the stern would touch: ease off the bank first
   }
   boat.setRotation({ x: 0, y: b.yaw });
-  const a = b.yaw * Math.PI / 180, w = b.gear === 0 && Math.abs(b.v) < .05 ? wind(t) : { x: 0, z: 0 }; move(b, -Math.sin(a) * b.v + w.x + nudge.x, Math.cos(a) * b.v + w.z + nudge.z);
+  const a = b.yaw * Math.PI / 180, w = b.gear === 0 && Math.abs(b.v) < .05 ? adrift(b, t) : { x: 0, z: 0 }; move(b, -Math.sin(a) * b.v + w.x + nudge.x, Math.cos(a) * b.v + w.z + nudge.z);
   const speed = Math.abs(b.v);
   if (speed > .1 && t % (speed > .4 ? 2 : 5) === 0) for (const side of speed > .4 ? [-1, 1] : [t % 10 ? -.4 : .4]) puff(b.dim, 'bass:wake', onBoat({ ...boat.location, y: b.top }, b.yaw, side * .8, -3.1));
   if (b.gear && t % 12 === 0) sound(b.dim, 'minecart.base', boat.location, .18 + speed * .4, .55 + speed * 1.1);
@@ -100,7 +108,7 @@ function drift(b, crew) {
   const t = now(), on = standing(b); b.gear = 0; b.steer = lerp(b.steer, 0, .1); b.v = Math.max(0, b.v - .03);
   // It only drifts while everyone aboard stands still, so walking about never fights the moving deck.
   const walking = on.some(q => { const s = quietly(() => q.inputInfo.getMovementVector()); return s && Math.hypot(s.x, s.y) > .05 || !q.isOnGround; }); if (walking) b.calm = t + 15;
-  const a = b.yaw * Math.PI / 180, w = t < b.calm ? { x: 0, z: 0 } : wind(t), from = b.boat.location; b.go = lerp(b.go, t < b.calm ? 0 : 1, .1);
+  const a = b.yaw * Math.PI / 180, w = t < b.calm && !b.anchor ? { x: 0, z: 0 } : adrift(b, t), from = b.boat.location; b.go = b.anchor ? 1 : lerp(b.go, t < b.calm ? 0 : 1, .1);
   move(b, -Math.sin(a) * b.v + w.x * b.go, Math.cos(a) * b.v + w.z * b.go);
   for (const id of b.spots.keys()) if (!on.some(q => q.id === id)) b.spots.delete(id);
   for (const q of on) {
@@ -116,7 +124,7 @@ function drift(b, crew) {
 function board(player, boat) {
   const b = boats.get(boat.id), ride = boat.getComponent('minecraft:rideable'); if (!b || boatOf(player)) return;
   if (!quietly(() => ride.addRider(player))) return actionBar(player, '§eเรือเต็มแล้ว');
-  if (crewOf(boat)[0]?.id === player.id) { b.gear = 1; b.boarded = now(); actionBar(player, '§aดันไปข้างหน้าเพื่อขับ§r  §eกระโดด§r = เปลี่ยนความเร็ว  §eย่อตัว§r = ลุกเดินบนเรือ'); }
+  if (crewOf(boat)[0]?.id === player.id) { b.gear = b.anchor ? 0 : 1; b.boarded = now(); actionBar(player, b.anchor ? '§eเรือจอดอยู่§r  กระโดดเพื่อถอนสมอและออกเรือ' : '§aดันไปข้างหน้าเพื่อขับ§r  §eกระโดด§r = เปลี่ยนความเร็ว  §eย่อตัว§r = ลุกเดินบนเรือ'); }
 }
 world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => { if (target?.typeId === HELM) { const boat = quietly(() => target.getComponent('minecraft:riding')?.entityRidingOn); if (boat) board(player, boat); } });
 // The helm also reports being tapped, without saying by whom: take whoever is looking at it from closest by.
@@ -149,7 +157,7 @@ export function useBoat(player) {
 
 // ------------------------------------------------------------------ every tick
 function meet(boat, yaw = boat.getRotation().y) {
-  const b = { id: boat.id, boat, dim: boat.dimension, yaw, top: boat.location.y, v: 0, steer: 0, gear: 0, go: 0, calm: now() + 20, boarded: 0, cells: new Map(), spots: new Map(), crew: new Set(), seen: now() }; boats.set(boat.id, b); return b;
+  const b = { id: boat.id, boat, dim: boat.dimension, yaw, top: boat.location.y, v: 0, steer: 0, gear: 0, go: 0, anchor: !!boat.getDynamicProperty('bass:anchor'), moor: undefined, calm: now() + 20, boarded: 0, cells: new Map(), spots: new Map(), crew: new Set(), seen: now() }; boats.set(boat.id, b); return b;
 }
 function tend(b) {
   const { boat } = b, t = now(), p = boat.location;
