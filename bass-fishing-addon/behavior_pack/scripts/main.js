@@ -223,7 +223,7 @@ function fight(s) {
   }
 }
 const splash = (s, p) => { puff(s.dim, 'bass:splash', { ...p, y: p.y + .4 }); sound(s.dim, 'random.splash', p, .8, .9); };
-function land(s) { s.phase = 'land'; s.at = now(); setState(s.fish, JUMP); splash(s, s.fish.location); actionBar(s.player, ''); }
+function land(s) { s.phase = 'land'; s.at = now(); setState(s.fish, JUMP); splash(s, s.fish.location); actionBar(s.player, '§r'); }            // an empty text would leave the line gauge standing
 function landing(s) {                         // the fish swings up to your hand
   const f = s.fish, player = s.player, hand = add(player.getHeadLocation(), player.getViewDirection(), 1), to = sub(hand, f.location), t = now() - s.at;
   if (t < 12 && len(to) > .7) { steer(f, unit(to, Math.min(len(to), Math.max(.45, len(to) / (12 - t)))), to, 40); return carry(s); }

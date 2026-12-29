@@ -30,7 +30,8 @@ export function stow(player, fish) {
 export function showCatch(player, fish) {
   const kind = SPECIES[fish.kind], best = Number(player.getDynamicProperty(kind.best) ?? 0), record = fish.cm > best;
   if (record) player.setDynamicProperty(kind.best, fish.cm);
-  player.onScreenDisplay.setTitle('§f' + kind.name, { fadeInDuration: 4, stayDuration: 60, fadeOutDuration: 12, subtitle: `§f${kind.sizes[sizeOf(fish.kind, fish.cm)].name}  §e${fish.cm.toFixed(2)} ซม. §f${weigh(fish)}${record && best ? '  §6สถิติใหม่!' : ''}` });
+  // in the chat corner, top left: a title would lie right across the fish in hand
+  player.sendMessage(`§f${kind.name}  §7${kind.sizes[sizeOf(fish.kind, fish.cm)].name}  §e${fish.cm.toFixed(1)} ซม.  §f${weigh(fish)}${record && best ? '  §6สถิติใหม่!' : ''}`);
   quietly(() => player.playSound(record ? 'random.levelup' : 'random.orb'));
 }
 
