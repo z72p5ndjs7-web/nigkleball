@@ -5,7 +5,7 @@ Plan coordinates: x to the right, z down the picture, 640 by 720. In the world t
 because that is how the spruce country and the ordinary country meet there (world seed 8).
 Writes data.js for the builder pack and design.png, a picture of the result.
 """
-import json, math, os, random, sys
+import collections, json, math, os, random, sys
 import numpy as np
 os.chdir(os.path.dirname(os.path.abspath(__file__))); src = open('plan.py').read()
 exec(compile(src[:src.index("img=Image.fromarray(col.clip")], 'plan.py', 'exec'))                    # the shapes, shared with the picture
@@ -164,12 +164,12 @@ gx, gz = 341, 541
 for s in (-4, 4): fill(gx + s, G_(gx + s, gz), gz, gx + s, SEA + 8, gz, 'stripped_mangrove_log', **UP)
 fill(gx - 5, SEA + 6, gz, gx + 5, SEA + 6, gz, 'mangrove_planks'); fill(gx - 6, SEA + 9, gz, gx + 6, SEA + 9, gz, 'mangrove_planks'); fill(gx - 7, SEA + 10, gz, gx + 7, SEA + 10, gz, 'blackstone_slab', **{'minecraft:vertical_half': 'bottom'}); one(gx, SEA + 7, gz, 'mangrove_planks'); one(gx, SEA + 8, gz, 'mangrove_planks')
 # drowned timber: a few dead trunks standing, one lying on the bottom
-TIMBER = [(170,450),(215,470),(200,540),(255,650),(380,655),(505,560),(430,490),(330,450),(255,530),(345,575),(130,560),(300,590),(420,540),(480,640),(520,482),(486,306),(330,72)]; stumps = 0
+TIMBER = [(170,450),(215,470),(200,540),(255,650),(380,655),(505,560),(430,490),(330,450),(255,530),(345,575),(130,560),(300,590),(420,540),(480,640),(520,482),(486,306),(330,72)]; stumps = 0; trunks = []
 for x, z in TIMBER:
     for _ in range(random.randint(3, 5)):
         a, b = x + random.randint(-5, 5), z + random.randint(-5, 5); wl = int(wet[b, a])
         if not wl or taken[b, a] or chute[b, a]: continue
-        g = G_(a, b); t = min(wl + random.choice((-3, -1, 1, 2, 3)), g + 15); t = max(t, g + 2); fill(a, g, b, a, t, b, random.choice(('spruce_log', 'dark_oak_log', 'stripped_spruce_log', 'oak_log')), **UP); stumps += 1
+        g = G_(a, b); t = min(wl + random.choice((-3, -1, 1, 2, 3)), g + 15); t = max(t, g + 2); fill(a, g, b, a, t, b, random.choice(('spruce_log', 'dark_oak_log', 'stripped_spruce_log', 'oak_log')), **UP); stumps += 1; trunks.append((a, b))
         if t - g > 5 and random.random() < .6: dx, dz = random.choice(((1,0),(-1,0),(0,1),(0,-1))); hy = t - random.randint(2, 4); wood = 'spruce_log'; (one(a + dx, hy, b + dz, wood, **ACROSS(dx)) if hy > G_(a + dx, b + dz) else None)
     a, b = x + random.randint(-3, 3), z + random.randint(-3, 3); dx, dz = random.choice(((1, 0), (0, 1))); n = random.randint(4, 7); hs = [G_(a + dx*i, b + dz*i) for i in range(n)]
     if all(wet[b + dz*i, a + dx*i] > max(hs) + 1 for i in range(n)): fill(a, max(hs) + 1, b, a + dx*(n - 1), max(hs) + 1, b + dz*(n - 1), 'spruce_log', **ACROSS(dx))
@@ -185,6 +185,49 @@ def weed(a, b):
 for x, z, n in ((150,462,110),(500,620,150),(215,655,120),(390,470,60),(272,52,60),(350,665,90),(110,520,60),(300,440,60)):
     for _ in range(n): weed(x + random.gauss(0, 8), z + random.gauss(0, 6))
 for z, x in np.argwhere((wet > 0) & (wet - hgt <= 5) & (r1 < .035)): weed(x, z)
+# Zones along the shores of the big lake and its islands: pads, a meadow of seagrass, both together, and open bank in between.
+pick = random.Random(23); room = np.where(wet > 0, wet - hgt, 0); shore = reach(wet == 0, 16); clump = noise(5, 1) + .5; clump2 = noise(4, 1) + .5
+built = np.zeros((H, W), bool)                       # piers and moored boats keep a way out to open water
+for x0, y0, z0, x1, y1, z1, block, _ in ops:
+    if 'planks' in block and y0 == SEA + 1: built[max(Z1 - z1, 0):Z1 - z0 + 1, max(X1 - x1, 0):X1 - x0 + 1] = True
+for bx_, _, bz_, _ in boats_: built[int(Z1 - bz_) - 2:int(Z1 - bz_) + 4, int(X1 - bx_) - 2:int(X1 - bx_) + 4] = True
+clear = reach(built, 12) < 5; mouths = reach(rv & ~big, 24) < 12; mouths |= reach(lone, 24) < 7
+old = {(X1 - w[0], Z1 - w[2]): w for w in weeds}; plants = {}
+def tall(x, z, y): plants[(x, z, 'g')] = [wx_(x), y, wz_(z), 2, 'seagrass']
+def bottom(x, z, kelp, high=.7):
+    g, r = G_(x, z), int(room[z, x])
+    if r >= 4 and pick.random() < kelp: plants[(x, z, 'g')] = [wx_(x), g + 1, wz_(z), max(2, min(r - 1, round(r*high*pick.uniform(.6, 1.25)))), 'kelp']
+    elif r >= 3 and pick.random() < .45: tall(x, z, g + 1)
+    else: plants[(x, z, 'g')] = [wx_(x), g + 1, wz_(z), 1, 'seagrass']
+around = []; kinds = ['pads', 'grass', 'both', 'grass', 'pads', 'both']; k = 0
+while len(around) < 1300: around += [kinds[k % 6]]*pick.randint(34, 58) + ['open']*pick.randint(14, 26); k += 1
+turn = np.arctan2(yy - 545, xx - 300); coast = np.zeros(1441); step_ = 2*np.pi/1440                # blocks walked along the shore, by direction from the middle
+for i in range(1440):
+    a, r = -np.pi + i*step_, 40.
+    while lake[int(545 + np.sin(a)*r), int(300 + np.cos(a)*r)] < 1: r += 1
+    coast[i + 1] = coast[i] + r*step_*1.05
+at_ = coast[((turn + np.pi)/step_).astype(int).clip(0, 1440)].astype(int); zones = collections.Counter()
+for z, x in np.argwhere(big & (wet > 0) & ~taken & ~mouths & (shore < 15) & (room <= 8)):
+    kind = around[min(int(at_[z, x] + 5*(clump2[z, x] - .5)), len(around) - 1)]; q, r = shore[z, x], room[z, x]
+    if kind == 'open': continue
+    pads = {'pads': 1, 'both': .7, 'grass': 0}[kind]*(clump[z, x] > .38)*(.62 if q < 9 else .3)*(r <= 6)*(q < 12)*(not clear[z, x])
+    grass = {'pads': .22, 'both': .5, 'grass': .72}[kind]*(1.2 if clump2[z, x] > .5 else .6)
+    if pick.random() < pads: plants[(x, z, 'p')] = [wx_(x), int(wet[z, x]) + 1, wz_(z), 1, 'waterlily']; zones['pads'] += 1
+    if pick.random() < grass: bottom(x, z, .10 if kind != 'pads' else 0, .6); zones['grass'] += 1
+# Round every standing trunk a thicket of kelp and seagrass, with open water right against the wood for the fish to hang in.
+beside = {(a + i, b + j) for a, b in trunks for i, j in ((0,0),(1,0),(-1,0),(0,1),(0,-1))}; jungle = 0
+for a, b in trunks:
+    for i in range(-7, 8):
+        for j in range(-7, 8):
+            x, z, q = a + i, b + j, math.hypot(i, j)
+            if q > 7.5 or not wet[z, x] or taken[z, x] or chute[z, x] or (x, z, 'g') in plants or pick.random() > (.85 if q < 4.5 else .5): continue
+            if (x, z) in beside: plants[(x, z, 'g')] = [wx_(x), G_(x, z) + 1, wz_(z), 1, 'seagrass']
+            else: bottom(x, z, .5 if q < 5.5 else .3, .72)
+            jungle += 1
+for (a, b), w in old.items():
+    if (a, b, 'p' if w[4] == 'waterlily' else 'g') not in plants and not ((a, b) in beside and w[4] == 'kelp') and not (w[4] == 'waterlily' and clear[b, a]): plants[(a, b, 'p' if w[4] == 'waterlily' else 'g')] = w
+for a, b in trunks: plants.pop((a, b, 'g'), None); plants.pop((a, b, 'p'), None)
+weeds = list(plants.values()); print('shore', dict(zones), 'round the trunks', jungle, 'all', dict(collections.Counter(w[4] for w in weeds)), 'zones', k)
 # trees
 trees = []
 free = lambda x, z: 2 < x < W - 3 and 2 < z < H - 3 and wet[z-1:z+2, x-1:x+2].max() == 0 and not taken[z, x] and min(dr[z, x], ds[z, x]) > 3 and top[z, x] in (0, 6, 7)
@@ -216,7 +259,7 @@ with open(os.path.join(OUT, 'data.js'), 'w') as f:
 rgb = np.array([(120,165,84),(214,200,150),(140,136,130),(120,88,60),(120,120,122),(140,140,142),(104,78,48),(110,84,58),(156,162,176),(118,118,118),(104,120,96)])[top]*(1 + (hgt - 65)[..., None]*.022); sea = np.stack([np.interp(wet - hgt, [1, 4, 10, 20], v) for v in ([110, 72, 46, 26], [190, 146, 104, 66], [214, 196, 158, 118])], -1)
 rgb = np.where((wet > 0)[..., None], sea, rgb); rgb = np.where(chute[..., None], (235, 245, 250), rgb); im = Image.fromarray(rgb.clip(0, 255).astype('uint8')); dd = ImageDraw.Draw(im)
 for x, y, z, k in trees: a, b = X1 - x, Z1 - z; dd.ellipse([a-2, b-2, a+2, b+2], fill={'spruce': (38,84,56), 'pine': (48,96,62), 'big': (26,66,44), 'oak': (60,116,44), 'birch': (110,150,70), 'fancy': (50,104,40)}[k])
-for x, y, z, n, k in weeds: im.putpixel((X1 - x, Z1 - z), (70, 150, 80))
+for x, y, z, n, k in sorted(weeds, key=lambda w: w[4] == 'waterlily'): im.putpixel((X1 - x, Z1 - z), {'waterlily': (70, 190, 60), 'kelp': (34, 84, 40)}.get(k, (84, 160, 120)))
 for o in ops:
     if o[6] != 'air' and o[6] != 'cobblestone': dd.rectangle([X1 - o[3], Z1 - o[5], X1 - o[0], Z1 - o[2]], fill=(196, 60, 40) if 'mangrove' in o[6] else (92, 62, 36) if 'log' in o[6] else (170, 122, 70))
 im.resize((W*2, H*2), 0).save(os.path.join(OUT, 'design.png')); print('trees', len(trees), 'weeds', len(weeds), 'ops', len(ops), 'timber', stumps, 'deepest', int((wet - hgt)[big & (wet > 0)].max()), 'highest', hgt.max(), 'boats', len(boats_), 'spawn', spawn, 'KB', os.path.getsize(os.path.join(OUT, 'data.js'))//1024)

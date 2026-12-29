@@ -12,7 +12,7 @@ while time.time() - t0 < 105 and q.poll() is None and not any('[R] DONE' in l fo
 open(p, 'w').write(old); q.stdin.write('stop\n'); q.stdin.flush(); q.wait(30)
 for l in out:
     if 'ERROR' in l or 'CRASH' in l: print(l[:220])
-ids = {}; W, H = 672, 752; A = np.zeros((H, W, 4), int); got = np.zeros((H, W), bool); mobs = collections.Counter()
+ids = {}; W, H = 672, 752; A = np.zeros((H, W, 5), int); got = np.zeros((H, W), bool); mobs = collections.Counter()
 for l in out:
     m = re.search(r'\[R\] (ID|AT|MOB) (.*)', l)
     if not m: continue
@@ -31,11 +31,13 @@ def col(n):
     return (112,160,78) if n != 'bass:deck' else (60,120,190)
 C = np.array([col(ids.get(i, 'none')) for i in range(max(ids) + 1)], float)[A[..., 0]]; y, wet, fall = A[..., 1], A[..., 2], A[..., 3]
 sh = np.clip((np.roll(y, 1, 0) - y)*-.07 + (np.roll(y, 1, 1) - y)*-.04, -.3, .3); C *= (1 + sh + (y - 66)*.006)[..., None]; sea = np.stack([np.interp(wet, [1, 3, 8, 20], v) for v in ([112, 78, 44, 22], [186, 150, 102, 60], [214, 198, 156, 112])], -1); lily = np.array(['waterlily' in ids.get(i, '') for i in range(max(ids) + 1)])[A[..., 0]]
-C = np.where((wet > 0)[..., None] & ~lily[..., None], sea, C); C = np.where(((fall > 0) & (wet > 0))[..., None], (226, 240, 248), C); im = Image.fromarray(C.clip(0, 255).astype('uint8')[::-1, ::-1]).resize((W*2, H*2), 0); im.save(pic)
+C = np.where((wet > 0)[..., None] & ~lily[..., None], sea, C); C = np.where(((fall > 0) & (wet > 0))[..., None], (226, 240, 248), C); g_ = A[..., 4]; C = np.where(((g_ % 1000 >= 100) & (wet > 0))[..., None], C*.6 + np.array((84, 160, 120))*.4, C); C = np.where(((g_ % 100 > 0) & (wet > 0))[..., None], (40, 92, 56), C); C = np.where((g_ >= 1000)[..., None], (84, 190, 62), C); im = Image.fromarray(C.clip(0, 255).astype('uint8')[::-1, ::-1]).resize((W*2, H*2), 0); im.save(pic)
 # against the design (data.js)
+print('in the water: kelp columns', int((g_ % 100 > 0).sum()), 'blocks', int((g_ % 100).sum()), 'tallest', int((g_ % 100).max()), '; seagrass columns', int((g_ % 1000 >= 100).sum()), '; lily pads', int((g_ >= 1000).sum()))
 src = open(f'{here}/builder/scripts/data.js').read(); g = lambda n: json.loads(re.search(rf'export const {n} = (.*);\n', src)[1]); wl = np.array([[ord(c) - 32 for c in r] for r in g('WET')]); wl = np.where(wl > 0, wl - 8 + 36, 0); run = np.array([[ord(c) != 48 for c in r] for r in g('RUN')]); own = np.array([[ord(c) - 48 for c in r] for r in g('OWN')]); hg = np.array([[ord(c) - 40 + 36 for c in r] for r in g('HGT')])
 B = A[16:16 + 720, 16:16 + 640]; still = (wl > 0) & ~run; built = np.zeros_like(run)
 for o in g('OPS'):
     if o[6] != 'air': built[max(o[2] + 2804, 0):o[5] + 2805, max(o[0] + 1248, 0):o[3] + 1249] = True
 s2 = still & ~built; print('still water at the right height', round((B[..., 1][s2] == wl[s2]).mean()*100, 2), '%, wet', round((B[..., 2][s2] > 0).mean()*100, 2), '%, depth right', round((np.abs(B[..., 2] - (wl - hg))[s2] <= 1).mean()*100, 1), '%, deepest', B[..., 2][still].max())
 c = run & ~built; print('chutes wet', round((B[..., 2][c] > 0).mean()*100, 1), '%, running', round((B[..., 3][c] > 0).mean()*100, 1), '%'); land = (wl == 0) & (own >= 32) & ~built; print('water on dry land: columns', int(((B[..., 2] > 0) & land).sum()), 'of', int(land.sum()))
+plan = collections.Counter(w[4] for w in g('WEEDS')); print('planned', dict(plan))
