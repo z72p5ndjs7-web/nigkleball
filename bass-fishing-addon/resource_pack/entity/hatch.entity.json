@@ -1,0 +1,2 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:hatch","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/bass_boat"},"geometry":{"default":"geometry.bass_nothing"},"render_controllers":[
+"controller.render.bass"]}}}

@@ -1,3 +1,5 @@
 {"format_version":"1.8.0","render_controllers":{
 "controller.render.bass":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"]},
+"controller.render.bass_lit":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"],"ignore_lighting":true},
+"controller.render.bass_deep":{"geometry":"Geometry.default","materials":[{"*":"Material.default"}],"textures":["Texture.default"],"ignore_lighting":true,"overlay_color":{"r":"0.16","g":"0.5","b":"0.6","a":"math.clamp((3 - variable.z) * 0.035, 0, 0.45)"}},
 "controller.render.bass_lure":{"arrays":{"geometries":{"Array.shape":["Geometry.popper","Geometry.minnow","Geometry.grub","Geometry.spoon","Geometry.fly","Geometry.deep","Geometry.jig","Geometry.bug"]},"textures":{"Array.skin":["Texture.popper","Texture.minnow","Texture.grub","Texture.spoon","Texture.fly","Texture.deep","Texture.jig","Texture.bug"]}},"geometry":"Array.shape[query.property('bass:kind')]","materials":[{"*":"Material.default"}],"textures":["Array.skin[query.property('bass:kind')]"]}}}

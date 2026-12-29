@@ -4,10 +4,11 @@ import glob, json, os, re, sys
 from plates import ROOT, RP
 from PIL import Image
 BP = os.path.join(ROOT, 'behavior_pack'); bad = []; J = lambda p: json.load(open(p)); every = lambda *a: sorted(glob.glob(os.path.join(*a), recursive=True))
+code_of = lambda f: open(os.path.join(BP, 'scripts', f)).read()
 def need(ok, *msg):
     if not ok: bad.append(' '.join(map(str, msg)))
 
-SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout', 'bluegill', 'golden_shiner', 'baitfish_minnow') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('bass_boat',)}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug')}}
+SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout', 'bluegill', 'golden_shiner', 'baitfish_minnow') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_well': 'bass_well', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('bass_boat',)}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug')}}
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; cubes = 0
 for n, g in geos.items():
     if not SKIN[n]: continue
@@ -24,8 +25,8 @@ anims = {k: v for p in every(RP, 'animations/*.json') for k, v in J(p)['animatio
 ctrl = {k: v for p in every(RP, 'animation_controllers/*.json') for k, v in J(p)['animation_controllers'].items()}; rend = {k: v for p in every(RP, 'render_controllers/*.json') for k, v in J(p)['render_controllers'].items()}
 props = {p for f in every(BP, 'entities/*.json') for p in J(f)['minecraft:entity']['description'].get('properties', {})}
 
-QUERIES = set('anim_time body_y_rotation ground_speed vertical_speed yaw_speed is_in_water main_hand_item_use_duration is_item_name_any item_slot_to_bone_name property'.split())
-MATHS = set('abs atan2 clamp cos lerp lerprotate max min sin'.split())
+QUERIES = set('anim_time body_y_rotation ground_speed vertical_speed yaw_speed is_in_water main_hand_item_use_duration is_item_name_any life_time item_slot_to_bone_name property'.split())
+MATHS = set('abs atan2 clamp cos lerp lerprotate max min mod sin'.split())
 def molang(s, where, known):
     if not isinstance(s, str): return
     need(s.count('(') == s.count(')'), where, 'brackets', s)
@@ -63,6 +64,8 @@ for p in every(RP, 'entity/*.json') + every(RP, 'attachables/*.json'):
         walk(anims[a], lambda s: molang(s, f'{who} {a}', known))
 print('unused animations:', sorted(set(anims) - used - {'animation.largemouth_bass.player_lift'}) or 'none')
 
+ui = J(f'{RP}/ui/server_form.json'); refs = set(re.findall(r'server_form\.(\w+)', json.dumps(ui))); need(all(any(k.split('@')[0] == r for k in ui) for r in refs), 'form pieces', refs)
+need("'bass_well:'" in code_of('livewell.js') and 'bass_well:' in json.dumps(ui), 'the live well form and its script use different marks')
 ids = {J(p)['minecraft:item']['description']['identifier']: J(p)['minecraft:item']['components'] for p in every(BP, 'items/*.json')}; tex = J(f'{RP}/textures/item_texture.json')['texture_data']; lang = open(f'{RP}/texts/en_US.lang').read()
 for i, c in ids.items(): need(c['minecraft:icon'] in tex, i, 'icon'); need(f"\n{c['minecraft:display_name']['value']}=" in '\n' + lang, i, 'name')
 for t in tex.values(): need(os.path.exists(f"{RP}/{t['textures']}.png"), t)

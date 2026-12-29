@@ -92,6 +92,10 @@ for K, F in BIG.items():
 bp('loot_tables/entities/largemouth_bass.json', {'pools': [{'rolls': 1, 'entries': [{'type': 'item', 'name': 'minecraft:cod', 'weight': 1}]}]})
 write_json('render_controllers/bass.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {
     'controller.render.bass': {'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': ['Texture.default']},
+    'controller.render.bass_lit': {'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': ['Texture.default'], 'ignore_lighting': True},
+    # fish further back in the live well take on the colour of the water
+    'controller.render.bass_deep': {'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': ['Texture.default'], 'ignore_lighting': True,
+        'overlay_color': {'r': '0.16', 'g': '0.5', 'b': '0.6', 'a': 'math.clamp((3 - variable.z) * 0.035, 0, 0.45)'}},
     'controller.render.bass_lure': {'arrays': {'geometries': {'Array.shape': [f'Geometry.{k}' for k in KINDS]}, 'textures': {'Array.skin': [f'Texture.{k}' for k in KINDS]}},
         'geometry': f"Array.shape[{P % 'kind'}]", 'materials': [{'*': 'Material.default'}], 'textures': [f"Array.skin[{P % 'kind'}]"]}}})
 
@@ -154,6 +158,31 @@ nothing = {'description': {'identifier': 'geometry.bass_nothing', 'texture_width
 write_json('models/entity/bass_nothing.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': [nothing]})
 write_json('entity/helm.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'bass:helm', 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': 'textures/entity/bass_boat'},
     'geometry': {'default': 'geometry.bass_nothing'}, 'render_controllers': ['controller.render.bass']}}})
+
+# ---------------------------------------------------------------- the live well: its lid on the deck, the tank the camera looks into, and the fish shown in it
+SHOW = {k: v for k, v in STILL.items() if k != 'minecraft:persistent'}
+bp('entities/hatch.json', {'format_version': '1.21.100', 'minecraft:entity': {'description': {'identifier': 'bass:hatch', 'is_spawnable': False, 'is_summonable': True},
+    'components': {'minecraft:type_family': {'family': ['bass_helm', 'inanimate']}, 'minecraft:collision_box': {'width': .75, 'height': .22}, **SHOW,
+        'minecraft:interact': {'interactions': [{'interact_text': 'action.interact.bass_well', 'swing': True, 'cooldown': .3, 'on_interact': {'filters': {'test': 'is_family', 'subject': 'other', 'value': 'player'}, 'event': 'bass:taken', 'target': 'self'}}]}},
+    'events': {'bass:taken': {}}}})
+write_json('entity/hatch.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'bass:hatch', 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': 'textures/entity/bass_boat'},
+    'geometry': {'default': 'geometry.bass_nothing'}, 'render_controllers': ['controller.render.bass']}}})
+def show(ident, props): bp(f"entities/{ident.split(':')[1]}.json", {'format_version': '1.21.100', 'minecraft:entity': {'description': {'identifier': ident, 'is_spawnable': False, 'is_summonable': True, **({'properties': props} if props else {})},
+    'components': {'minecraft:type_family': {'family': ['bass_show', 'inanimate']}, 'minecraft:collision_box': {'width': .1, 'height': .1}, **SHOW}}})
+show('bass:well', None)
+write_json('entity/well.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'bass:well', 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': 'textures/entity/bass_well'},
+    'geometry': {'default': 'geometry.bass_well'}, 'animations': {'fizz': 'animation.bass_well.fizz'}, 'scripts': {'animate': ['fizz']}, 'render_controllers': ['controller.render.bass_lit']}}})
+for K, F in FISH.items():
+    show(f"bass:well_{F['model']}", {**{f'bass:{k}': rng(-40.0, 40.0) for k in 'xyz'}, 'bass:sway': rng(0.0, 30.0), 'bass:front': rng(0.0, 1.0), 'bass:size': rng(.05, 2.0, .2), 'bass:seed': rng(0.0, 100.0)})
+    ease = lambda v, p, k: f"variable.{v} = math.lerp(variable.{v}, {P % p}, {k});"
+    write_json(f"entity/well_{F['model']}.entity.json", {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': f"bass:well_{F['model']}", 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': f"textures/entity/{F['model']}"},
+        'geometry': {'default': f"geometry.{F['model']}"}, 'animations': {'idle': f"animation.{F['moves']}.idle", 'swim': f"animation.{F['moves']}.swim", 'place': 'animation.bass_well.fish'},
+        'scripts': {'scale': f"{P % 'size'} / 3.0", 'initialize': [*(f"variable.{k} = {P % k};" for k in 'xyz'), f"variable.sway = {P % 'sway'};", f"variable.away = 1 - {P % 'front'};", 'variable.t = 0;', 'variable.face = 1;', 'variable.flip = 0;', 'variable.size = 0.1;'],
+            'pre_animation': [*(ease(k, k, .07) for k in 'xyz'), ease('sway', 'sway', .05), f"variable.away = math.lerp(variable.away, 1 - {P % 'front'}, 0.07);", f"variable.size = {P % 'size'} / 3.0;", f"variable.flip = math.mod({P % 'seed'}, 2) >= 1 ? 1 : 0;",
+                f"variable.t = query.life_time * (14 + math.mod({P % 'seed'}, 4) * 2) + {P % 'seed'} * 97;", 'variable.face = math.lerp(1, math.clamp(math.cos(variable.t) * 3, -1, 1), variable.away);'],
+            'animate': ['place', {'swim': 'variable.away * 0.7'}, {'idle': '1 - variable.away * 0.7'}]},
+        'render_controllers': ['controller.render.bass_deep']}}})
+
 # low: over the cockpit floor; otherwise level with the fishing decks
 bp('blocks/deck.json', {'format_version': '1.21.100', 'minecraft:block': {'description': {'identifier': 'bass:deck', 'menu_category': {'category': 'none'}, 'states': {'bass:low': [False, True]}},
     'components': {'minecraft:collision_box': {'origin': [-8, 0, -8], 'size': [16, 6.8, 16]}, 'minecraft:selection_box': False, 'minecraft:light_dampening': 0, 'minecraft:destructible_by_mining': False, 'minecraft:destructible_by_explosion': False,
@@ -215,13 +244,38 @@ recipe('feed.salmon', 'wheat_seeds', 6, ingredients=[I('salmon'), I('wheat_seeds
 recipe('feed.plain', 'wheat_seeds', 3, ingredients=[I('bone_meal'), I('wheat_seeds'), I('wheat_seeds'), I('wheat_seeds')])
 
 # ---------------------------------------------------------------- texts
-lang = {'entity.bass:lure.name': 'เหยื่อปลอม', 'action.interact.bass_pickup': 'หยิบปลา', 'item.bass:rod': 'คันเบ็ดตีเหยื่อปลอม', 'item.bass:net': 'กระชอนตักปลา', 'item.bass:feed': 'อาหารปลา', 'item.bass:boat_item': 'Bass Boat สีดำ', 'entity.bass:boat.name': 'Bass Boat', 'entity.bass:helm.name': 'Bass Boat', 'action.interact.bass_drive': 'ขับเรือ', 'tile.bass:deck.name': 'Bass Boat',
+lang = {'entity.bass:lure.name': 'เหยื่อปลอม', 'action.interact.bass_pickup': 'หยิบปลา', 'item.bass:rod': 'คันเบ็ดตีเหยื่อปลอม', 'item.bass:net': 'กระชอนตักปลา', 'item.bass:feed': 'อาหารปลา', 'item.bass:boat_item': 'Bass Boat สีดำ', 'entity.bass:boat.name': 'Bass Boat', 'entity.bass:helm.name': 'Bass Boat', 'action.interact.bass_drive': 'ขับเรือ', 'action.interact.bass_well': 'ช่องเก็บปลา', 'entity.bass:hatch.name': 'ช่องเก็บปลา', 'entity.bass:well.name': 'ช่องเก็บปลา', 'tile.bass:deck.name': 'Bass Boat',
     **{f"item.{l['id']}": 'เหยื่อ ' + l['name'][2:-2] for l in LURES}}
 for K, F in FISH.items():
-    lang |= {f"entity.{F['type']}.name": F['name'], **{f"item.{F['catch']}{i}": F['name'] for i in range(1, len(HANDS[K]) + 1)}, **({f"item.{F['egg']}": f"ไข่เกิด {F['name']} (1 ตัว)"} if K in SMALL else
+    lang |= {f"entity.{F['type']}.name": F['name'], f"entity.bass:well_{F['model']}.name": F['name'], **{f"item.{F['catch']}{i}": F['name'] for i in range(1, len(HANDS[K]) + 1)}, **({f"item.{F['egg']}": f"ไข่เกิด {F['name']} (1 ตัว)"} if K in SMALL else
         {f"item.spawn_egg.entity.{F['type']}.name": f"ไข่เกิด {F['name']} (สุ่มขนาด)", **{f"item.{F['egg']}{i}": f"ไข่เกิด {F['name']} ตัว{z['name']} ({z['blocks']:g} บล็อก)" for i, z in enumerate(F['sizes'], 1)}})}
 for base in (RP, BP):
     os.makedirs(os.path.join(base, 'texts'), exist_ok=True)
     with open(os.path.join(base, 'texts/en_US.lang'), 'w') as f: f.write(''.join(f'{k}={v}\n' for k, v in lang.items()))
     write_json('texts/languages.json', ['en_US'], base)
+
+# ---------------------------------------------------------------- the buttons round the live well
+# Forms whose title starts with "bass_well:" are laid out round the edges of the screen, with the tank in the open middle.
+# Every other form is left exactly as the game has it. Always seven buttons, in this order; one called "off" is not shown.
+MARK, FORM = 'bass_well:', 'form_buttons'
+btn = lambda i, size: {f'button_{i}@server_form.bass_well_button': {'collection_index': i, 'size': size}}
+corner = lambda i, size, at, offset: {f'corner_{i}': {'type': 'stack_panel', 'size': size, 'anchor_from': at, 'anchor_to': at, 'offset': offset, 'collection_name': FORM, 'controls': [btn(i, size)]}}
+label = {'type': 'label', 'size': ['default', 'default'], 'layer': 6, 'shadow': True, 'color': [1.0, 1.0, 1.0]}
+gap = lambda i: {f'gap_{i}': {'type': 'panel', 'size': [4, 0]}}
+write_json('ui/server_form.json', {'namespace': 'server_form',
+    'main_screen_content': {'size': ['100%', '100%'], 'modifications': [{'array_name': 'controls', 'operation': 'insert_back', 'value': [
+        {'bass_well_factory': {'type': 'panel', 'size': ['100%', '100%'], 'factory': {'name': 'server_form_factory', 'control_ids': {'long_form': '@server_form.bass_well_form'}}}}]}]},
+    'long_form': {'modifications': [{'array_name': 'bindings', 'operation': 'insert_back', 'value': [
+        {'binding_name': '#title_text'}, {'binding_type': 'view', 'source_property_name': f"((#title_text - '{MARK}') = #title_text)", 'target_property_name': '#visible'}]}]},
+    'bass_well_button@common_buttons.light_text_button': {'$pressed_button_name': 'button.form_button_click', '$button_text': '#form_button_text', '$button_text_binding_type': 'collection', '$button_text_grid_collection_name': FORM, '$button_text_max_size': ['100%', 20],
+        'layer': 5, 'bindings': [{'binding_type': 'collection_details', 'binding_collection_name': FORM}, {'binding_name': '#form_button_text', 'binding_type': 'collection', 'binding_collection_name': FORM},
+            {'binding_type': 'view', 'source_property_name': "(not (#form_button_text = 'off'))", 'target_property_name': '#visible'}]},
+    'bass_well_form': {'type': 'panel', 'size': ['100%', '100%'], 'layer': 3, 'bindings': [{'binding_name': '#title_text'},
+            {'binding_type': 'view', 'source_property_name': f"(not ((#title_text - '{MARK}') = #title_text))", 'target_property_name': '#visible'}],
+        'controls': [{'heading': {**label, 'text': '#words', 'anchor_from': 'top_left', 'anchor_to': 'top_left', 'offset': [10, 9], 'bindings': [{'binding_name': '#title_text'},
+                {'binding_type': 'view', 'source_property_name': f"(#title_text - '{MARK}')", 'target_property_name': '#words'}]}},
+            {'about': {**label, 'text': '#form_text', 'anchor_from': 'bottom_middle', 'anchor_to': 'bottom_middle', 'offset': [0, -38], 'text_alignment': 'center'}},
+            corner(0, [26, 40], 'left_middle', [8, 0]), corner(1, [26, 40], 'right_middle', [-8, 0]), corner(6, [54, 22], 'top_right', [-8, 5]),
+            {'row': {'type': 'stack_panel', 'orientation': 'horizontal', 'size': ['100%c', 26], 'anchor_from': 'bottom_middle', 'anchor_to': 'bottom_middle', 'offset': [0, -7], 'collection_name': FORM, 'controls': [
+                btn(2, [74, 26]), gap(1), btn(3, [74, 26]), gap(2), btn(4, [74, 26]), gap(3), btn(5, [74, 26])]}}]}})
 print('pack written')

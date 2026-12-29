@@ -27,6 +27,17 @@ export function stow(player, fish) {
   if (at >= 0) bag.setItem(at, itemFor([fish, ...readSlot(bag.getItem(at))]));
   return at;
 }
+/** How many fish the player carries, or only those in the hand. */
+export function countCatch(player, inHand = false) {
+  const bag = bagOf(player); if (!bag) return 0; if (inHand) return readSlot(bag.getItem(player.selectedSlotIndex)).length;
+  let n = 0; for (let i = 0; i < bag.size; i++) n += readSlot(bag.getItem(i)).length; return n;
+}
+/** Takes one fish off the stringer: the one in the hand, or else the first in the inventory. */
+export function unstow(player) {
+  const bag = bagOf(player); if (!bag) return undefined;
+  for (const i of [player.selectedSlotIndex, ...Array(bag.size).keys()]) { const [f, ...rest] = readSlot(bag.getItem(i)); if (f) { bag.setItem(i, itemFor(rest)); return f; } }
+  return undefined;
+}
 export function showCatch(player, fish) {
   const kind = SPECIES[fish.kind], best = Number(player.getDynamicProperty(kind.best) ?? 0), record = fish.cm > best;
   if (record) player.setDynamicProperty(kind.best, fish.cm);
@@ -57,6 +68,8 @@ export function release(player, count) {
 
 // ------------------------------------------------------------------ picking a fish up off the ground
 const picked = new Map();                     // player id -> when they last lifted or laid down a fish
+/** The same tap also reaches the item in the hand: let it pass. */
+export const markHandled = player => { picked.set(player.id, now()); };
 export const justPicked = player => now() - (picked.get(player.id) ?? -99) < 6;
 /** Moves a living fish onto the player's stringer. Returns the slot, or -1 when there is no room. */
 function collect(player, target, verb) {
@@ -99,7 +112,7 @@ export function scoop(player, struck) {
 world.afterEvents.playerLeave.subscribe(({ playerId }) => { picked.delete(playerId); scooped.delete(playerId); });
 const open = new Set();
 export async function menu(player) {
-  if (open.has(player.id)) return;
+  if (open.has(player.id) || justPicked(player)) return;
   const slot = player.selectedSlotIndex, fish = readSlot(bagOf(player)?.getItem(slot)); if (!fish.length) return;
   open.add(player.id);
   try {

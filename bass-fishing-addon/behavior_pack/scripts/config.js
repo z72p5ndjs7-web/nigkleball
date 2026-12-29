@@ -70,7 +70,9 @@ export const BAIT = { dash: .24, notice: 10, appetite: [500, 1500], success: .55
 // The boat, in blocks per tick (x 20 = per second) for each of its three speeds: drifting, slow, flat out.
 // `gain` is how fast it picks up speed, `turn` how many degrees it comes round per tick, crawling and flat out.
 export const BOAT_ITEM = 'bass:boat_item';
-export const BOAT = { speed: [0, .25, .7], gain: [.01, .008, .010], glide: .006, brake: .016, reverse: .09, turn: [2.6, 1.5], drift: .012 };
+export const BOAT = { speed: [0, .25, .7], gain: [.01, .008, .010], glide: .006, brake: .016, reverse: .09, turn: [2.6, 1.5], drift: .012, flick: 14 };             // `flick`: ticks between two pushes of the stick that change speed
+// Its live well: `room` fish. To be looked at, the tank is put up `up` blocks over the boat, `far` from the camera for the whole of it.
+export const WELL = { room: 20, up: 24, far: 3.25, fov: 50, kilos: f => kilos(f.kind, f.cm) };
 // `day` and `dim` (dusk to dawn) shift how well each works, but never so far that a fish's order of liking changes.
 // `as`: liked exactly as much as that lure. `micro`: small enough for bluegill and the school fish, which leave the others alone.
 export const LURES = [

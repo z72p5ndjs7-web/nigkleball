@@ -45,6 +45,10 @@ def deck(P):
     for a, b, l, r in LIDS:
         d = np.maximum(np.maximum(a - t, t - b), np.maximum(l - x, x - r)); col = np.where((np.abs(d) < .24)[..., None], (22, 23, 25), col); col = np.where((d < -.24)[..., None], col*1.10, col)
         latch = (np.abs(t - (a + b)/2) < .95) & (np.abs(x - l - 1.5) < .6); col = np.where(latch[..., None], (176, 181, 186), col); col = np.where((latch & (np.abs(t - (a + b)/2) < .4))[..., None], (60, 62, 66), col)
+    # the live well: a lid with a window, lit water below, on the right of the bow deck (scripts/boat.js has its place)
+    a, b, l, r = LIDS[1]; d = np.maximum(np.maximum(a + 1.3 - t, t - b + 1.3), np.maximum(l + 1.3 - P[...,0], P[...,0] - r + 1.3)); k = noise(t*.9, x*.9)
+    col = np.where((d < .5)[..., None], (150, 158, 163), col); glass = mix(solid(t.shape, (30, 108, 134)), (112, 204, 214), np.clip(k*1.3 - .2, 0, 1)); u, v = P[...,0] - (l + r)/2, t - (a + b)/2
+    glass = np.where(((np.hypot((u + .5)/2.7, v/1.25) < 1) | ((u > 1.7) & (u < 3.6) & (np.abs(v) < (u - 1.2)*.75)))[..., None], (14, 48, 62), glass); col = np.where((d < -.1)[..., None], glass, col)
     return rgba(col, x < beam(t) - 1.5)
 def cap(P):
     t, x = T(P), np.abs(P[...,0]); d = beam(t) - x; col = flake(P, solid(t.shape, (30, 31, 35)), 1.); return rgba(col, (d > -.12) & (d < 2.9))

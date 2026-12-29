@@ -1,11 +1,13 @@
 // The bass boat: three speeds and an anchor at the wheel, and a deck to walk about and fish from while it drifts.
 // Entities cannot carry people who walk on them, so while nobody is driving the deck is made of unseen blocks
 // ("bass:deck") in the air just above the water. They follow the boat, and clear themselves away if it is gone.
-import { world, system, BlockPermutation, ButtonState, InputButton } from '@minecraft/server';
-import { BOAT, BOAT_ITEM, clamp, lerp } from './config.js';
+import { world, system, BlockPermutation } from '@minecraft/server';
+import { BOAT, clamp, lerp } from './config.js';
+import { packed, peeking, shutWell, tapWell, unpack } from './livewell.js';
+import { markHandled } from './stringer.js';
 import { actionBar, add, alive, blockAt, flat, isWater, len, now, puff, quietly, setVelocity, sound, sub, surfaceY, waterAhead, wrap } from './util.js';
 
-const HELM = 'bass:helm', DECK = 'bass:deck', TYPE = 'bass:boat';
+const HELM = 'bass:helm', HATCH = 'bass:hatch', LID = { right: .46, ahead: .86, up: .5 }, DECK = 'bass:deck', TYPE = 'bass:boat';
 /** @type {Map<string, any>} boat id -> how it is moving and who is on it */
 const boats = new Map();
 const NAMES = ['§bไหลๆ§r  ดับเครื่อง ลุกเดินและตกปลาได้', '§aขับช้า§r', '§cเร็วสุด§r', '§eจอดนิ่ง§r  ทอดสมอแล้ว เรือไม่ไหล ลุกเดินและตกปลาได้'];
@@ -56,13 +58,25 @@ function standing(b) {
 export const underDeck = (dim, p) => laid.has(cellKey(dim, Math.floor(p.x), Math.floor(p.y + .3), Math.floor(p.z)));
 
 // ------------------------------------------------------------------ at the wheel
+// The jump button gets the driver up on some devices, so the stick is the throttle lever: two quick pushes forward for
+// more speed, two quick pulls back for less. Using the boat item goes through the same modes one after another.
 const PRESSED = new Map();                    // player id -> tick of the last change of speed
+const modeOf = b => b.gear ? b.gear + 1 : b.anchor ? 0 : 1;                                       // at anchor, drifting, slow, flat out
+function setMode(b, player, m) {
+  const down = m === 0; if (down && !b.anchor) sound(b.dim, 'random.splash', b.boat.location, .5, .6);
+  PRESSED.set(player.id, now()); b.gear = Math.max(0, m - 1); anchor(b, down); actionBar(player, `เรือ: ${NAMES[down ? 3 : b.gear]}`);
+  quietly(() => player.playSound('random.click', { volume: .6, pitch: .7 + m * .2 }));
+}
 function shift(player) {
   const boat = boatOf(player), b = boat && boats.get(boat.id); if (!b || crewOf(boat)[0]?.id !== player.id || now() - (PRESSED.get(player.id) ?? -99) < 5) return false;
-  PRESSED.set(player.id, now()); const drop = b.gear === 0 && !b.anchor; if (!drop) b.gear = (b.gear + 1) % 3;             // slow, flat out, drifting, at anchor, slow...
-  anchor(b, drop); actionBar(player, `เรือ: ${NAMES[drop ? 3 : b.gear]}`); if (drop) sound(b.dim, 'random.splash', boat.location, .5, .6); quietly(() => player.playSound('random.click', { volume: .6, pitch: .8 + b.gear * .3 })); return true;
+  setMode(b, player, [2, 0, 3, 1][modeOf(b)]); return true;                    // slow, flat out, drifting, at anchor, slow...
 }
-world.afterEvents.playerButtonInput.subscribe(({ player, button, newButtonState }) => { if (button === InputButton.Jump && newButtonState === ButtonState.Pressed) shift(player); });
+/** Watches the stick for two quick strokes the same way. */
+function lever(b, player, y) {
+  const was = b.stroke ?? 0, dir = y > .6 ? 1 : y < -.6 ? -1 : Math.abs(y) < .3 ? 0 : was; b.stroke = dir; if (!dir || dir === was) return;
+  const last = b.flick; b.flick = { dir, at: now() }; if (!last || last.dir !== dir || now() - last.at > BOAT.flick) return;
+  b.flick = undefined; const m = clamp(modeOf(b) + dir, 0, 3); if (m !== modeOf(b)) setMode(b, player, m);
+}
 /** Lets the anchor down or takes it up. The boat keeps it when nobody is aboard, and when the world is closed. */
 function anchor(b, down) { if (b.anchor === down) return; b.anchor = down; b.moor = undefined; quietly(() => b.boat.setDynamicProperty('bass:anchor', down || undefined)); }
 /** What the breeze does to it: nothing at anchor, where it is drawn back to its spot instead. */
@@ -83,7 +97,7 @@ function move(b, vx, vz) {
   if (b.bumped) { b.bumped = false; sound(dim, 'random.break', p, .4, .6); }
 }
 function drive(b, player) {
-  const { boat } = b, stick = quietly(() => player.inputInfo.getMovementVector()) ?? { x: 0, y: 0 }, t = now(), push = b.test ?? stick;
+  const { boat } = b, stick = quietly(() => player.inputInfo.getMovementVector()) ?? { x: 0, y: 0 }, t = now(), push = b.test ?? stick; lever(b, player, push.y);
   const most = BOAT.speed[b.gear], want = b.gear === 0 ? 0 : push.y > .2 ? most : push.y < -.2 ? -BOAT.reverse : 0;
   const rate = want > b.v ? BOAT.gain[b.gear] : b.gear === 0 || !want ? b.anchor ? BOAT.brake : BOAT.glide : BOAT.brake; b.v += clamp(want - b.v, -rate, rate); if (!want && Math.abs(b.v) < .004) b.v = 0;
   b.steer = lerp(b.steer, clamp(-push.x, -1, 1), .16);                         // the stick reads +1 to the left
@@ -107,7 +121,7 @@ const wind = t => { const a = t / 2400; return { x: Math.cos(a) * BOAT.drift, z:
 function drift(b, crew) {
   const t = now(), on = standing(b); b.gear = 0; b.steer = lerp(b.steer, 0, .1); b.v = Math.max(0, b.v - .03);
   // It only drifts while everyone aboard stands still, so walking about never fights the moving deck.
-  const walking = on.some(q => { const s = quietly(() => q.inputInfo.getMovementVector()); return s && Math.hypot(s.x, s.y) > .05 || !q.isOnGround; }); if (walking) b.calm = t + 15;
+  const walking = on.some(q => { if (peeking(q)) return false; const s = quietly(() => q.inputInfo.getMovementVector()); return s && Math.hypot(s.x, s.y) > .05 || !q.isOnGround; }); if (walking) b.calm = t + 15;
   const a = b.yaw * Math.PI / 180, w = t < b.calm && !b.anchor ? { x: 0, z: 0 } : adrift(b, t), from = b.boat.location; b.go = b.anchor ? 1 : lerp(b.go, t < b.calm ? 0 : 1, .1);
   move(b, -Math.sin(a) * b.v + w.x * b.go, Math.cos(a) * b.v + w.z * b.go);
   for (const id of b.spots.keys()) if (!on.some(q => q.id === id)) b.spots.delete(id);
@@ -124,22 +138,23 @@ function drift(b, crew) {
 function board(player, boat) {
   const b = boats.get(boat.id), ride = boat.getComponent('minecraft:rideable'); if (!b || boatOf(player)) return;
   if (!quietly(() => ride.addRider(player))) return actionBar(player, '§eเรือเต็มแล้ว');
-  if (crewOf(boat)[0]?.id === player.id) { b.gear = b.anchor ? 0 : 1; b.boarded = now(); actionBar(player, b.anchor ? '§eเรือจอดอยู่§r  กระโดดเพื่อถอนสมอและออกเรือ' : '§aดันไปข้างหน้าเพื่อขับ§r  §eกระโดด§r = เปลี่ยนความเร็ว  §eย่อตัว§r = ลุกเดินบนเรือ'); }
+  if (crewOf(boat)[0]?.id === player.id) { b.gear = b.anchor ? 0 : 1; b.boarded = now(); actionBar(player, b.anchor ? '§eเรือจอดอยู่§r  ดันไปข้างหน้า 2 ครั้งติดกันเพื่อออกเรือ' : '§aดันไปข้างหน้าเพื่อขับ§r  §eดันหน้า/ดึงหลัง 2 ครั้งติดกัน§r = เร่ง/ลดความเร็ว'); }
 }
-world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => { if (target?.typeId === HELM) { const boat = quietly(() => target.getComponent('minecraft:riding')?.entityRidingOn); if (boat) board(player, boat); } });
+world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => { if (target?.typeId === HELM) { const boat = quietly(() => target.getComponent('minecraft:riding')?.entityRidingOn); if (boat) board(player, boat); } if (target?.typeId === HATCH) lid(player, target); });
+function lid(player, hatch) { const b = [...boats.values()].find(q => q.hatch?.id === hatch.id); if (!b || !alive(b.boat)) return; markHandled(player); tapWell(player, b.boat); }
 // The helm also reports being tapped, without saying by whom: take whoever is looking at it from closest by.
 world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => {
-  if (eventId !== 'bass:taken' || !alive(entity)) return; const boat = quietly(() => entity.getComponent('minecraft:riding')?.entityRidingOn); if (!boat) return;
+  if (eventId !== 'bass:taken' || !alive(entity)) return; const cover = entity.typeId === HATCH, boat = cover ? entity : quietly(() => entity.getComponent('minecraft:riding')?.entityRidingOn); if (!boat) return;
   const score = q => { const to = sub(add(entity.location, { x: 0, y: .45, z: 0 }), q.getHeadLocation()), v = q.getViewDirection(), d = len(to) || 1; return (to.x * v.x + to.y * v.y + to.z * v.z) / d - d * .05; };
-  const who = entity.dimension.getPlayers({ location: entity.location, maxDistance: 8 }).filter(q => !boatOf(q)).sort((a, b) => score(b) - score(a))[0]; if (who) board(who, boat);
-}, { entityTypes: [HELM], eventTypes: ['bass:taken'] });
+  const who = entity.dimension.getPlayers({ location: entity.location, maxDistance: 8 }).filter(q => !boatOf(q)).sort((a, b) => score(b) - score(a))[0]; if (who) cover ? lid(who, entity) : board(who, boat);
+}, { entityTypes: [HELM, HATCH], eventTypes: ['bass:taken'] });
 const hits = new Map();
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: e }) => {      // three quick punches on the seat pack it up again
   if (who?.typeId !== 'minecraft:player' || !alive(e) || e.typeId !== HELM) return; const boat = quietly(() => e.getComponent('minecraft:riding')?.entityRidingOn); if (!boat) return;
   const old = hits.get(boat.id), n = old && now() - old.at < 40 ? old.n + 1 : 1; hits.set(boat.id, { n, at: now() }); sound(boat.dimension, 'random.pop', boat.location, .5, .5 + n * .2);
   if (n < 3) return actionBar(/** @type {any} */ (who), `§eตีอีก ${3 - n} ครั้งเพื่อเก็บเรือ`);
-  hits.delete(boat.id); const b = boats.get(boat.id), dim = boat.dimension, p = add(e.location, { x: 0, y: .6, z: 0 }); if (b) clearDeck(b); boats.delete(boat.id); e.remove(); boat.remove();
-  const player = /** @type {any} */ (who); if (player.getGameMode() !== 'Creative') player.runCommand(`give @s ${BOAT_ITEM}`); sound(dim, 'random.break', p, .6, .8);
+  hits.delete(boat.id); const b = boats.get(boat.id), dim = boat.dimension, p = add(e.location, { x: 0, y: .6, z: 0 }); const { item, n: full } = packed(boat); shutWell(boat); if (b) { clearDeck(b); if (alive(b.hatch)) b.hatch.remove(); } boats.delete(boat.id); e.remove(); boat.remove();
+  const player = /** @type {any} */ (who); if (full || player.getGameMode() !== 'Creative') { const left = quietly(() => player.getComponent('minecraft:inventory').container.addItem(item)); if (left) dim.spawnItem(left, player.location); } sound(dim, 'random.break', p, .6, .8);
 });
 /** Used on water it puts a boat there; used at the wheel it changes speed. Returns true when it used up the item. */
 export function useBoat(player) {
@@ -150,7 +165,7 @@ export function useBoat(player) {
     const p = { x: w.x + v.x / n * out, y, z: w.z + v.z / n * out }, yaw = wrap(look + turn); if (!fits(dim, p, yaw)) continue;
     if (dim.getEntities({ type: TYPE, location: p, maxDistance: 5 }).length) continue;
     const boat = quietly(() => dim.spawnEntity(/** @type {any} */ (TYPE), p, { initialRotation: yaw })); if (!boat) return false;
-    boat.setRotation({ x: 0, y: yaw }); meet(boat, yaw); sound(dim, 'random.splash', p, 1, .7); puff(dim, 'bass:splash', p); actionBar(player, 'แตะที่เบาะคนขับเพื่อขับเรือ'); return true;
+    boat.setRotation({ x: 0, y: yaw }); meet(boat, yaw); unpack(player, boat); sound(dim, 'random.splash', p, 1, .7); puff(dim, 'bass:splash', p); actionBar(player, 'แตะที่เบาะคนขับเพื่อขับเรือ'); return true;
   }
   actionBar(player, '§eตรงนี้แคบไป ต้องเป็นน้ำโล่งยาวราว 6 บล็อก'); return false;
 }
@@ -163,6 +178,8 @@ function tend(b) {
   const { boat } = b, t = now(), p = boat.location;
   if (t % 10 === 0) { const w = { x: p.x, y: p.y - .4, z: p.z }; if (isWater(b.dim, w)) b.top = surfaceY(b.dim, w); else if (isWater(b.dim, { ...w, y: w.y - 1 })) b.top = surfaceY(b.dim, { ...w, y: w.y - 1 }); }
   if (t % 20 === 0 && t - b.seen > 20 && !helmOf(boat)) { const h = quietly(() => b.dim.spawnEntity(/** @type {any} */ (HELM), p)); if (h && !quietly(() => boat.getComponent('minecraft:rideable').addRider(h))) h.remove(); }
+  if (!alive(b.hatch) && t % 20 === 0) b.hatch = quietly(() => b.dim.spawnEntity(/** @type {any} */ (HATCH), onBoat(p, b.yaw, LID.right, LID.ahead, LID.up)));
+  if (alive(b.hatch)) { const to = onBoat({ ...p, y: b.top }, b.yaw, LID.right, LID.ahead, LID.up); if (len(sub(to, b.hatch.location)) > .04) quietly(() => b.hatch.teleport(to)); }
   const crew = crewOf(boat), driver = crew[0], away = driver && b.gear > 0 || Math.abs(b.v) > .05;
   for (const id of b.crew) if (!crew.some(q => q.id === id)) {                 // someone got up: stand them on the deck, not in the water
     const q = /** @type {any} */ (world.getEntity(id)); b.crew.delete(id); if (!q?.isValid || q.dimension.id !== b.dim.id || flat(sub(q.location, p)) > 5) continue;
@@ -185,10 +202,11 @@ system.runInterval(() => {
     for (const dim of dims.values()) {
       for (const e of quietly(() => dim.getEntities({ type: TYPE })) ?? []) if (!boats.has(e.id)) meet(e);
       if (t % 100 === 0) for (const h of quietly(() => dim.getEntities({ type: HELM })) ?? []) if (!h.getComponent('minecraft:riding')) h.remove();
+      if (t % 100 === 0) { const mine = new Set([...boats.values()].map(b => b.hatch?.id)); for (const h of quietly(() => dim.getEntities({ type: HATCH })) ?? []) if (!mine.has(h.id)) h.remove(); }
     }
   }
-  for (const b of boats.values()) { if (!alive(b.boat)) { clearDeck(b); boats.delete(b.id); continue; } tend(b); }
+  for (const b of boats.values()) { if (!alive(b.boat)) { clearDeck(b); if (alive(b.hatch)) b.hatch.remove(); boats.delete(b.id); continue; } tend(b); }
 });
 world.afterEvents.playerLeave.subscribe(({ playerId }) => { PRESSED.delete(playerId); for (const b of boats.values()) { b.spots.delete(playerId); b.crew.delete(playerId); } });
-// The tests, whose players have no buttons, drive through this: "bass:gear" is the jump button, "bass:stick x y" holds the stick of every boat there, "bass:stick" lets go.
+// The tests, whose players have no buttons, drive through this: "bass:gear" is the boat item, "bass:stick x y" holds the stick of every boat there, "bass:stick" lets go.
 system.afterEvents.scriptEventReceive.subscribe(({ id, message }) => { if (id === 'bass:gear') for (const b of boats.values()) { const q = crewOf(b.boat)[0]; if (q) { PRESSED.delete(q.id); shift(q); } } if (id !== 'bass:stick') return; const [x, y] = message.split(' ').map(Number); for (const b of boats.values()) b.test = Number.isFinite(y) ? { x, y } : undefined; });
