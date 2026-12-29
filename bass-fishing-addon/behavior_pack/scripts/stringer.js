@@ -1,9 +1,9 @@
 // Caught fish: up to five live in one inventory slot, and the one on top is lifted by the lip.
 import { world, system, ItemStack } from '@minecraft/server';
 import { ActionFormData } from '@minecraft/server-ui';
-import { NET, PER_SLOT, SCOOP, SPECIES, blocksOf, kilos, label, readId, sizeOf } from './config.js';
+import { NET, PER_SLOT, SCOOP, SPECIES, blocksOf, label, readId, sizeOf, weigh } from './config.js';
 import { actionBar, add, aim, alive, blockAt, isWater, now, puff, quietly, sound, sub, waterAhead } from './util.js';
-import { flee, forgetFish, isBusy, isFish, isHooked, near, readFish, spawnFish } from './fish.js';
+import { flee, forgetFish, isBusy, isFish, isHooked, near, readFish, smallNear, spawnFish } from './fish.js';
 
 const bagOf = p => p.getComponent('minecraft:inventory')?.container;
 const kindIn = item => readId(item?.typeId, 'catch')?.kind;
@@ -30,7 +30,7 @@ export function stow(player, fish) {
 export function showCatch(player, fish) {
   const kind = SPECIES[fish.kind], best = Number(player.getDynamicProperty(kind.best) ?? 0), record = fish.cm > best;
   if (record) player.setDynamicProperty(kind.best, fish.cm);
-  player.onScreenDisplay.setTitle('§f' + kind.name, { fadeInDuration: 4, stayDuration: 60, fadeOutDuration: 12, subtitle: `§f${kind.sizes[sizeOf(fish.kind, fish.cm)].name}  §e${fish.cm.toFixed(2)} ซม. §f${kilos(fish.kind, fish.cm).toFixed(2)} กก.${record && best ? '  §6สถิติใหม่!' : ''}` });
+  player.onScreenDisplay.setTitle('§f' + kind.name, { fadeInDuration: 4, stayDuration: 60, fadeOutDuration: 12, subtitle: `§f${kind.sizes[sizeOf(fish.kind, fish.cm)].name}  §e${fish.cm.toFixed(2)} ซม. §f${weigh(fish)}${record && best ? '  §6สถิติใหม่!' : ''}` });
   quietly(() => player.playSound(record ? 'random.levelup' : 'random.orb'));
 }
 
@@ -87,7 +87,7 @@ const holds = f => { const { kind, cm } = readFish(f), n = blocksOf(kind, cm); r
 const scooped = new Map();                    // one press can arrive through several events
 export function scoop(player, struck) {
   if (now() - (scooped.get(player.id) ?? -99) < 8) return; scooped.set(player.id, now());
-  const dim = player.dimension, seen = struck ? [{ f: struck }] : near(dim, player.getHeadLocation(), SCOOP.reach + 1)
+  const dim = player.dimension, seen = struck ? [{ f: struck }] : [...near(dim, player.getHeadLocation(), SCOOP.reach + 1), ...smallNear(dim, player.getHeadLocation(), SCOOP.reach + 1)]
     .map(f => ({ f, ...offAim(player, f) })).filter(o => o.along > 0 && o.along < SCOOP.reach && o.side < SCOOP.width).sort((a, b) => a.side - b.side);
   const f = seen.find(o => !isHooked(o.f))?.f, spot = f?.location ?? aim(player)?.p;
   sound(dim, f && !f.isInWater ? 'random.pop' : 'random.splash', spot ?? player.location, .7, 1.2); if (spot && isWater(dim, spot)) puff(dim, 'bass:splash', add(spot, { x: 0, y: .3, z: 0 }));

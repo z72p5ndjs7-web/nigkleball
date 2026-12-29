@@ -110,7 +110,7 @@ def build(name, K):
         M.plate(nm + '_r', root + d*length*.48, w, np.cross(d, w), length*1.05, width, f, nm + '_l', True)
     paired('pectoral', at(12.2, float(bot(12.2))*.52, float(wid(12.2))*.86), (.42, -.16, 1), (.2, 1, 0), 5.6, 3.0)
     paired('pelvic', at(20.6, float(bot(20.6))*.93, .9), (.26, -.62, 1), (.6, .8, .6), 4.8, 3.0)
-    img, used = M.atlas.pack(); write_geo(f'models/entity/{name}.geo.json', M.geometry(f'geometry.{name}')); write_png(f'textures/entity/{name}.png', img)
+    GRIP = at(1.0, float(bot(1.0))*.6); glove(M, GRIP); img, used = M.atlas.pack(); write_geo(f'models/entity/{name}.geo.json', M.geometry(f'geometry.{name}', skip=('glove',)), held_geometry(M, f'geometry.{name}_held', GRIP)); write_png(f'textures/entity/{name}.png', img)
     print(name, 'pieces', M.pieces(), 'texture rows', used, '/', M.tex[1])
 
 for name, K in KINDS.items(): build(name, K)
@@ -121,4 +121,13 @@ def swim(hz, amp, fold):
     for s, x in (('_r', 1), ('_l', -1)):
         b['pectoral' + s] = {'rotation': [0, f'{x*(8 - fold)} + ' + wave(x*(12 - fold*.4), hz*.5), 0]}; b['pelvic' + s] = {'rotation': [wave(5, hz*.5, 60), 0, 0]}
     return {'loop': True, 'bones': b}
-write_json('animations/baitfish.animation.json', {'format_version': '1.8.0', 'animations': {'animation.baitfish.idle': swim(1.5, .45, 0), 'animation.baitfish.swim': swim(3, 1, 6), 'animation.baitfish.dart': swim(6.5, 1.5, 24)}})
+# out of water, on its side, and hanging from the fingers: quick kicks with pauses between
+def kick(ks, phs, hz, gate): return {n: {'rotation': [0, f'math.sin(query.anim_time * {hz} - {p}) * {k} * {gate}', 0]} for n, k, p in zip(('head', 'body', 'spine1', 'spine2', 'spine3', 'tail'), ks, phs)}
+G1, G2 = 'math.clamp(math.sin(query.anim_time * 170) * 3, 0.05, 1)', 'math.clamp(math.sin(query.anim_time * 110) * 4 - 2, 0.08, 1)'
+flop = kick((-12, 6, 12, 14, 14, 18), (0, 10, 30, 55, 85, 120), 1500, G1)
+flop['root'] = {'rotation': [0, 0, f'86 + math.sin(query.anim_time * 1500) * 6 * {G1}'], 'position': [0, f'-5.2 + math.abs(math.sin(query.anim_time * 750)) * 4 * {G1}', 0]}
+held = kick((-4, 4, 10, 13, 14, 18), (0, 10, 30, 55, 85, 120), 1300, G2); held['root'] = {'rotation': [wave(3, .3), wave(5, .22, 50), 0]}
+for a in (flop, held):
+    for s, x in (('_r', 1), ('_l', -1)): a['pectoral' + s] = {'rotation': [0, f'{x*14} + ' + wave(x*8, 1.1), 0]}
+write_json('animations/baitfish.animation.json', {'format_version': '1.8.0', 'animations': {'animation.baitfish.idle': swim(1.5, .45, 0), 'animation.baitfish.swim': swim(3, 1, 6), 'animation.baitfish.dart': swim(6.5, 1.5, 24),
+    'animation.baitfish.flop': {'loop': True, 'bones': flop}, 'animation.baitfish.held': {'loop': True, 'bones': {'bass_' + k: v for k, v in held.items()}}}})

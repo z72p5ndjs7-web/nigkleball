@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The fish: geometry (swimming and hand-held), skin and animations.
-usage: gen_fish.py [largemouth_bass|smallmouth_bass|rainbow_trout]
+usage: gen_fish.py [largemouth_bass|smallmouth_bass|rainbow_trout|bluegill]
 
 Units: 1 = one model pixel (16 = one block). t = distance behind the snout,
 48 = whole fish. The fish faces -Z.
@@ -10,9 +10,10 @@ import numpy as np
 from plates import *
 
 Z0, Y0 = -20.0, 8.0          # snout z, height of the mid axis
-M = Model(256, 256, 5.3)
 KIND = sys.argv[1] if len(sys.argv) > 1 else 'largemouth_bass'
-TROUT, SMALL = KIND == 'rainbow_trout', KIND == 'smallmouth_bass'
+TROUT, SMALL, GILL = (KIND == k for k in ('rainbow_trout', 'smallmouth_bass', 'bluegill'))
+M = Model(256, 256, 4.9 if GILL else 5.3)
+if GILL: M.lap = .15, .22
 
 # ---------------------------------------------------------------- outline
 top = curve([(0,-.1),(.5,.35),(1.7,1.25),(4.5,3.4),(8.9,5.85),(12.8,7.15),(16.6,7.85),(21,7.75),(24.6,7.1),
@@ -40,6 +41,15 @@ if TROUT:                                            # traced from the reference
     LIP_A, LIP_B, LIP_W = np.array([.7, -.98]), np.array([5.5, -3.08]), .50
     HL, HD, HW = .765, .70, .70
     JOINTS = [11.0, 17.0, 22.6, 27.4, 31.6, 35.4, 39.0]
+if GILL:                                             # a deep, thin plate of a fish: small upturned mouth, big eye, steep nape
+    top = curve([(0,.25),(.5,1.05),(1.7,2.35),(4,4.35),(7,6.65),(10,8.65),(13,10.0),(16,10.7),(19,10.6),(22.5,9.6),(26,7.8),(29,5.85),(32,4.05),(34.5,3.15),(37,2.85),(39,2.85),(41,3.3)])
+    bot = curve([(0,-.75),(.5,-1.35),(1.7,-2.55),(4,-4.6),(7,-6.8),(10,-8.3),(13.5,-9.2),(17,-9.3),(21,-8.6),(25,-7.0),(28.5,-4.95),(31.5,-3.35),(34.5,-2.55),(37,-2.35),(39,-2.35),(41,-2.8)])
+    wid = curve([(0,.75),(.5,1.15),(1.7,1.75),(4,2.55),(7,3.2),(10,3.65),(13.5,3.85),(17,3.7),(22,3.1),(27,2.25),(31,1.6),(35,1.05),(38,.8),(41,.35)])
+    mouth = curve([(0,-.22),(.8,-.72),(2,-1.55),(3,-2.3),(3.7,-2.85)])
+    HINGE, MOUTH_END, EYE = (3.4, -2.6), 3.2, (5.55, 1.15, 1.42)
+    LIP_A, LIP_B, LIP_W = np.array([.35, -.30]), np.array([3.3, -2.35]), .52
+    HL, HD, HW = .87, 1.22, .80
+    JOINTS = [12.55, 18.0, 23.2, 27.6, 31.6, 35.4, 39.0]
 
 def ring(t, phi):
     """Surface point; phi runs 0 (back) to pi (belly) on the +X side."""
@@ -72,6 +82,11 @@ if TROUT:                                            # olive gold back, silver s
     SKIN_C = np.array([[240,210,200],[244,238,230],[222,221,211],[208,208,198],[221,194,185],[222,180,171],[232,208,200],[246,244,236],[241,237,214],[214,205,148],[168,157,98],[122,113,70],[92,86,56]], float)
     DARK, PALE = (42, 41, 30), (222, 222, 212)
     IRIS = (196, 184, 140)
+if GILL:                                             # dark olive back, blue-green flank, copper to yellow breast
+    SKIN_H = [-1.0, -.80, -.60, -.42, -.22, .0, .22, .42, .62, .82, 1.0]
+    SKIN_C = np.array([[243,222,150],[238,206,118],[214,190,112],[160,174,126],[112,158,142],[90,146,144],[80,128,120],[70,100,84],[58,76,58],[46,58,44],[38,46,36]], float)
+    DARK, PALE = (28, 38, 36), (150, 158, 116)
+    IRIS = (158, 84, 46)
 
 def specks(u, v, size, chance, seed=0):
     """Scattered round spots. chance (0..1, may vary over the surface) decides how many are there."""
@@ -109,7 +124,19 @@ def trout_flank(col, t, y, hn, hw, body):
     many = np.interp(hn, [-.88, -.72, -.45, -.24, -.10, .06, .20, .45, .8], [.0, .50, .60, .26, .08, .18, .54, .60, .70])
     many = np.maximum(many, np.interp(hn, [-.92, -.70, .9], [.0, .80, .84]) * step(27, 35, t))            # closing in toward the tail
     return mix(col, DARK, specks(t*1.32, wrapped(t, y)*.86 + t*.12, .76, many) * .88)
-FLANK = trout_flank if TROUT else smallmouth_flank if SMALL else bass_flank
+def bluegill_flank(col, t, y, hn, hw, body):
+    # big scales, each with a bright middle; now and then one flashes blue or violet
+    a = t / 1.18; b = (y + 40) / 1.02; row = np.floor(b); r = np.hypot((a + .5*(row % 2)) % 1 - .5, b % 1 - .5); side = 1 - step(.74, .96, np.abs(hn))
+    glint = noise(np.floor(a + .5*(row % 2))*.93 + 2, row*.87)
+    col = mix(col, (232, 142, 48), np.exp(-(np.hypot((t - 13.5) / 6.5, (hn + .78) / .36))**2) * .85)                                  # copper breast
+    # seven upright bars, soft at the edges, each splitting a little toward the belly
+    for c, w, k in ((15.4, .95, .62), (18.7, 1.0, .72), (22.0, 1.0, .74), (25.2, .95, .74), (28.2, .85, .70), (31.0, .75, .62), (34.0, .65, .52)):
+        d = np.abs(t - c + .3*np.sin(y*.7 + c)); d = np.abs(d - .28*step(.1, -.4, hn)) + (noise(t*2.6 + 4, y*1.1) - .5)*.55
+        col = mix(col, DARK, (1 - step(w*.45, w*1.25, d)) * step(-.62, -.30, hn) * k * body)
+    col = col * (1 + body*side*(.20*(1 - step(.10, .42, r)) - .22*step(.40, .60, r) + (glint - .5)*.22))[..., None]
+    lit = body * side * (1 - step(.12, .44, r)) * step(-.55, -.25, hn)
+    col = mix(col, (128, 206, 216), lit * step(.62, .80, glint) * .50); return mix(col, (150, 130, 196), lit * (1 - step(.16, .30, glint)) * .42)
+FLANK = bluegill_flank if GILL else trout_flank if TROUT else smallmouth_flank if SMALL else bass_flank
 
 def trout_head(col, t, y, head):
     # dark olive crown with round spots, silver cheek, rose gill cover, olive smudge under it
@@ -123,6 +150,18 @@ def trout_head(col, t, y, head):
     many = np.interp(y - lid, [-.9, .1, .8, 3], [.0, .34, .74, .80]) * step(.6, 2, t)
     return mix(col, DARK, specks(t*1.05, wrapped(t, y)*1.05, .70, many, 3) * head * .90)
 
+def bluegill_head(col, t, y, head):
+    # dark olive crown, bronze cheek with a violet sheen, sky-blue lines low on the cheek, orange throat
+    hn = np.where(y >= 0, y / np.maximum(top(t), .3), y / -bot(t)); k = fbm(t*.9 + 2, y*.9)
+    col = mix(col, (52, 62, 46), head * step(.10, .55, hn) * .85)
+    col = mix(col, (124, 128, 92), head * step(-.62, -.30, hn) * (1 - step(.10, .45, hn)) * .80)
+    col = mix(col, (128, 112, 142), head * np.exp(-(np.hypot((t - 9.0) / 2.6, (y + .4) / 2.4))**2) * step(.35, .65, k) * .60)
+    col = mix(col, (72, 78, 58), head * (1 - step(1.0, 4.2, t)) * step(-.75, -.1, hn) * .75)
+    col = mix(col, (226, 158, 62), head * (1 - step(-.72, -.45, hn)) * step(2, 4, t) * .80)
+    for c in (-3.2, -4.5):                                                                         # the blue lines sweep back and up from the chin
+        d = np.abs(y - (c + .18*(t - 7) + .10*np.sin(t*1.9))); col = mix(col, (96, 170, 206), head * (1 - step(.16, .50, d)) * step(3.6, 5, t) * .78)
+    return col * (1 + (noise(t*2.6, y*2.6) - .5) * .20 * head)[..., None]
+
 def skin(part):
     def paint(P):
         t, y = ty(P); x = np.abs(P[...,0])
@@ -134,7 +173,7 @@ def skin(part):
         up = step(-.35, .15, hn)
         # short upright flecks, the way the flank looks in life
         col = col * (1 + (noise(t*3.3, y*.8) - .5) * (.10 + (.12 if TROUT else .26)*up) + (noise(t*1.1 + 9, y*.6) - .5) * .14*up)[..., None]
-        if not TROUT: col = mix(col, SKIN_C[6]*.94 if SMALL else (92, 116, 84), step(.55, .75, fbm(t*.4 + 3, y*.5)) * step(.1, .3, hn) * .30)
+        if not TROUT and not GILL: col = mix(col, SKIN_C[6]*.94 if SMALL else (92, 116, 84), step(.55, .75, fbm(t*.4 + 3, y*.5)) * step(.1, .3, hn) * .30)
         # scales, faint
         a = t / .62; b = (y + 40) / .56; row = np.floor(b)
         r = np.hypot((a + .5*(row % 2)) % 1 - .5, b % 1 - .5)
@@ -143,18 +182,18 @@ def skin(part):
         # lateral line
         col = mix(col, (150, 160, 142), np.exp(-((hn - (.09 if TROUT else .40)) / .022)**2) * body * (.30 if TROUT else .42))
         # dark tail root
-        if not TROUT: col = mix(col, DARK, step(37.4, 39.5, t) * (1 - step(.45, .8, np.abs(hn - .1))) * .45)
+        if not TROUT and not GILL: col = mix(col, DARK, step(37.4, 39.5, t) * (1 - step(.45, .8, np.abs(hn - .1))) * .45)
 
         if part in ('head', 'gill', 'under'):
             head = 1 - body
             cheek = head * (1 - step(-.05, .18, hn))
-            if not TROUT: col = mix(col, PALE, cheek * .55)
+            if not TROUT and not GILL: col = mix(col, PALE, cheek * .55)
             snout = 1 - step(3.2, 6.2, t)
-            col = mix(col, (104, 114, 108), snout * step(-.7, -.2, hn) * (1 - step(.45, .8, hn)) * .75) if not TROUT else trout_head(col, t, y, head)
+            col = mix(col, (104, 114, 108), snout * step(-.7, -.2, hn) * (1 - step(.45, .8, hn)) * .75) if not TROUT and not GILL else (bluegill_head if GILL else trout_head)(col, t, y, head)
             grain = fbm(t*1.5 + 2, y*1.5) - .5
             blots, bars = ((8.0, 2.35, 1.7, 1.05), (11.2, 2.0, 1.75, 1.15), (13.6, 1.75, 1.0, .85)), (((5.4, .75), (10.6, -2.4), .40), ((.7, .35), (4.0, 1.1), .24))
             if SMALL: blots, bars = ((12.4, 2.3, 1.0, .7),), (((5.2, 1.5), (11.8, 1.6), .30), ((5.2, .8), (11.4, -1.5), .34), ((4.7, .3), (8.8, -3.7), .32), ((.7, .35), (3.6, 1.0), .22))   # three stripes fanning back from the eye
-            if TROUT: blots = bars = ()
+            if TROUT or GILL: blots = bars = ()
             for ct, cy, rt, ry in blots:                                                             # behind the eye
                 d = np.hypot((t - ct) / rt, (y - cy) / ry) + grain * 1.1
                 col = mix(col, DARK, (1 - step(.55, 1.12, d)) * head * .74)
@@ -167,19 +206,21 @@ def skin(part):
             te = gill_edge(y); v = y / HD
             crease = (10.4 + .85*np.sin(np.clip((v + 6.2) / 8.6, 0, 1) * math.pi)) * HL           # preopercle
             if TROUT: crease = crease + .35
-            col = mix(col, (206, 208, 194), np.exp(-((t - crease + .34) / .26)**2) * step(-6.4, -5.2, v) * (1 - step(1.8, 2.8, v)) * .55)
+            if GILL: crease = 9.1 + .55*np.sin(np.clip((y + 6.2) / 9, 0, 1) * math.pi)
+            col = mix(col, (150, 152, 112) if GILL else (206, 208, 194), np.exp(-((t - crease + .34) / .26)**2) * step(-6.4, -5.2, v) * (1 - step(1.8, 2.8, v)) * .55)
             col = mix(col, (66, 74, 64), np.exp(-((t - crease) / .15)**2) * step(-6.4, -5.2, v) * (1 - step(1.8, 2.8, v)) * (.45 if TROUT else .75))
-            col = mix(col, (188, 193, 180), np.exp(-((t - te + .75) / .34)**2) * (.35 if TROUT else .55))
+            col = mix(col, (128, 142, 112) if GILL else (188, 193, 180), np.exp(-((t - te + .75) / .34)**2) * (.35 if TROUT else .55))
             col = mix(col, (52, 59, 50), step(-.34, -.05, t - te) * .70)
-            if not TROUT: col = mix(col, (24, 29, 24), (1 - step(.45, 1.0, np.hypot(t - te + .75, (y - 1.75) * 1.0))) * .85)
+            if GILL: col = mix(col, (14, 18, 22), step(10.9, 11.4, t) * (1 - step(1.05, 1.45, np.abs(y - 1.75))))                      # the black ear flap
+            elif not TROUT: col = mix(col, (24, 29, 24), (1 - step(.45, 1.0, np.hypot(t - te + .75, (y - 1.75) * 1.0))) * .85)
             ok = (t < te) & (t > 8.6*HL)
         if part == 'under':                                                 # gills, beneath the cover
             comb = .5 + .5*np.sin((t + y*.10) * 8)
             red = np.stack([128 + 58*comb, 20 + 18*comb, 22 + 16*comb], -1)
-            hidden = (t < gill_edge(y) - .55) & (y > -6.75*HD) & (y < 3.6*HD)
+            hidden = (t < (np.minimum(gill_edge(y), 11.4) if GILL else gill_edge(y)) - .55) & (y > -6.75*HD) & (y < 3.6*HD)
             col = np.where(hidden[..., None], red, col)
         if part == 'jaw':
-            col = mix(col, (216, 210, 200) if TROUT else (214, 212, 196), .75 if TROUT else .55)
+            col = mix(col, (216, 210, 200) if TROUT else (150, 146, 104) if GILL else (214, 212, 196), .75 if TROUT else .55)
             lip = y - mouth(np.minimum(t, MOUTH_END + .5))
             col = mix(col, (222, 214, 204) if TROUT else (112, 122, 118), (1 - step(.25, .95, -lip)) * .70)
             col = mix(col, (92, 100, 92), step(.52, .68, fbm(t*1.8 + 3, y*1.8 + x*1.2)) * step(-.95, -.4, hn) * (.12 if TROUT else .40))
@@ -188,6 +229,7 @@ def skin(part):
     return paint
 
 def gill_edge(y):
+    if GILL: return 11.15 - .035*(y + .6)**2 + 1.75*np.clip(1 - (np.abs(y - 1.75) / 1.35)**2.6, 0, 1)
     if TROUT: d = y + 1.2; return 11.5 - np.where(d > 0, .20, .30) * d**2
     d = y / HD - 1.75
     return np.where(d > 0, 14.95 - .17*d**2, 14.95 - .030*d**2 - .085*np.abs(d)) * HL
@@ -202,7 +244,7 @@ def maxilla(P):
     hi = np.interp(s, [-.02, .1, .45, .8, .93, 1.0], [.18, .40, .72, 1.10, .98, .35])
     lo = np.interp(s, [-.02, .1, .45, .8, .93, 1.0], [-.22, -.34, -.52, -.78, -.70, -.2])
     k = (v - lo) / (hi - lo)
-    pale, deep = ((232, 226, 210), (164, 152, 122)) if TROUT else ((190, 197, 188), (112, 122, 118))
+    pale, deep = ((232, 226, 210), (164, 152, 122)) if TROUT else ((142, 142, 108), (92, 94, 66)) if GILL else ((190, 197, 188), (112, 122, 118))
     col = mix(solid(s.shape, pale), deep, step(.15, .85, k))
     col = col * (1 + (noise(s*22, v*2) - .5) * .20)[..., None]
     col = mix(col, (66, 74, 70), np.exp(-((k - .60) / .07)**2) * step(.12, .3, s) * .55)         # seam along the leaf
@@ -249,6 +291,7 @@ def jaw_floor(P):
 FIN, RAY, FIN_PALE = (150, 159, 140), (92, 102, 88), (198, 203, 184)
 if SMALL: FIN, RAY, FIN_PALE = (156, 134, 88), (96, 78, 48), (206, 190, 146)
 if TROUT: FIN, RAY, FIN_PALE = (194, 189, 152), (110, 104, 76), (222, 220, 200)
+if GILL: FIN, RAY, FIN_PALE = (112, 122, 96), (56, 64, 54), (172, 176, 146)
 def rays(col, k, depth=.75, w=.55):
     f = np.abs((k % 1) - .5) * 2
     return mix(col, RAY, step(w, 1.05, f) * depth)
@@ -270,6 +313,11 @@ if TROUT:
     ADIPOSE = [(32.7,3.0),(32.9,3.9),(34.6,4.15),(35.6,4.55),(36.7,4.5),(37.3,3.85),(37.0,3.1),(36.2,2.3)]
     ANAL = [(30.7,-2.6),(30.7,-3.7),(32.2,-5.1),(34.1,-6.0),(36.0,-6.4),(36.45,-4.2),(36.75,-1.9),(36.6,-1.0)]
     CAUDAL = [(38.2,-1.3),(40.3,-1.9),(41.6,-2.5),(43.5,-3.8),(45.4,-4.95),(47.7,-5.6),(47.5,-3.4),(47.1,-1.5),(46.9,.15),(47.0,1.4),(47.5,3.9),(47.9,6.0),(45.4,5.6),(43.5,4.75),(41.6,3.55),(39.8,2.7),(38.2,2.2)]
+if GILL:
+    DORSAL = [(13.6,7),(13.9,11.0),(15.2,13.2),(17.3,14.3),(20.0,14.3),(22.6,13.3),(24.2,12.1),(24.2,5)]
+    SOFT = [(24.2,5),(24.2,12.1),(25.4,13.0),(27.4,13.3),(29.6,12.5),(31.8,10.6),(33.6,8.2),(34.4,6.4),(33.6,4.9),(32.9,2.6),(26,2.6)]
+    ANAL = [(23.2,-4),(23.4,-9.0),(24.8,-10.9),(26.9,-12.2),(29.2,-11.9),(31.4,-10.0),(33.0,-7.6),(33.6,-5.8),(32.8,-4.2),(32.2,-2),(25,-2)]
+    CAUDAL = [(38.2,-2.0),(39.4,-2.7),(42,-4.7),(45,-6.7),(47.3,-7.9),(48,-7.6),(47.7,-5.2),(46.8,-2.1),(46.3,.3),(46.8,2.7),(47.7,5.9),(48,8.3),(47.3,8.6),(45,7.3),(42,5.2),(39.4,3.2),(38.2,2.6)]
 def adipose(P):
     t, y = ty(P); col = mix(solid(t.shape, (150, 142, 90)), (128, 130, 108), step(33.4, 35.2, t))
     rim = inside(t, y, ADIPOSE) & ~(inside(t + .30, y + .12, ADIPOSE) & inside(t, y + .26, ADIPOSE))
@@ -280,6 +328,7 @@ def dorsal(P):
     col = mix(solid(t.shape, FIN), FIN_PALE, step(.3, 3.2, h) * .55)
     col = mix(col, (84, 94, 80), step(.5, .7, noise(t*1.6, h*1.3)) * .40)
     col = rays(col, k, .80)
+    if GILL: col = mix(col, (48, 60, 58), step(.45, .75, noise(t*.9 + 3, h*.9)) * .35)
     f = (k + .5) % 1
     return rgba(col, inside(t, y + .32*np.sin(f*math.pi), DORSAL))
 def soft_dorsal(P):
@@ -288,21 +337,22 @@ def soft_dorsal(P):
     col = mix(col, (84, 94, 80), step(.52, .7, noise(t*1.5 + 4, h*1.5)) * .35)
     col = rays(col, k, .35 if TROUT else .85)
     if TROUT: col = mix(mix(col, DARK, specks((t - h*.6)*1.25, y*1.1, .78, .92, 21) * .92), (124, 128, 104), step(3.7, 4.9, h) * .8)
+    if GILL: col = mix(col, (22, 28, 30), (1 - step(.7, 1.6, np.hypot((t - 30.2 - (h - 2.4)*.45) / 1.35, (h - 2.4) / 1.5))) * .85)          # dark thumbprint at the back of the fin
     return rgba(col, inside(t, y, SOFT))
 def anal(P):
     t, y = ty(P); h = bot(t) - y; k = (t - h*.60) / .80
     col = mix(solid(t.shape, (160, 166, 150)), (202, 204, 188), step(.4, 4, h) * .7)
     if TROUT: col = mix(solid(t.shape, (224, 150, 130)), (200, 118, 106), step(.4, 3.6, h))
-    if SMALL: col = mix(solid(t.shape, FIN), FIN_PALE, step(.4, 4, h) * .7)
+    if SMALL or GILL: col = mix(solid(t.shape, FIN), FIN_PALE, step(.4, 4, h) * .7)
     return rgba(rays(col, k, .34 if TROUT else .62), inside(t, y, ANAL))
 def caudal(P):
     t, y = ty(P); c = .45; s = (t - 38.4) / 9.5
     k = (y - c) / (2.2 + np.maximum(t - 38.4, 0)*.44) * 7
-    col = mix(solid(t.shape, (128, 137, 122)), (188, 192, 178), step(.05, .7, s)) if not SMALL else mix(solid(t.shape, np.array(FIN)*.86), FIN_PALE, step(.05, .7, s)*.85)
+    col = mix(solid(t.shape, (128, 137, 122)), (188, 192, 178), step(.05, .7, s)) if not SMALL and not GILL else mix(solid(t.shape, np.array(FIN)*.86), FIN_PALE, step(.05, .7, s)*.85)
     if TROUT: col = mix(mix(mix(solid(t.shape, (214, 208, 196)), (198, 186, 126), step(-1.4, .4, y)), (92, 87, 62), step(.08, .34, s)), (160, 146, 118), step(.44, .88, s))      # dark root, paler toward the edge
     col = rays(col, k, .45*step(.12, .40, s) if TROUT else .78, .45)
     if TROUT: col = mix(col, DARK, specks(t*.80, (y - c)*1.5/(1 + .05*np.maximum(t - 40, 0)), .70, np.interp(s, [.1, .7, 1], [.78, .66, .30]), 33) * .85)
-    else: col = mix(col, DARK, (1 - step(38.8, 40.6, t + np.abs(y - c)*.2)) * .55)
+    elif not GILL: col = mix(col, DARK, (1 - step(38.8, 40.6, t + np.abs(y - c)*.2)) * .55)
     if SMALL: col = mix(col, DARK, step(45.6, 47.4, t + np.abs(y - c)*.10) * .45)
     return rgba(col, inside(t, y, CAUDAL))
 def fan(root, e_len, e_wid, length, width, base, tip):
@@ -376,9 +426,10 @@ pt = phi_at(EYE[0], EYE[1]); c = ring(EYE[0], pt)
 n = unit(np.cross(ring(EYE[0], pt - .05) - ring(EYE[0], pt + .05), ring(EYE[0] + .1, pt) - ring(EYE[0] - .1, pt))); n = n * np.sign(n[0])
 n = unit(n + [.45, -.10, 0]); up = unit(np.array([0, 1., 0]) - n*n[1]); fw = np.cross(up, n); fw = fw * np.sign(fw[2]); r = EYE[2]
 disc = lambda rgb, rad: (lambda P: rgba(solid(P.shape[:2], rgb), np.hypot((P - c) @ fw, (P - c) @ up) < rad))
-M.plate('head', c + n*.10, up, n, 2.5, 2.5, disc((52, 60, 50), r*1.16), 'head', px=6)
-M.plate('head', c + n*.26, up, n, 2.2, 2.2, eye(c, fw, up, r), 'head', px=9)
-M.plate('head', c + n*.42, up, n, 1.2, 1.2, lambda P: np.where((np.hypot((P-c)@fw + .26*r, (P-c)@up - .28*r) < .17*r)[..., None], (240,245,240,255.), disc((12,13,13), .50*r)(P)), 'head', px=9)
+big = max(1, r)
+M.plate('head', c + n*.10, up, n, 2.5*big, 2.5*big, disc((52, 60, 50), r*1.16), 'head', px=6)
+M.plate('head', c + n*.26, up, n, 2.2*big, 2.2*big, eye(c, fw, up, r), 'head', px=9)
+M.plate('head', c + n*.42, up, n, 1.2*big, 1.2*big, lambda P: np.where((np.hypot((P-c)@fw + .26*r, (P-c)@up - .28*r) < .17*r)[..., None], (240,245,240,255.), disc((12,13,13), .50*r)(P)), 'head', px=9)
 M.atlas.begin()
 
 FINS = {}
@@ -394,11 +445,15 @@ if TROUT:
     fin('soft_dorsal', soft_dorsal, 20.3, 29.1, low, lambda p, q: 10.9, 'low')
     fin('adipose', adipose, 32.7, 37.4, low, lambda p, q: 4.7, 'low')
     fin('anal', anal, 30.6, 36.9, lambda p, q: -6.6, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
+elif GILL:
+    fin('dorsal', dorsal, 13.6, 24.2, low, lambda p, q: 14.7, 'low')
+    fin('soft_dorsal', soft_dorsal, 24.2, 34.5, low, lambda p, q: 13.4 if p < 31 else 11.6, 'low')
+    fin('anal', anal, 23.2, 33.7, lambda p, q: -12.3, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
 else:
     fin('dorsal', dorsal, 16.5, 24.75, low, lambda p, q: 11.4, 'low')
     fin('soft_dorsal', soft_dorsal, 24.75, 35.4, low, lambda p, q: 10.5 if p < 32 else 9.9, 'low')
     fin('anal', anal, 28.2, 35.1, lambda p, q: -9.1, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
-M.upright('tail', 38.2, 43.6, -4.9, 5.8, caudal, Z0, Y0); M.upright('tail_tip', 43.6, 48.2, -6.2, 7.1, caudal, Z0, Y0)
+M.upright('tail', 38.2, 43.6, *((-6.0, 6.5) if GILL else (-4.9, 5.8)), caudal, Z0, Y0); M.upright('tail_tip', 43.6, 48.2, *((-8.0, 8.7) if GILL else (-6.2, 7.1)), caudal, Z0, Y0)
 
 def paired(name, root, direction, wide, length, width, base, tip, outline=None):
     d = unit(np.array(direction, float)); w = np.array(wide, float); w = unit(w - d*(w @ d))
@@ -407,6 +462,9 @@ def paired(name, root, direction, wide, length, width, base, tip, outline=None):
 if TROUT:
     paired('pectoral', at(11.9, -3.3, 2.35), (.44, -.14, 1), (.35, 1, 0), 5.4, 2.5, (150, 118, 62), (198, 168, 104), [(0,.14),(.45,.40),(.96,.46),(1,.30),(.86,-.12),(.62,-.46),(.24,-.40),(0,-.16)])
     paired('pelvic', at(22.4, -4.2, 1.1), (.28, -.52, 1), (.5, .8, .6), 5.6, 4.1, (212, 168, 76), (238, 220, 160), [(0,.16),(.52,.48),(.80,.10),(1,-.30),(.94,-.44),(.60,-.42),(.24,-.30),(0,-.14)])
+elif GILL:                                           # long pointed pectorals, clear and yellowish
+    paired('pectoral', at(12.6, -2.6, 3.8), (.40, -.10, 1), (.30, 1, 0), 8.6, 4.4, (150, 146, 84), (206, 198, 142), [(0,.16),(.30,.42),(.66,.44),(1,.26),(.86,-.06),(.58,-.36),(.24,-.40),(0,-.18)])
+    paired('pelvic', at(14.2, -8.6, 1.2), (.24, -.62, 1), (.5, .8, .5), 6.8, 3.6, (78, 88, 78), (166, 168, 140), [(0,.18),(.45,.44),(1,.30),(.90,-.10),(.60,-.36),(.24,-.32),(0,-.16)])
 else:
     fore, hind = ((212, 211, 194), (158, 166, 152)), ((196, 197, 180), (146, 154, 142))
     if SMALL: fore = hind = (FIN_PALE, FIN)
@@ -502,7 +560,13 @@ if TROUT:                                            # never still: quicker, tig
     # smaller mouth, smaller gape
     for b in ('jaw', 'maxilla_r', 'maxilla_l'):
         for k in A['strike'][0][b]['rotation'].values(): k['post'] = [round(v*.72, 1) for v in k['post']]
-GAPE = 46                                            # how far the thumb pulls the jaw down
+if GILL:                                             # hangs dead still but for the pectorals; small mouth, small gape
+    a = wave(.45, [.8, 1.2, 1.8, 2.4, 3, 5, 6.5], 42, .5, .4); gape(a, (2.4, .7, 0, 2.4), (2.6, .7, 120, 2.6))
+    a['root'] = {'rotation': [S(1.2, .19), 0, S(1, .27, 40)], 'position': [0, S(.25, .23, 60), 0]}
+    pair(a, 'pectoral', x=S(9, 1.2, 70), y=S(26, 1.2, 0, 20), z=S(10, 1.2, 40)); pair(a, 'pelvic', y=S(5, .4, 0, 4)); fins(a, .72, S(.04, .5, 90, .94)); A['idle'] = (a, None)
+    for b in ('jaw', 'maxilla_r', 'maxilla_l'):
+        for k in A['strike'][0][b]['rotation'].values(): k['post'] = [round(v*.62, 1) for v in k['post']]
+GAPE = 38 if GILL else 46                            # how far the thumb pulls the jaw down
 # held up by the lower lip: hangs, sways, and every few seconds kicks
 gate = 'math.clamp(math.sin(query.anim_time * 97) * 4 - 2.4, 0.05, 1)'
 a = thrash([-5, 8, 11, 12, 11, 10, 14, 15], [0, 12, 30, 50, 72, 96, 125, 155], 980, gate)
@@ -539,27 +603,11 @@ ANIMS[f'animation.{KIND}.hold_third_person'] = {'loop': True, 'bones': {'grip': 
 if KIND == 'largemouth_bass': ANIMS['animation.largemouth_bass.player_lift'] = {'loop': True, 'bones': {
     'rightarm': rot(*[f'variable.is_first_person ? 0 : {v}' for v in (TP_ARM[0] + 18, TP_ARM[1], 0)])}}
 
-# A fishing glove and sleeve, seen in first person only: the arm runs along +Z from the lip.
-M.bone('glove', None, GRIP)
-def cloth(rgb, seam=None):
-    def f(P):
-        q = P - GRIP; k = noise(q[...,2]*3 + q[...,0]*4, q[...,1]*4 + q[...,2]); col = solid(k.shape, rgb) * (1 + (k - .5)*.22)[..., None]
-        if seam: col = np.where((np.abs(q[...,2] - seam[0]) < seam[1])[..., None], seam[2], col)
-        return rgba(col, np.ones(k.shape, bool))
-    return f
-g = lambda c, *size, paint: M.box('glove', GRIP + np.array(c, float), *size, paint, px=1.6)
-BLACK, GREY, NAVY = cloth((46, 50, 54)), cloth((92, 98, 102)), cloth((52, 82, 104), (11.2, .8, (222, 224, 214)))
-g([0, -.6, 4.2], 3.8, 4.2, 4.6, paint=BLACK); g([0, -.6, 8.0], 3.4, 3.8, 3.2, paint=GREY); g([0, -.6, 20.4], 4.5, 4.8, 22, paint=NAVY)
-g([0, 1.35, .9], 1.5, 1.1, 3.8, paint=BLACK); g([0, .5, -.9], 1.4, 1.9, 1.0, paint=GREY)                      # thumb over the lip
-for x in (-1.35, -.45, .45, 1.35): g([x, -2.15, .8], .82, 1.2, 3.4, paint=BLACK)                                # fingers under the chin
+glove(M, GRIP)
 
 if __name__ == '__main__':
     img, used = M.atlas.pack()
-    wrap = [{'name': 'hand', 'pivot': [0, 24, 0], 'binding': 'query.item_slot_to_bone_name(context.item_slot)'}, {'name': 'grip', 'parent': 'hand', 'pivot': [0, 24, 0]}]
-    # The game pins any bone of a held model that shares a name with one of the player's (root, body,
-    # head...) to the player instead of the hand, so the held fish's bones carry a prefix.
-    held = M.geometry(f'geometry.{KIND}_held', (0, 24 - GRIP[1], -GRIP[2]), wrap, (6, 6, [0, 1, 0]), prefix='bass_')
-    next(b for b in held['bones'] if b['name'] == 'bass_glove')['parent'] = 'hand'
+    held = held_geometry(M, f'geometry.{KIND}_held', GRIP)
     write_geo(f'models/entity/{KIND}.geo.json', M.geometry(f'geometry.{KIND}', skip=('glove',)), held)
     if not SMALL: write_json(f'animations/{KIND}.animation.json', {'format_version': '1.8.0', 'animations': ANIMS})     # both bass move alike and share bones
     write_png(f'textures/entity/{KIND}.png', img)

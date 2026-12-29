@@ -112,7 +112,8 @@ class Atlas:
 MIRROR = np.array([-1, 1, 1])
 class Model:
     def __init__(self, tex_w, tex_h, px):
-        self.atlas = Atlas(tex_w, tex_h); self.px = px; self.bones = {}; self.tex = (tex_w, tex_h)
+        self.atlas = Atlas(tex_w, tex_h); self.px = px; self.lap = .07, .10;      # lap: how far neighbouring pieces overlap, along and across
+        self.bones = {}; self.tex = (tex_w, tex_h)
 
     def bone(self, name, parent, pivot):
         self.bones[name] = dict(name=name, parent=parent, pivot=np.array(pivot, float), cubes=[])
@@ -149,8 +150,8 @@ class Model:
         if n[0] < 0: n = -n
         up = unit(e2 - n*(e2 @ n)); e1 = unit(e1 - up*(e1 @ up)); c = (ft + rt + fl + rl) / 4
         s1 = [(p - c) @ e1 for p in q]; s2 = [(p - c) @ up for p in q]
-        lo, hi = (s1[0] + s1[2])/2 - .07 - grow[0], (s1[1] + s1[3])/2 + .07 + grow[1]
-        h = max(s2[0] - s2[2], s2[1] - s2[3]) + .10
+        lo, hi = (s1[0] + s1[2])/2 - self.lap[0] - grow[0], (s1[1] + s1[3])/2 + self.lap[0] + grow[1]
+        h = max(s2[0] - s2[2], s2[1] - s2[3]) + self.lap[1]
         self.plate(name, c + e1*(lo + hi)/2 + up*(sum(s2)/4) + n*lift, up, n, hi - lo, h, paint, mirror, px=px, lined=lined)
 
     def tube(self, name, ring, ts, phis, paint, ends=(0, 0), lift=0., mirror=None, px=None, lined=False):
@@ -188,6 +189,27 @@ class Model:
                                 'visible_bounds_width': bounds[0], 'visible_bounds_height': bounds[1], 'visible_bounds_offset': bounds[2]}, 'bones': out}
 
     def pieces(self): return sum(len(b['cubes']) for b in self.bones.values())
+
+def glove(M, GRIP):
+    """A fishing glove and sleeve, seen in first person only: the arm runs along +Z from the lip."""
+    M.bone('glove', None, GRIP)
+    def cloth(rgb, seam=None):
+        def f(P):
+            q = P - GRIP; k = noise(q[...,2]*3 + q[...,0]*4, q[...,1]*4 + q[...,2]); col = solid(k.shape, rgb) * (1 + (k - .5)*.22)[..., None]
+            if seam: col = np.where((np.abs(q[...,2] - seam[0]) < seam[1])[..., None], seam[2], col)
+            return rgba(col, np.ones(k.shape, bool))
+        return f
+    g = lambda c, *size, paint: M.box('glove', GRIP + np.array(c, float), *size, paint, px=1.6)
+    BLACK, GREY, NAVY = cloth((46, 50, 54)), cloth((92, 98, 102)), cloth((52, 82, 104), (11.2, .8, (222, 224, 214)))
+    g([0, -.6, 4.2], 3.8, 4.2, 4.6, paint=BLACK); g([0, -.6, 8.0], 3.4, 3.8, 3.2, paint=GREY); g([0, -.6, 20.4], 4.5, 4.8, 22, paint=NAVY)
+    g([0, 1.35, .9], 1.5, 1.1, 3.8, paint=BLACK); g([0, .5, -.9], 1.4, 1.9, 1.0, paint=GREY)                      # thumb over the lip
+    for x in (-1.35, -.45, .45, 1.35): g([x, -2.15, .8], .82, 1.2, 3.4, paint=BLACK)                                # fingers under the chin
+def held_geometry(M, ident, GRIP):
+    """The fish as it hangs from the hand. The game pins any bone of a held model that shares a name with one of
+    the player's (root, body, head...) to the player instead of the hand, so these bones carry a prefix."""
+    wrap = [{'name': 'hand', 'pivot': [0, 24, 0], 'binding': 'query.item_slot_to_bone_name(context.item_slot)'}, {'name': 'grip', 'parent': 'hand', 'pivot': [0, 24, 0]}]
+    held = M.geometry(ident, (0, 24 - GRIP[1], -GRIP[2]), wrap, (6, 6, [0, 1, 0]), prefix='bass_')
+    next(b for b in held['bones'] if b['name'] == 'bass_glove')['parent'] = 'hand'; return held
 
 def write_json(path, data, base=RP):
     path = os.path.join(base, path); os.makedirs(os.path.dirname(path), exist_ok=True)

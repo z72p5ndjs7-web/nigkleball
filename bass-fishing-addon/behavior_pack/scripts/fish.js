@@ -40,7 +40,7 @@ export function dress(f, d) {
   if (d.kept) keep(f);
 }
 /** Gives a new wild fish its size. Fish that came with the terrain are met later, by the loop below. */
-const greet = f => { if (f.getDynamicProperty('bass:gp') === undefined) dress(f, wildFish(kindOf(f))); };
+export const greet = f => { if (f.getDynamicProperty('bass:gp') === undefined) dress(f, wildFish(kindOf(f))); };
 export const readFish = f => ({ kind: kindOf(f), cm: cmOf(f), gp: f.getDynamicProperty('bass:gp') ?? cmOf(f), sex: f.getDynamicProperty('bass:sex') ?? 0, name: f.nameTag || undefined });
 export function keep(f) { if (!f.getDynamicProperty('bass:kept')) { f.setDynamicProperty('bass:kept', true); f.triggerEvent('bass:keep'); } }
 export function spawnFish(dim, p, d) {
@@ -105,17 +105,19 @@ world.afterEvents.playerLeave.subscribe(({ playerId }) => stood.delete(playerId)
 
 // ------------------------------------------------------------------ hunting a lure
 export const near = (dim, p, r) => quietly(() => dim.getEntities({ families: [FAMILY], location: p, maxDistance: r })) ?? [];
+/** The small fish, which most of this file leaves to scripts/bait.js. */
+export const smallNear = (dim, p, r) => quietly(() => dim.getEntities({ families: ['bass_bait'], location: p, maxDistance: r })) ?? [];
 function mood(dim, kind, f) {
   const t = world.getTimeOfDay(), dim_ = t > 11000 || t < 1200;      // dusk, night and dawn
-  return taste(kindOf(f), kind) * (dim_ ? kind.dim : kind.day) * (quietly(() => dim.getWeather()) === 'Clear' ? 1 : 1.25) * lerp(1.1, .75, strength(cmOf(f)));
+  return taste(kindOf(f), kind, cmOf(f)) * (dim_ ? kind.dim : kind.day) * (quietly(() => dim.getWeather()) === 'Clear' ? 1 : 1.25) * lerp(1.1, .75, strength(cmOf(f)));
 }
 
 /** One tick of every fish that has this lure in its head. Returns the fish that just bit, if any. */
 export function hunt(lure) {
   const { dim, pos, kind } = lure, t = now();
   const mine = [...busy.values()].filter(j => j.lure === lure);
-  if (t % 5 === 0 && mine.length < 2) for (const f of near(dim, pos, kind.radius)) {
-    if (isBusy(f) || (wary.get(f.id) ?? 0) > t || cmOf(f) < 12 || !f.isInWater) continue;
+  if (t % 5 === 0 && mine.length < 2) for (const f of kind.micro ? [...near(dim, pos, kind.radius), ...smallNear(dim, pos, kind.radius)] : near(dim, pos, kind.radius)) {
+    if (isBusy(f) || (wary.get(f.id) ?? 0) > t || cmOf(f) < (SPECIES[kindOf(f)].fry || kind.micro ? 0 : 12) || !f.isInWater) continue;
     const d = dist(f.location, pos), pull = lure.noise * (1.15 - d / kind.radius) * mood(dim, kind, f);
     if (Math.random() < pull * .30 && waterBetween(dim, add(f.location, { x: 0, y: .2, z: 0 }), pos)) {
       takeOver(f, { lure, mode: 'notice', at: t, bored: 0, side: Math.random() < .5 ? -1 : 1 }); setState(f, STALK); break;
@@ -129,13 +131,13 @@ export function hunt(lure) {
       steer(f, unit(to, .02), to, 12); if (age > 10 + big * 14) { j.mode = 'stalk'; j.at = t; }
     } else if (j.mode === 'stalk') {
       // hang a body length off the lure, a little below it, keeping pace
-      const gap = .5 + lengthOf(f) * .9, goal = Math.max(0, d - gap), v = unit({ x: to.x, y: to.y - .25, z: to.z }, Math.min(.26, .03 + goal * .10));
+      const n = lengthOf(f), gap = Math.min(.5, .15 + n) + n * .9, goal = Math.max(0, d - gap), v = unit({ x: to.x, y: to.y - .25, z: to.z }, Math.min(.26, .03 + goal * .10));
       steer(f, goal > .1 ? v : unit(to, .015), to, 14); setState(f, STALK);
       const still = t - lure.pulledAt, falling = lure.falling && still > 2;
       const p = (falling ? kind.onFall : 0) + (still > 3 && still < 26 ? kind.onPause : still <= 3 ? kind.onMove : .003);
       j.bored += still > 50 ? 1 : -.5; j.bored = Math.max(0, j.bored);
       if (d < gap + .7 && age > 14 + big * 22 && Math.random() < p * mood(dim, kind, f) && !mine.some(o => o.mode === 'strike')) { j.mode = 'strike'; j.at = t; setState(f, STRIKE); }
-      else if (j.bored > 110 || age > (taste(kindOf(f), kind) < .1 ? 130 : 620)) letGo(f, taste(kindOf(f), kind) < .1 ? 900 : 240);        // not its thing: a look, then off
+      else if (j.bored > 110 || age > (taste(kindOf(f), kind, cmOf(f)) < .1 ? 130 : 620)) letGo(f, taste(kindOf(f), kind, cmOf(f)) < .1 ? 900 : 240);        // not its thing: a look, then off
     } else if (j.mode === 'strike') {
       steer(f, unit(to, Math.min(d, .52)), to, 45);
       if (d < .42 && age > 3) { takeOver(f, { mode: 'hooked' }); return f; }
@@ -158,15 +160,15 @@ function growTo(f, extra = 0) {
 function eat(f) {
   const t = world.getAbsoluteTime(), p = f.location;
   keep(f); growTo(f, GROW.perMeal); f.setDynamicProperty('bass:fed', t); sound(f.dimension, 'random.eat', p, .4, 1.5);
-  if (cmOf(f) >= GROW.adult && t - (f.getDynamicProperty('bass:bred') ?? -1e9) > GROW.breedEvery) f.setDynamicProperty('bass:love', t + GROW.inLove);
+  if (cmOf(f) >= (SPECIES[kindOf(f)].adult ?? GROW.adult) && t - (f.getDynamicProperty('bass:bred') ?? -1e9) > GROW.breedEvery) f.setDynamicProperty('bass:love', t + GROW.inLove);
 }
 const close = new Map();      // female id -> how long she has had a mate beside her
 const inLove = (f, t) => (f.getDynamicProperty('bass:love') ?? 0) > t;
 function spawnFry(a, b) {
   const t = world.getAbsoluteTime(), p = a.location, gp = f => f.getDynamicProperty('bass:gp') ?? 40;
   for (const f of [a, b]) { f.setDynamicProperty('bass:bred', t); f.setDynamicProperty('bass:love', undefined); }
-  const n = 2 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < n; i++) spawnFish(a.dimension, { x: p.x, y: p.y + .1, z: p.z }, born(kindOf(a), clamp((gp(a) + gp(b)) / 2 - 4 + 11 * Math.random(), 28, 75), 8 + 3 * Math.random()));
+  const n = 2 + Math.floor(Math.random() * 3), kind = kindOf(a), { fry = [8, 11], limit = [28, 75] } = SPECIES[kind], luck = limit[1] < 40 ? .4 : 1;
+  for (let i = 0; i < n; i++) spawnFish(a.dimension, { x: p.x, y: p.y + .1, z: p.z }, born(kind, clamp((gp(a) + gp(b)) / 2 + luck * (11 * Math.random() - 4), limit[0], limit[1]), within(fry)));
   sound(a.dimension, 'random.orb', p, .5, 1.4); puff(a.dimension, 'minecraft:heart_particle', add(p, { x: 0, y: .6, z: 0 }));
   return n;
 }

@@ -7,7 +7,7 @@ BP = os.path.join(ROOT, 'behavior_pack'); bad = []; J = lambda p: json.load(open
 def need(ok, *msg):
     if not ok: bad.append(' '.join(map(str, msg)))
 
-SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('golden_shiner', 'baitfish_minnow', 'bass_boat')}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly')}}
+SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout', 'bluegill', 'golden_shiner', 'baitfish_minnow') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('bass_boat',)}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug')}}
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; cubes = 0
 for n, g in geos.items():
     if not SKIN[n]: continue

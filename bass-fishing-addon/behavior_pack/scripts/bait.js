@@ -1,10 +1,11 @@
-// Schools of small fish, one kind to a school, and the big fish that hunt them.
+// Schools of small fish, one kind to a school, the big fish that hunt them, and the groups of bluegill they run off.
 import { world, system } from '@minecraft/server';
-import { BAIT, COLD, clamp, lerp, readBait, sizeOf } from './config.js';
-import { add, aim, alive, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
-import { RUN, STALK, STRIKE, cmOf, isBusy, isLed, kindOf, letGo, mouthOf, near, setState, takeOver } from './fish.js';
+import { BAIT, BLUEGILL, CHASE, COLD, SPECIES, clamp, lerp, sizeOf } from './config.js';
+import { add, alive, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
+import { RUN, STALK, STRIKE, cmOf, dress, flee, greet, isBusy, isHooked, isLed, kindOf, lengthOf, letGo, mouthOf, near, setState, takeOver, wildFish } from './fish.js';
+import { appeal, coverNear } from './roam.js';
 
-const FAMILY_BAIT = 'bass_bait', KINDS = Object.keys(BAIT.kinds), kindOfBait = e => KINDS.find(k => BAIT.kinds[k].type === e.typeId);
+const FAMILY_BAIT = 'bass_bait', typeOf = kind => /** @type {any} */ (SPECIES[kind].type);
 /** @type {Map<string, any>} school id -> its fish and where it is going */
 const schools = new Map();
 const homes = new Map();                      // small fish id -> its school
@@ -14,23 +15,18 @@ let made = 0;
 
 function newSchool(dim, kind, at) { const s = { id: `${now()}-${made++}`, dim, kind, at: { ...at }, dir: Math.random() * 6.283, goal: undefined, late: 0, fish: new Map(), scare: 0, join: now() + BAIT.regrow, look: 0, near: [] }; schools.set(s.id, s); return s; }
 function enrol(s, e) {
+  greet(e); if (!e.getDynamicProperty('bass:kept')) s.wild = true;
   const a = Math.random() * 6.283, r = Math.sqrt(Math.random());               // a place of its own in the school: long, flat and loose
   s.fish.set(e.id, { e, slot: { a: Math.cos(a) * r * 1.5, b: Math.sin(a) * r * .8, up: (Math.random() - .5) * .8 }, beat: Math.floor(Math.random() * 8), sway: Math.random() * 6, flee: 0, away: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } }); homes.set(e.id, s);
 }
-/** Puts a whole school in the water. */
-export function release(dim, kind, p, n = Math.round(between(BAIT.kinds[kind].school)), kept = false) {
+/** Puts a whole wild school in the water. */
+function release(dim, kind, p, n = Math.round(between(BAIT.kinds[kind].school))) {
   const s = newSchool(dim, kind, p);
   for (let i = 0; i < n; i++) {
     const q = { x: p.x + (Math.random() - .5) * 1.6, y: p.y + (Math.random() - .5) * .4, z: p.z + (Math.random() - .5) * 1.6 };
-    const e = quietly(() => dim.spawnEntity(/** @type {any} */ (BAIT.kinds[kind].type), isWater(dim, q) ? q : p)); if (!e) continue; e.setRotation({ x: 0, y: Math.random() * 360 - 180 }); if (kept) e.triggerEvent('bass:keep'); enrol(s, e);
+    const e = quietly(() => dim.spawnEntity(typeOf(kind), isWater(dim, q) ? q : p)); if (!e) continue; e.setRotation({ x: 0, y: Math.random() * 360 - 180 }); enrol(s, e);
   }
   if (!s.fish.size) schools.delete(s.id); return s.fish.size;
-}
-/** An egg holds a whole school. */
-export function hatchSchool(player, item) {
-  const kind = readBait(item.typeId), to = aim(player, 8); if (!kind) return false;
-  if (!to?.wet) { sound(player.dimension, 'random.click', player.location, .3); return false; }
-  const top = surfaceY(player.dimension, to.p), c = column(player.dimension, to.p); return release(player.dimension, kind, { ...to.p, y: Math.max((c?.floor ?? top) + .3, top - 1) }, undefined, true) > 0;
 }
 
 // ------------------------------------------------------------------ swimming together
@@ -44,21 +40,40 @@ function wander(s) {
   }
   return best;
 }
+/** Like the largemouth, a school keeps to timber, weeds and lily pads where there are any: it rests there, takes a turn, and comes back. */
+function shelter(s, t) {
+  if (t > (s.seek ?? 0)) {
+    const spots = coverNear(s.dim, s.at, t); if (!spots) { s.seek = t + 6; return undefined; } s.seek = t + (spots.length ? 900 : 200) + 300 * Math.random(); const K = BAIT.kinds[s.kind];
+    const others = [...schools.values()].filter(o => o !== s && o.home && o.dim.id === s.dim.id).map(o => o.home), best = spots.map(q => ({ q, w: appeal(s.kind, q, 0) * (.6 + .8 * Math.random()) / (1 + dist(q, s.at) * .10) / (1 + others.filter(o => dist(o, q) < 4).length) })).sort((a, b) => b.w - a.w);
+    s.home = undefined; for (const { q } of best.slice(0, 24)) {
+      const c = column(s.dim, q); if (!c || c.depth < .8 || c.depth > K.most + 3) continue; const spot = { x: q.x, y: q.pads ? c.top - .75 : clamp(c.top - K.deep, c.floor + .3, c.top - .35), z: q.z };
+      if (waterBetween(s.dim, s.at, spot)) { s.home = spot; s.out = false; break; }
+    }
+  }
+  if (!s.home) return undefined;
+  if (s.out || dist(s.at, s.home) > 3.2) { s.out = false; if (waterBetween(s.dim, s.at, s.home)) return s.home; s.home = undefined; return undefined; }
+  s.out = true; for (let i = 0; i < 6; i++) {
+    const a = Math.random() * 6.283, r = 1 + 1.4 * Math.random(), c = column(s.dim, { x: s.home.x + Math.cos(a) * r, y: s.home.y, z: s.home.z + Math.sin(a) * r }), q = c && { x: s.home.x + Math.cos(a) * r, y: clamp(s.home.y + Math.random() - .5, c.floor + .3, c.top - .3), z: s.home.z + Math.sin(a) * r };
+    if (q && waterBetween(s.dim, s.at, q)) return q;
+  }
+  return undefined;
+}
 function lead(s, t) {
   if (!isWater(s.dim, s.at)) { const some = [...s.fish.values()].find(m => alive(m.e) && m.e.isInWater); if (some) s.at = add(some.e.location, { x: 0, y: .15, z: 0 }); s.goal = undefined; }
-  if (!s.goal || t > s.late) { s.goal = t < (s.rest ?? 0) ? undefined : wander(s); s.late = t + 160; if (!s.goal) { s.dir += 1.5; return; } }
-  const to = sub(s.goal, s.at), d = len(to); if (d < .5) { s.goal = undefined; if (Math.random() < .45) s.rest = t + 40 + 120 * Math.random(); return; }
+  if (!s.goal || t > s.late) { s.goal = t < (s.rest ?? 0) ? undefined : shelter(s, t) ?? wander(s); s.late = t + 160; if (!s.goal) { s.dir += 1.5; return; } }
+  const to = sub(s.goal, s.at), d = len(to); if (d < .5) { s.goal = undefined; if (s.home ? !s.out : Math.random() < .45) s.rest = t + (s.home ? 100 + 200 * Math.random() : 40 + 120 * Math.random()); return; }
   s.dir = Math.atan2(to.z, to.x); const step = add(s.at, unit(to, Math.min(d, t < s.scare ? .13 : BAIT.kinds[s.kind].pace))); if (isWater(s.dim, step)) s.at = step; else s.goal = undefined;
 }
 /** Away from `from`, each fish its own way. */
 function startle(s, from, t, reach) {
   for (const m of s.fish.values()) {
-    if (!alive(m.e) || t < m.flee) continue; const d = sub(add(m.e.location, { x: 0, y: .1, z: 0 }), from), n = len(d); if (n > reach) continue;
+    if (!alive(m.e) || t < m.flee || isBusy(m.e)) continue; const d = sub(add(m.e.location, { x: 0, y: .1, z: 0 }), from), n = len(d); if (n > reach) continue;
     const a = Math.atan2(d.z, d.x) + (Math.random() - .5) * 1.5; m.flee = t + 9 + Math.floor(8 * Math.random()); m.away = { x: Math.cos(a) * BAIT.dash, y: (Math.random() - .45) * .1, z: Math.sin(a) * BAIT.dash };
   }
   s.scare = Math.max(s.scare, t + 60);
 }
 function swim(s, m, t) {
+  if (isBusy(m.e)) { m.v = { x: 0, y: 0, z: 0 }; return; }                        // after a lure, or on the hook
   const p = m.e.location, dim = s.dim, c = Math.cos(s.dir), n = Math.sin(s.dir); let v;
   if (t < m.flee) v = m.away;
   else {
@@ -95,7 +110,7 @@ function chase(s, j, t) {
     return;
   }
   if (j.mode === 'charge') {
-    if (!alive(j.prey?.e)) { j.prey = [...s.fish.values()].filter(o => alive(o.e)).sort((a, b) => dist(a.e.location, m) - dist(b.e.location, m))[0]; if (!j.prey) return stop(); }
+    if (!alive(j.prey?.e)) { j.prey = [...s.fish.values()].filter(o => alive(o.e) && !isHooked(o.e)).sort((a, b) => dist(a.e.location, m) - dist(b.e.location, m))[0]; if (!j.prey) return stop(); }
     if (age === 3) startle(s, m, t, 4); if (j.lucky) { j.prey.flee = 0; if (dist(j.prey.e.location, m) < 1.5) setVelocity(j.prey.e, { x: 0, y: 0, z: 0 }); }
     const to = sub(add(j.prey.e.location, { x: 0, y: .08, z: 0 }), m), d = len(to); j.v = Math.min(.42, j.v + .09); steer(f, unit(to, Math.min(j.v, d + .05)), to, 30); if (d < 1.2) setState(f, STRIKE);
     if (d < .38) {
@@ -106,6 +121,33 @@ function chase(s, j, t) {
   }
   setState(f, 0); if (age > 12) stop();                                          // glide out of it, then back to its own place
 }
+// ------------------------------------------------------------------ running off the bluegill
+/** @type {Set<any>} */
+const pursuits = new Set();
+function pursue(j, t) {
+  const { f, prey } = j, stop = () => { pursuits.delete(j); if (alive(f)) { hungry.set(f.id, t + between(BAIT.appetite)); letGo(f, 40); setVelocity(f, { x: 0, y: 0, z: 0 }); } }; if (!alive(f) || !f.isInWater || !alive(prey)) return stop();
+  const m = mouthOf(f), to = sub(add(prey.location, { x: 0, y: .08, z: 0 }), m), d = len(to), age = t - j.at;
+  if (j.mode === 'close') { if (isBusy(prey) || age > 120) return stop(); steer(f, unit(to, Math.min(.12, .02 + d * .04)), to, 12); if (d < 2.4 && age > 12) { j.mode = 'charge'; j.at = t; setState(f, RUN); } return; }
+  if (j.mode === 'charge') {
+    if (age === 2 && !isBusy(prey)) for (const o of near(f.dimension, prey.location, 2.5)) if (kindOf(o) === 'bg' && !isBusy(o)) flee(o, f.location, 60);                                    // the whole group bolts
+    j.v = Math.min(j.lucky ? .40 : .24, (j.v ?? 0) + .07); steer(f, unit(to, Math.min(j.v, d + .05)), to, 28);
+    if (d < .4 && !isHooked(prey)) { setState(f, STRIKE); if (j.lucky) { const top = surfaceY(f.dimension, m); if (top - m.y < 1.6) { puff(f.dimension, 'bass:splash', { ...m, y: top }); sound(f.dimension, 'random.splash', m, .7, .8); } sound(f.dimension, 'random.eat', m, .5, .8); letGo(prey); prey.remove(); } j.mode = 'done'; j.at = t; }
+    else if (age > 30) { j.mode = 'done'; j.at = t; } return;
+  }
+  setState(f, 0); if (age > 10) stop();
+}
+system.runInterval(() => {
+  const t = now(); for (const j of pursuits) pursue(j, t); if (t % 20 || pursuits.size > 3) return;
+  const dims = new Map(world.getAllPlayers().map(p => [p.dimension.id, p.dimension]));
+  for (const dim of dims.values()) {
+    const all = quietly(() => dim.getEntities({ families: ['bass_fish'] })) ?? [], gills = all.filter(o => alive(o) && kindOf(o) === 'bg' && !isBusy(o) && o.isInWater); if (!gills.length) continue;
+    for (const f of all) {
+      if (!alive(f) || Math.random() > CHASE.odds * (CHASE.eaters[kindOf(f)] ?? 0) || isBusy(f) || isLed(f) || !f.isInWater || t < (hungry.get(f.id) ?? 0)) continue; const eye = add(f.location, { x: 0, y: .2, z: 0 }), long = lengthOf(f);
+      const prey = gills.filter(o => dist(o.location, f.location) < CHASE.notice && long >= CHASE.bigger * lengthOf(o)).sort((a, b) => dist(a.location, f.location) - dist(b.location, f.location))[0]; if (!prey || !waterBetween(dim, eye, add(prey.location, { x: 0, y: .15, z: 0 }))) continue;
+      const small = sizeOf('bg', cmOf(prey)) === 0 && !prey.getDynamicProperty('bass:kept'); pursuits.add({ f, prey, at: t, mode: 'close', lucky: small && Math.random() < CHASE.success }); takeOver(f, { mode: 'chase' }); setState(f, STALK);
+    }
+  }
+});
 const drop = id => { homes.get(id)?.fish.delete(id); homes.delete(id); };
 
 // ------------------------------------------------------------------ every tick
@@ -114,7 +156,7 @@ system.runInterval(() => {
   if (t % 10 === 0) {
     const dims = new Map(world.getAllPlayers().map(p => [p.dimension.id, p.dimension]));
     for (const dim of dims.values()) for (const e of quietly(() => dim.getEntities({ families: [FAMILY_BAIT] })) ?? []) {        // fish back from a saved world find a school of their kind close by
-      if (!alive(e) || homes.has(e.id)) continue; const kind = kindOfBait(e), at = add(e.location, { x: 0, y: .15, z: 0 });
+      if (!alive(e) || homes.has(e.id)) continue; const kind = kindOf(e), at = add(e.location, { x: 0, y: .15, z: 0 });
       enrol([...schools.values()].find(s => s.kind === kind && s.dim.id === dim.id && s.fish.size < 12 && dist(s.at, at) < 6) ?? newSchool(dim, kind, at), e);
     }
   }
@@ -124,7 +166,7 @@ system.runInterval(() => {
     lead(s, t); for (const m of s.fish.values()) quietly(() => swim(s, m, t)); for (const j of s.near) chase(s, j, t);
     if (t % 20 === 0) tempt(s, t);
     if (t % 5 === 0) for (const p of s.dim.getPlayers({ location: s.at, maxDistance: 6 })) if (p.isInWater) startle(s, p.location, t, 2);
-    if (t > s.join) { s.join = t + BAIT.regrow; if (s.fish.size < BAIT.kinds[s.kind].school[0] && isWater(s.dim, s.at)) { const e = quietly(() => s.dim.spawnEntity(/** @type {any} */ (BAIT.kinds[s.kind].type), s.at)); if (e) enrol(s, e); } }
+    if (t > s.join) { s.join = t + BAIT.regrow; if (s.wild && s.fish.size < BAIT.kinds[s.kind].school[0] && isWater(s.dim, s.at)) { const e = quietly(() => s.dim.spawnEntity(typeOf(s.kind), s.at)); if (e) enrol(s, e); } }
   }
   if (t % 1200 === 0) for (const [id, until] of hungry) if (until < t - 2400) hungry.delete(id);
 });
@@ -132,10 +174,22 @@ system.runInterval(() => {
 // ------------------------------------------------------------------ where they come from
 /** The top water block of this column when it lies open to the sky. */
 const topWater = (dim, x, z) => quietly(() => { const b = dim.getTopmostBlock({ x, z }), p = b && { x, y: b.y + 1, z }; return p && isWater(dim, p) ? { x, y: Math.floor(surfaceY(dim, p)), z } : undefined; });
+/** Now and then a group of bluegill turns up in still water of the milder country, two blocks deep or more. */
+function settle(dim, p) {
+  const gills = near(dim, p, BLUEGILL.to + 16).filter(f => kindOf(f) === 'bg'); if (gills.length > BLUEGILL.pack * (BLUEGILL.most - 1)) return;
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * 6.283, r = between([BLUEGILL.from, BLUEGILL.to]), c = topWater(dim, Math.floor(p.x + Math.cos(a) * r), Math.floor(p.z + Math.sin(a) * r)); if (!c || gills.some(f => dist(f.location, c) < 12)) continue;
+    const biome = quietly(() => dim.getBiome(c)); if (!biome || biome.hasTags(['ocean']) || biome.hasTags([COLD]) && Math.random() < .85) continue; const at = { x: c.x + .5, y: c.y + .5, z: c.z + .5 }, depth = column(dim, at)?.depth ?? 0; if (depth < 1.8) continue;
+    let wide = 0; for (let k = 0; k < 8; k++) if (isWater(dim, { x: at.x + Math.cos(k * .785) * 3, y: at.y, z: at.z + Math.sin(k * .785) * 3 })) wide++; if (wide < 6) continue;
+    for (let k = Math.round(between(BLUEGILL.wild)); k > 0; k--) { const q = { x: at.x + Math.random() * 1.6 - .8, y: c.y + .7 - Math.min(depth * .5, 1.5), z: at.z + Math.random() * 1.6 - .8 }, f = quietly(() => dim.spawnEntity(SPECIES.bg.type, isWater(dim, q) ? q : at)); if (f) dress(f, wildFish('bg')); }
+    return;
+  }
+}
 system.runInterval(() => {
   if (!world.gameRules.doMobSpawning) return;
   for (const player of world.getAllPlayers()) {
     const dim = player.dimension, p = player.location; if (dim.id !== 'minecraft:overworld') continue;
+    settle(dim, p);
     const about = [...schools.values()].filter(s => s.dim.id === dim.id && flat(sub(s.at, p)) < BAIT.spawn.to + 14); if (about.length >= BAIT.spawn.most) continue;
     for (let i = 0; i < BAIT.spawn.tries; i++) {
       const a = Math.random() * 6.283, r = between([BAIT.spawn.from, BAIT.spawn.to]), c = topWater(dim, Math.floor(p.x + Math.cos(a) * r), Math.floor(p.z + Math.sin(a) * r)); if (!c || about.some(s => dist(s.at, c) < 14)) continue;

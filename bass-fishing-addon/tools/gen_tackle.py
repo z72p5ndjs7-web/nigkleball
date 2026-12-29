@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Popper, minnow, grub, gold spoon, fly, and the rod, reel and net: geometry, skins and animations.
+"""Popper, minnow, grub, gold spoon, fly, deep minnow, micro jig, small fly, and the rod, reel and net: geometry, skins and animations.
 
 Lures: 1 unit = 1/16 block, nose toward -Z, middle at the entity's origin. Every lure
 has the same bones, so one animation file drives them all. `line` is one block long
@@ -43,49 +43,103 @@ def new(nose, tail, tail2, tex=64):
 half = lambda t: np.linspace(0, math.pi, 6)
 
 def popper():
-    m = new([0, .1, -2.9], [0, .1, 2.6], [0, .1, 4])
-    r = curve([(0,1.12),(.35,1.22),(1.2,1.18),(2.6,1.0),(4.2,.68),(5.4,.30)]); body = shape(r, r, lambda t: -r(t), -2.8)
+    """Golden yellow, cupped face, big dark eye in an orange blush, a treble under the belly and one at the tail."""
+    m = new([0, .1, -2.9], [0, .1, 2.95], [0, .1, 4], 128); Z = -2.8
+    r = curve([(0,1.05),(.3,1.16),(1.1,1.22),(2.2,1.10),(3.6,.84),(4.9,.56),(5.7,.42)]); hi = curve([(0,1.08),(.4,1.20),(1.4,1.34),(2.6,1.30),(4.0,1.08),(5.2,.82),(5.7,.70)]); lo = curve([(0,-1.10),(.4,-1.18),(1.3,-1.16),(2.6,-.94),(4.0,-.52),(5.2,-.16),(5.7,-.02)])
+    body = shape(r, hi, lo, Z); EY = (.86, .40)
     def paint(P):
-        t, y = P[...,2] + 2.8, P[...,1]
-        col = mix(solid(t.shape, (246, 244, 236)), (214, 222, 226), step(.2, -.7, y))
-        sc = np.hypot((t*2.6 + .5*(np.floor(y*3.2) % 2)) % 1 - .5, (y*3.2) % 1 - .5)
-        col = col * (1 - .12*step(.36, .5, sc))[..., None]
-        edge = 1.95 + .18*np.sin(y*7)
-        col = mix(col, (206, 32, 30), 1 - step(edge - .12, edge + .12, t))
+        t, y = P[...,2] - Z, P[...,1]; mid = (hi(t) + lo(t))/2; hn = (y - mid) / ((hi(t) - lo(t))/2)
+        col = np.stack([np.interp(hn, [-1, -.45, -.05, .22, .42, .62, 1], v) for v in ([255,255,246,196,204,255,255],[176,192,170,108,118,206,222],[22,28,20,12,14,30,62])], -1)     # one dark bronze reflection along the side
+        head = 1 - step(1.55, 1.95, t + .22*hn); col = mix(col, (252, 178, 44), head * .82)
+        for edge in (1.72, 2.30): d = t - (edge - .42*hn**2); col = mix(col, (255, 226, 120), np.exp(-(d/.06)**2) * (np.abs(hn) < .85) * .75); col = mix(col, (206, 118, 18), np.exp(-((d + .13)/.07)**2) * (np.abs(hn) < .85) * .55)       # gill covers, moulded in
+        col = mix(col, (240, 72, 18), (1 - step(.42, .86, np.hypot(t - EY[0] - .06, y - EY[1]))) * .95); col = mix(col, (240, 108, 24), (1 - step(.0, .34, t)) * step(.2, -.9, hn) * .8)
         return rgba(col, np.ones(t.shape, bool))
-    m.tube('lure', body, [0, .35, 1.2, 2.6, 4.2, 5.4], half, paint, mirror='lure')
+    m.tube('lure', body, [0, .35, 1.1, 2.2, 3.4, 4.6, 5.7], half, paint, mirror='lure', px=11)
     def cup(P):
-        d = np.hypot(P[...,0], P[...,1]) / 1.12
-        col = mix(solid(d.shape, (96, 12, 14)), (232, 60, 52), step(.25, .95, d)); return rgba(np.where((d < .14)[..., None], STEEL, col), d < 1)
-    m.plate('lure', [0,0,-2.79], [0,1,0], [0,0,-1], 2.3, 2.3, cup)
-    add_eye(m, 'lure', [1.12, .42, -1.75], [1, .30, -.05], .36)
-    add_treble(m, 'lure', -1.0, -.7); add_treble(m, 'lure', -.42, 2.2, 1.2)
-    def feather(P):
-        z, y = P[...,2] - 2.4, np.hypot(P[...,1] - .1, P[...,0]) * np.sign(P[...,1] - .1 + P[...,0]*.01)
-        w = .25 + .75*np.sin(np.clip(z / 2.9, 0, 1) * 2.4); hair = noise(y*9 + 3, z*.6)
-        col = np.where((hair > .60)[..., None], (208, 40, 36), solid(z.shape, (248, 246, 240))); return rgba(col, (np.abs(y) < w*(.75 + .4*hair)) & (z < 2.3 + hair*.7) & (z > 0))
-    for n, up in (([1,0,0], [0,1,0]), ([0,1,0], [1,0,0])): m.plate('tail', [0, .1, 3.8], up, n, 3.0, 2.4, feather, double=True)
+        d = np.hypot(P[...,0], P[...,1]) / 1.10; col = mix(solid(d.shape, (168, 78, 10)), (255, 196, 60), step(.2, .95, d)); return rgba(np.where((d < .15)[..., None], STEEL, col), d < 1)
+    m.plate('lure', [0, 0, Z + .01], [0,1,0], [0,0,-1], 2.3, 2.3, cup, px=11)
+    m.plate('lure', [0, .34, Z + 5.69], [0,1,0], [0,0,1], .9, .9, lambda P: rgba(solid(P.shape[:2], (236, 164, 26)), np.hypot(P[...,0]/.44, (P[...,1] - .34)/.38) < 1), px=11)
+    c, n = np.array([1.15, EY[1], Z + EY[0]]), unit(np.array([1., .22, -.10])); up = unit(np.array([0,1.,0]) - n*n[1]); fw = np.cross(up, n); fw = fw*np.sign(fw[2])
+    def eye(P):
+        u, v = (P - c) @ fw / .50, (P - c) @ up / .50; d = np.hypot(u, v); col = np.where((d > .84)[..., None], (150, 140, 120), solid(d.shape, (18, 16, 12)))
+        col = np.where(((d < .84) & (d > .60) & (v < .25))[..., None], (222, 196, 40), col); return rgba(np.where((np.hypot(u + .22, v - .34) < .22)[..., None], (244, 244, 236), col), d < 1)
+    m.plate('lure', c + n*.09, up, n, 1.05, 1.05, eye, 'lure', px=16)
+    loop = lambda c, r: (lambda P: rgba(solid(P.shape[:2], STEEL), np.abs(np.hypot(P[...,1] - c[1], P[...,2] - c[2]) - r) < .08))
+    for bone, c, r in (('lure', [0, -1.12, -.55], .20), ('tail', [0, .28, 3.1], .22)): m.plate(bone, c, [0,1,0], [1,0,0], r*2.9, r*2.9, loop(c, r), double=True, px=14)
+    add_treble(m, 'lure', -1.38, -.55, 1.3); add_treble(m, 'tail', .05, 3.25, 1.25)
     return m
 
-def minnow():
-    m = new([0, .05, -3.5], [0, .1, 3.0], [0, .1, 4])
-    r = curve([(0,.12),(.5,.42),(1.6,.62),(3,.62),(5,.42),(6.4,.14)]); hi = curve([(0,.15),(.6,.62),(2,.98),(3.6,.92),(5.2,.60),(6.4,.24)]); lo = curve([(0,-.15),(.6,-.58),(2,-.95),(3.6,-.88),(5.2,-.55),(6.4,-.2)])
+def minnow(deep=False):
+    """deep: fatter, navy over white, with the long bill that takes it down."""
+    m = new([0, .05, -3.5], [0, .1, 3.0], [0, .1, 4], 128 if deep else 64); k = 1.16 if deep else 1.
+    r = curve([(0,.12),(.5,.42*k),(1.6,.62*k),(3,.62*k),(5,.42),(6.4,.14)]); hi = curve([(0,.15),(.6,.62*k),(2,.98*k),(3.6,.92*k),(5.2,.60),(6.4,.24)]); lo = curve([(0,-.15),(.6,-.58*k),(2,-.95*k),(3.6,-.88*k),(5.2,-.55),(6.4,-.2)])
     body = shape(r, hi, lo, -3.3)
+    RAMP = [-1,-.6,-.35,.0,.35,.6,1], ([252,252,246,222,70,24,14],[252,253,248,232,104,42,26],[248,252,250,242,176,104,70]) if deep else ([246,240,206,226,150,52,24],[132,170,214,236,196,96,52],[52,110,220,240,196,86,60])
     def paint(P):
         t, y = P[...,2] + 3.3, P[...,1]; hn = y / np.maximum(np.where(y > 0, hi(t), -lo(t)), .1)
-        col = np.stack([np.interp(hn, [-1,-.6,-.35,.0,.35,.6,1], v) for v in ([246,240,206,226,150,52,24],[132,170,214,236,196,96,52],[52,110,220,240,196,86,60])], -1)
+        col = np.stack([np.interp(hn, RAMP[0], v) for v in RAMP[1]], -1)
         sc = np.hypot((t*3.4 + .5*(np.floor(y*4.6) % 2)) % 1 - .5, (y*4.6) % 1 - .5)
         col = col * (1 + (.10*(1 - step(.1, .35, sc)) - .14*step(.38, .5, sc)) * step(1.3, 1.7, t))[..., None]
-        bars = step(.35, .8, np.sin(t*4.2)) * step(.15, .45, hn) * step(1.6, 2, t); col = mix(col, (18, 34, 34), bars*.7)
-        col = mix(col, (24, 30, 30), (1 - step(.10, .24, np.hypot(t - 1.75, (y - .02)*1.1))) * .9)
+        if deep: col = mix(col, (150, 196, 240), np.exp(-((hn - .20)/.10)**2) * step(1.4, 2.2, t) * .6)                   # a line of light where blue meets white
+        else: bars = step(.35, .8, np.sin(t*4.2)) * step(.15, .45, hn) * step(1.6, 2, t); col = mix(col, (18, 34, 34), bars*.7)
+        col = mix(col, (24, 30, 30), (1 - step(.10, .24, np.hypot(t - 1.75, (y - .02)*1.1))) * (.0 if deep else .9))
         return rgba(col, np.ones(t.shape, bool))
     m.tube('lure', body, [0, .5, 1.6, 3, 4.6, 6.0, 6.4], half, paint, mirror='lure')
-    def lip(P):
-        x, d = P[...,0], (P[...,1] + .30) * -1.0; k = np.hypot(x / .72, (d - .48) / .72)
-        return rgba(mix(solid(x.shape, (206, 232, 238)), (150, 190, 204), step(.6, .95, k)), k < 1)
-    m.plate('lure', [0, -.78, -3.35], [0, 1, .80], [0, .80, -1], 1.6, 1.7, lip, double=True)
-    add_eye(m, 'lure', [.54, .24, -2.35], [1, .15, -.25], .33, (244, 244, 236))
-    add_treble(m, 'lure', -.86, -1.0, 1.15); add_treble(m, 'tail', -.05, 3.1, 1.1)
+    if deep:                                         # clear bill, two units long, lying close to level
+        root, along = np.array([0, -.42, -2.95]), unit(np.array([0, -.50, -1.]))
+        def bill(P):
+            a, x = (P - root) @ along, np.abs(P[...,0]); w = np.interp(a, [0, .5, 1.5, 2.1, 2.4], [.34, .52, .84, .74, .30]); edge = step(.70, .96, x / w)
+            return rgba(mix(mix(solid(a.shape, (214, 236, 244)), (150, 194, 214), edge), (180, 188, 194), (np.hypot(x, a - .75) < .16) * 1.), (x < w) & (a > -.05) & (a < 2.4))
+        m.plate('lure', root + along*1.18, along, np.cross(along, [1., 0, 0]), 1.8, 2.5, bill, double=True)
+    else:
+        def lip(P):
+            x, d = P[...,0], (P[...,1] + .30) * -1.0; k = np.hypot(x / .72, (d - .48) / .72)
+            return rgba(mix(solid(x.shape, (206, 232, 238)), (150, 190, 204), step(.6, .95, k)), k < 1)
+        m.plate('lure', [0, -.78, -3.35], [0, 1, .80], [0, .80, -1], 1.6, 1.7, lip, double=True)
+    add_eye(m, 'lure', [.54*k, .24, -2.35], [1, .15, -.25], .38 if deep else .33, (250, 214, 70) if deep else (244, 244, 236))
+    add_treble(m, 'lure', -.86*k, -1.0, 1.15); add_treble(m, 'tail', -.05, 3.1, 1.1)
+    return m
+
+def tuft(m, bone, root, along, long, wide, pale, dark, seed=0, px=16):
+    """Soft fibres trailing from a point, as two crossed plates."""
+    root, along = np.array(root, float), unit(np.array(along, float))
+    for side in (np.array([1., 0, 0]), unit(np.cross(along, [1., 0, 0]))):
+        def f(P, side=side):
+            q = P - root; a, b = q @ along / long, q @ side / wide; k = noise(b*9 + 5 + seed, a*1.3 + seed); w = .22 + .55*np.sin(np.clip(a, 0, 1)*2.1)
+            return rgba(mix(solid(a.shape, pale), dark, step(.42, .72, k)), (a > 0) & (a < .72 + .40*k) & (np.abs(b) < w*(.70 + .5*k)))
+        m.plate(bone, root + along*long*.54, along, np.cross(along, side), wide*1.7, long*1.12, f, double=True, px=px)
+def small_hook(m, z0, z1, y=0., up=True, r=.34):
+    """One fine hook: shank from z0 to z1, bent up (jig) or down (fly)."""
+    s = 1 if up else -1
+    def f(P):
+        z, v = P[...,2], (P[...,1] - y)*s; k = (np.abs(v) < .055) & (z > z0) & (z < z1) | (np.abs(np.hypot(z - z1, v - r) - r) < .06) & (z > z1 - .02) | (np.abs(v - 2*r) < .055) & (z > z1 - .55) & (z < z1 + .02) | (np.hypot(z - z1 + .45, v - 2*r + .09) < .10)
+        return rgba(solid(z.shape, (184, 190, 196)), k)
+    m.plate('lure', [0, y + s*r, (z0 + z1 + r)/2], [0,1,0], [1,0,0], z1 - z0 + r*2 + .3, r*2.8, f, double=True, px=16)
+
+def jig():
+    """Micro jig: a pinhead of orange lead with an eye, a chartreuse body and a soft white tail."""
+    m = new([0, .45, -1.05], [0, 0, .35], [0, 0, 1.2], 128); hr = curve([(0,.10),(.16,.36),(.45,.52),(.8,.44),(1.05,.26)]); head = shape(hr, hr, lambda t: -hr(t), -1.5)
+    br = lambda t: .27 + .05*np.cos(np.asarray(t)*math.pi*2/.26); body = shape(br, br, lambda t: -br(t), -.5)
+    def lead(P): return rgba(mix(mix(solid(P.shape[:2], (246, 104, 34)), (255, 176, 96), step(.15, .5, P[...,1])), (196, 60, 20), step(-.1, -.5, P[...,1])), np.ones(P.shape[:2], bool))
+    def chenille(P): k = noise(P[...,2]*9, P[...,1]*9 + P[...,0]*7); return rgba(mix(solid(k.shape, (176, 206, 40)), (232, 244, 110), k), np.ones(k.shape, bool))
+    m.tube('lure', head, [0, .16, .45, .8, 1.05], half, lead, mirror='lure', px=15); m.tube('lure', body, [0, .45, .95], half, chenille, mirror='lure', px=15)
+    add_eye(m, 'lure', [.47, .10, -1.10], [1, .12, -.12], .24, (250, 250, 240)); small_hook(m, -1.0, .75, .28)
+    tuft(m, 'tail', [0, 0, .30], [0, .02, 1], 1.9, 1.05, (250, 250, 240), (206, 222, 120)); tuft(m, 'tail2', [0, .02, .95], [0, .08, 1], 1.25, .75, (255, 255, 250), (232, 238, 190), 3)
+    m.plate('lure', [0, .56, -1.12], [0,1,0], [1,0,0], .5, .5, lambda P: rgba(solid(P.shape[:2], STEEL), np.abs(np.hypot(P[...,1] - .58, P[...,2] + 1.12) - .15) < .06), double=True, px=16)
+    return m
+
+def bug():
+    """Small fly: a floating bug, yellow and black, with rubbery legs and a white post to see it by."""
+    m = new([0, .05, -1.2], [0, .05, .75], [0, .05, 1.2], 128); r = curve([(0,.16),(.2,.36),(.55,.42),(.85,.27),(1.2,.36),(1.65,.30),(1.95,.08)]); body = shape(r, lambda t: r(t) + .06, lambda t: -r(t) + .06, -1.1)
+    def foam(P):
+        t = P[...,2] + 1.1; k = noise(t*7, P[...,1]*7 + P[...,0]*5); col = mix(solid(t.shape, (246, 200, 44)), (255, 226, 110), k)
+        return rgba(np.where(((t > .78) & (t < .98) | (t > 1.32) & (t < 1.52) | (t < .14))[..., None], (34, 30, 28), col), np.ones(t.shape, bool))
+    m.tube('lure', body, [0, .2, .55, .85, 1.2, 1.65, 1.95], half, foam, mirror='lure', px=15); add_eye(m, 'lure', [.33, .16, -.82], [1, .3, -.3], .15, (200, 40, 30)); small_hook(m, -1.0, .72, -.05, False, .30)
+    c = np.array([0, .10, -.28]); n = unit(np.array([0, .12, -1.]))
+    def hackle(P):
+        a, b = P[...,0], P[...,1] - .10; d, th = np.hypot(a, b), np.arctan2(b, a); k = noise(th*7 + 20, d*.4); return rgba(mix(solid(d.shape, (120, 84, 50)), (214, 176, 120), step(.3, .9, d)), (d > .2) & (d < .62 + .42*k) & (np.abs((th*22/(2*math.pi)) % 1 - .5) > .25))
+    for z in (0, .26): m.plate('lure', c + [0, 0, z], [0,1,0], n, 2.1, 2.1, hackle, double=True, px=14)
+    tuft(m, 'lure', [0, .32, -.42], [0, 1, .15], .85, .55, (252, 252, 246), (222, 226, 222)); tuft(m, 'tail', [0, .06, .75], [0, .10, 1], .9, .5, (214, 176, 120), (120, 84, 50), 7)
     return m
 
 def grub():
@@ -230,6 +284,9 @@ ANIMS = {
   'animation.bass_lure.minnow': b(lure=[f'-6 + {GO} * 16', f'{sin(5.5, 13)} * {GO}', f'{sin(5.5, 24, 60)} * {GO} + {sin(.6, 3)}'], tail=[0, f'{sin(5.5, 10, 90)} * {GO}', 0]),
   'animation.bass_lure.grub': b(lure=[f'14 - {GO} * 10', f'{sin(1.4, 5)} * {GO}', 0], tail=[0, f'{sin(4.2, 34)} * (0.2 + {GO} * 0.8)', 0], tail2=[0, f'{sin(4.2, 52, 80)} * (0.2 + {GO} * 0.8)', 0]),
   'animation.bass_lure.spoon': b(lure=[f'10 - {GO} * 8', f'{sin(3.2, 20)} * {GO}', f'{sin(3.2, 48, 70)} * {GO} + {sin(.5, 6)}'], tail=[0, f'{sin(3.2, 22, 120)} * {GO}', f'{sin(3.2, 30, 20)} * {GO}']),
+  'animation.bass_lure.deep': b(lure=[f'-4 + {GO} * 30', f'{sin(4.2, 11)} * {GO}', f'{sin(4.2, 20, 60)} * {GO} + {sin(.6, 3)}'], tail=[0, f'{sin(4.2, 9, 90)} * {GO}', 0]),
+  'animation.bass_lure.jig': b(lure=[f'16 - {GO} * 22', f'{sin(1.8, 5)} * {GO}', 0], tail=[f'{sin(1.3, 9)}', f'{sin(2.2, 10)}', 0], tail2=[f'{sin(1.3, 14, 70)}', f'{sin(2.2, 16, 80)}', 0]),
+  'animation.bass_lure.bug': b(lure={'rotation': [f'4 + {sin(.8, 4)} - {GO} * 12', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),
   'animation.bass_lure.fly': b(lure={'rotation': [f'6 + {sin(.8, 4)} - {GO} * 14', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),
   'animation.bass_rod.hold_first_person': b(rod={'rotation': ROD_FP[0], 'position': ROD_FP[1]}),
   'animation.bass_rod.hold_third_person': b(rod={'rotation': ROD_TP[0], 'position': ROD_TP[1]}),
@@ -240,7 +297,7 @@ ANIMS = {
 }
 if __name__ == '__main__':
     geos = []
-    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', grub), ('spoon', spoon), ('fly', fly)):
+    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', grub), ('spoon', spoon), ('fly', fly), ('deep', lambda: minnow(True)), ('jig', jig), ('bug', bug)):
         m = f(); img, used = m.atlas.pack(); write_png(f'textures/entity/bass_lure_{nm}.png', img)
         geos.append(m.geometry(f'geometry.bass_lure_{nm}', bounds=(70, 40, [0, 0, 0]))); print(nm, 'pieces', m.pieces(), 'rows', used, '/', m.tex[1])
     write_geo('models/entity/bass_lures.geo.json', *geos)

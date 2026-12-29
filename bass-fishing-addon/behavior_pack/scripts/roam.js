@@ -1,6 +1,6 @@
 // What the fish do when nobody is fishing: bass hang around cover, trout keep swimming into the current.
 import { world, system, BlockTypes, BlockVolume } from '@minecraft/server';
-import { COLD, FAMILY, HAUNT, SPECIES, TROUT, clamp, lerp, sizeOf } from './config.js';
+import { BLUEGILL, COLD, FAMILY, HAUNT, SPECIES, TROUT, clamp, lerp, sizeOf } from './config.js';
 import { add, alive, blockAt, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, sound, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
 import { LEAP, cmOf, isBusy, isLed, kindOf, letGo, near, setState, takeOver, wildFish, dress } from './fish.js';
 
@@ -33,6 +33,7 @@ function level(kind, c, pads = false) {
   const room = Math.max(0, c.depth - .6), x = Math.random(); let y;
   if (kind === 'lb') y = pads ? c.top - .7 - .5 * x : c.floor + .12 + room * .75 * x;
   else if (kind === 'sb') y = c.floor + .12 + room * (Math.random() < .05 ? x : .35 * x * x);                                         // hugs the bottom, all but one trip in twenty
+  else if (kind === 'bg') y = pads ? c.top - .6 - .5 * x : c.top - .6 - (.2 + .8 * x) * Math.min(room, BLUEGILL.deep);
   else y = c.top - .55 - x * Math.min(room, TROUT.deep - 1.2);
   return clamp(y, c.floor + .08, Math.max(c.floor + .08, c.top - .5));
 }
@@ -63,7 +64,7 @@ const wooden = () => timber ??= BlockTypes.getAll().map(b => b.id).filter(id => 
   || /^minecraft:(mangrove_roots|muddy_mangrove_roots|fence_gate|trapdoor|standing_sign|wall_sign|ladder|chest|trapped_chest|barrel|crafting_table|bookshelf|chiseled_bookshelf|composter|loom|lectern|cartography_table|fletching_table|noteblock|jukebox|wood|log2?|planks|fence)$/.test(id));
 const known = new Map();      // patch of water -> the cover in it; no `spots` yet while it is being looked over
 /** Columns of water beside good cover near `p`, each with how good it is. Undefined while the fish is still looking around. */
-function coverNear(dim, p, t) {
+export function coverNear(dim, p, t) {
   const c = [p.x, p.y, p.z].map(v => Math.floor(v / 5) * 5 + 2), key = [dim.id, ...c].join(), old = known.get(key); if (old && old.until > t) return old.spots;
   const entry = { until: t + 200, spots: undefined }; known.set(key, entry); system.runJob(lookOver(dim, c, entry)); return undefined;
 }
@@ -77,14 +78,14 @@ function* lookOver(dim, c, entry) {
   const wet = i => cell[i] === 1 || cell[i] === 2, spot = (i, up, pads, good) => spots.push({ x: x0 + i % W + .5, y: y0 + Math.floor(i / UP) + up, z: z0 + Math.floor(i % UP / W) + .5, pads, good });
   for (const [k, i] of weeds) {                                                // plenty of plants within a 5 by 5 patch
     let near = 0; for (let u = -2; u <= 2; u++) if (k % W + u >= 0 && k % W + u < W) for (let w = -2; w <= 2; w++) if (weeds.has(k + u + W * w)) near++;
-    if (near >= HAUNT.weeds) spot(i, cell[i] === 3 ? -.5 : .5, cell[i] === 3, Math.min(3, near / 4)); if (++n % 20 === 0) yield;
+    if (near >= HAUNT.weeds) spot(i, cell[i] === 3 ? -.5 : .5, cell[i] === 3, Math.min(3, 1.4 + near / 7)); if (++n % 20 === 0) yield;
   }
   // Wood of any kind and shape: water right beside it, or in its shade under a pier or a fallen trunk. The more of it, the better.
   const box = new BlockVolume({ x: x0, y: y0, z: z0 }, { x: x0 + W - 1, y: y0 + H - 1, z: z0 + W - 1 }), logs = quietly(() => dim.getBlocks(box, { includeTypes: wooden() }, true)), wood = [], taken = new Set(), per = new Map(); n = 0;
   yield; for (const b of logs?.getBlockLocationIterator() ?? []) { const i = b.x - x0 + W * (b.z - z0) + UP * (b.y - y0); wood.push(i); const k = Math.floor(i % W / 5) + 9 * Math.floor(i % UP / W / 5); per.set(k, (per.get(k) ?? 0) + 1); if (++n % 60 === 0) yield; if (n > 2400) break; }
   for (const i of wood) {
     const x = i % W, z = Math.floor(i % UP / W), good = 3.4 + Math.min(1.6, .1 * (per.get(Math.floor(x / 5) + 9 * Math.floor(z / 5)) ?? 0)); if (++n % 40 === 0) yield;
-    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); spots[spots.length - 1].share = .6; } };
+    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); Object.assign(spots[spots.length - 1], { share: .6, wood: true }); } };
     if (x > 0) put(i - 1, .5); if (x < W - 1) put(i + 1, .5); if (z > 0) put(i - W, .5); if (z < W - 1) put(i + W, .5); put(i - UP, .4); if (i >= UP && !cell[i - UP]) put(i - 2 * UP, .4);
   }
   // Anything that stands in the water: up to nine blocks across with water all round it, two high or reaching the surface.
@@ -104,10 +105,16 @@ function* lookOver(dim, c, entry) {
   for (const i of post) if (i + UP < cell.length && (stands[i + UP] || !wet(i + UP) && !stands[i - UP])) for (const d of NEXT) if (cell[i + d] === 1 && !taken.has((i + d) % UP)) { taken.add((i + d) % UP); spot(i + d, .5, false, 2.2); }
   entry.spots = spots; entry.until = now() + (spots.length ? 900 : 400);
 }
+/** How much this kind of fish thinks of a spot. Largemouth, bluegill and the small fish like timber, weeds and lily pads about equally;
+ *  smallmouth go for timber, the deeper down the better. */
+export function appeal(kind, s, sea) {
+  if (kind !== 'sb') return s.wood ? 2.7 + (s.good - 3.4) * .3 : s.good;
+  return (s.wood ? s.good * 1.5 : s.good * .4) * clamp(.8 + (sea - s.y) * .10, .7, 2.2);
+}
 function chooseHome(m, t) {
   const spots = coverNear(m.f.dimension, m.f.location, t); if (!spots) return false;
   m.look = t + (spots.length ? 600 : 150) + 200 * Math.random(); const p = m.f.location, others = [...minds.values()].filter(o => o !== m && o.home && o.f.isValid && o.f.dimension.id === m.f.dimension.id).map(o => o.home);
-  const worth = s => s.good * (.7 + .6 * Math.random()) / (1 + dist(s, p) * .12) / (1 + (s.share ?? 1.5) * others.filter(o => dist(o, s) < 1.6).length);                 // wood is worth sharing
+  const sea = surfaceY(m.f.dimension, mid(m.f)), worth = s => appeal(m.kind, s, sea) * (.7 + .6 * Math.random()) / (1 + dist(s, p) * .12) / (1 + (s.share ?? 1.5) * others.filter(o => dist(o, s) < 1.6).length);                 // wood is worth sharing
   const best = spots.map(s => ({ s, w: worth(s) })).sort((a, b) => b.w - a.w).map(o => o.s);
   // first whatever it can see from here, then ways round a corner
   for (const [some, straight] of /** @type {[typeof best, boolean][]} */ ([[best.slice(0, 24), true], [best.slice(0, 4), false]])) for (const s of some) {
@@ -120,9 +127,35 @@ function perch(m) {
   const h = m.home, dim = m.f.dimension; for (let i = 0; i < 6; i++) { const q = { x: h.x + (i ? Math.random() * 2 - 1 : 0), y: h.y, z: h.z + (i ? Math.random() * 2 - 1 : 0) }, c = column(dim, q); if (c && (i > 2 || Math.random() < .5)) return { ...q, y: level(m.kind, c, h.pads) }; }
   const c = column(dim, h); return c && { x: h.x, y: level(m.kind, c, h.pads), z: h.z };
 }
+// ------------------------------------------------------------------ bluegill: up to six keep together
+const packs = new Set();
+/** The group this fish swims with, joining one close by that has room, or starting its own. */
+function packOf(m, t) {
+  if (m.pack && (m.pack.has(m) || !m.pack.size)) { for (const o of m.pack) if (!alive(o.f)) m.pack.delete(o); if (m.pack.size) return m.pack; }
+  const p = m.f.location; let best, far = 9;
+  for (const all of packs) {
+    for (const o of all) if (!alive(o.f)) all.delete(o); if (!all.size) { packs.delete(all); continue; }
+    const head = [...all][0]; if (all.size >= BLUEGILL.pack || head.f.dimension.id !== m.f.dimension.id) continue; const d = dist(head.f.location, p); if (d < far) { far = d; best = all; }
+  }
+  best ??= new Set(); best.add(m); packs.add(best); m.pack = best; return best;
+}
+/** Everyone but the first of the group goes where the first one goes. True when that settles what this fish does. */
+function tagAlong(m, t) {
+  const head = [...packOf(m, t)][0]; if (head === m) {                          // alone, with others about: throw in with them
+    if (m.pack.size === 1 && packs.size > 1 && t > (m.lonely ?? 0)) { m.lonely = t + 200; packs.delete(m.pack); m.pack.delete(m); m.pack = undefined; packOf(m, t); }
+    return false;
+  }
+  if (dist(head.f.location, m.f.location) > 16) { m.pack.delete(m); m.pack = undefined; return false; }
+  if (m.home !== head.home) {
+    m.home = head.home; m.look = t + 1e6; if (m.home) { const spot = perch(m), way = spot && route(m, spot); if (way) { go(m, t, ...way); return true; } m.home = undefined; }
+  }
+  m.look = Math.max(m.look, t + 40); if (m.home || flat(sub(head.f.location, m.f.location)) < 2.5 && !head.goals.length) return false;
+  const at = head.goals.at(-1) ?? head.f.location, spot = somewhere(m, at, 1.5); if (!spot) return false; go(m, t, spot); m.until = t + 20; return true;
+}
 function hang(m, t) {
+  if (m.kind === 'bg' && !m.goals.length && t % 10 === m.beat && tagAlong(m, t)) return;
   const pace = SPECIES[m.kind].pace * (.8 + .5 * m.big);
-  if (m.goals.length) { if (!follow(m, t, pace)) { const lost = m.home && len(flat(sub(m.home, m.f.location))) > 5; m.until = t + (lost ? 10 : between(m.home ? HAUNT.rest : HAUNT.idle)); m.glance = t + 30; } return; }
+  if (m.goals.length) { if (!follow(m, t, pace)) { const lost = m.home && len(flat(sub(m.home, m.f.location))) > 5; m.until = t + (lost ? 10 : between(m.kind === 'bg' ? BLUEGILL.rest : m.home ? HAUNT.rest : HAUNT.idle)); m.glance = t + 30; } return; }
   if (t < m.until) {                                                           // hanging still, now and then looking another way
     if (t < m.glance) return; const r = m.f.getRotation().y; m.face ??= r + Math.random() * 90 - 45; const off = wrap(m.face - r);
     if (Math.abs(off) < 2) { m.face = undefined; m.glance = t + 50 + 130 * Math.random(); } else m.f.setRotation({ x: 0, y: wrap(r + clamp(off * .12, -2.5, 2.5)) });
@@ -131,7 +164,7 @@ function hang(m, t) {
   if (t >= m.look) { const had = m.home; m.home = undefined; if (!chooseHome(m, t)) { m.home = had; m.until = t + 2 + 8 * Math.random(); return; } if (m.goals.length) return; }
   if (!m.home) return go(m, t, somewhere(m, m.f.location, 8));
   const spot = perch(m); if (!spot) { m.home = undefined; m.look = 0; return; }
-  if (Math.random() < .2) return go(m, t, ...(route(m, spot) ?? []));                                                                 // just a shuffle to another side
+  if (Math.random() < (m.kind === 'bg' ? 1 - BLUEGILL.stray : .2)) return go(m, t, ...(route(m, spot) ?? []));                                                                 // just a shuffle to another side
   const out = somewhere(m, m.home, HAUNT.loop, .4); if (!out) return go(m, t, spot);
   const dim = m.f.dimension, more = somewhere(m, m.home, HAUNT.loop, .4), a = add(out, { x: 0, y: .2, z: 0 }), b = more && add(more, { x: 0, y: .2, z: 0 }), end = add(spot, { x: 0, y: .2, z: 0 });
   if (more && waterBetween(dim, a, b) && waterBetween(dim, b, end)) go(m, t, out, more, spot); else go(m, t, out, ...(waterBetween(dim, a, end) ? [spot] : []));
