@@ -1,0 +1,5 @@
+{"format_version":"1.20.30","minecraft:attachable":{"description":{"identifier":"bass:peacock_catch_3_two","materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},"textures":{"default":"textures/entity/peacock_bass","enchanted":"textures/misc/enchanted_item_glint"},"geometry":{"default":"geometry.peacock_bass_held"},"animations":{"hold_first_person":
+"animation.peacock_bass.cradle_first_person","hold_third_person":
+"animation.peacock_bass.cradle_third_person","held":
+"animation.peacock_bass.cradled"},"scripts":{"pre_animation":["variable.length = 17.07;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
+"controller.render.bass"]}}}

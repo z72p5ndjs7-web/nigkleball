@@ -1,6 +1,7 @@
 // Every number worth tuning lives here. Speeds are blocks per tick (20 ticks = 1 second).
 export const ROD = 'bass:rod', FEED = 'bass:feed', NET = 'bass:net', LURE = 'bass:lure', FAMILY = 'bass_fish', COLD = 'spawns_cold_variant_farm_animals';
 export const PER_SLOT = 5;                 // fish in one inventory slot
+export const TWO_HANDS = 45;               // cm from which a fish is held level in both hands
 
 // Every fish. Those marked `small` swim in schools (scripts/bait.js). In `sizes`, `blocks` is the drawn length, `from` the cm at which a growing fish steps up to it,
 // `wild` the cm range of new fish, `odds` how many of 100 wild fish are that size, and `dash` how fast it
@@ -8,6 +9,7 @@ export const PER_SLOT = 5;                 // fish in one inventory slot
 // `likes` lists the lures it goes for, best first. `promise` is how big a raised fish may get: usual, lucky, rare.
 // Optional: `adult` cm at which it breeds, `fry` cm of its young and `limit` how big those may get, `nibble` how much its largest size cares for full-size lures.
 // `other` is how much it cares for lures not on its list, `jumpy` how often it leaps on the hook (others: .45).
+// `held` draws the fish that much longer in the hand than in the water.
 // tools/gen_pack.py reads this list for the entities, items and models.
 export const SPECIES = {
   lb: { type: 'bass:largemouth', name: 'Largemouth Bass', model: 'largemouth_bass', moves: 'largemouth_bass', catch: 'bass:catch_', egg: 'bass:egg_', best: 'bass:best', heavy: 9.8e-6,
@@ -47,14 +49,14 @@ export const SPECIES = {
       { name: 'ใหญ่', blocks: 1.0, from: 54, wild: [58, 78], odds: 6, dash: .50 },
     ] },
   gd: { type: 'bass:dorado', name: 'Golden Dorado', model: 'golden_dorado', moves: 'golden_dorado', catch: 'bass:dorado_catch_', egg: 'bass:dorado_egg_', best: 'bass:best_gd', heavy: 1e-5,
-    likes: ['spoon', 'minnow', 'popper'], jumpy: .92, promise: [[40, 54], [56, 72], [72, 94]], pace: .10,
+    likes: ['spoon', 'minnow', 'popper'], held: 1.25, jumpy: .92, promise: [[40, 54], [56, 72], [72, 94]], pace: .10,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [22, 32], odds: 62, dash: .20 },
       { name: 'กลาง', blocks: .6, from: 36, wild: [40, 56], odds: 32, dash: .33 },
       { name: 'ใหญ่', blocks: 1.0, from: 61, wild: [65, 90], odds: 6, dash: .52 },
     ] },
   gm: { type: 'bass:mahseer', name: 'Golden Mahseer', model: 'golden_mahseer', moves: 'golden_mahseer', catch: 'bass:mahseer_catch_', egg: 'bass:mahseer_egg_', best: 'bass:best_gm', heavy: 7.5e-6,
-    likes: ['spoon', 'popper', 'minnow', 'grub'], promise: [[38, 54], [58, 74], [78, 99]], pace: .09,
+    likes: ['spoon', 'popper', 'minnow', 'grub'], held: 1.25, promise: [[38, 54], [58, 74], [78, 99]], pace: .09,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 56, dash: .20 },
       { name: 'กลาง', blocks: .6, from: 34, wild: [38, 52], odds: 32, dash: .33 },
@@ -167,6 +169,8 @@ export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const strength = cm => clamp((cm - 22) / 43, 0, 1);                       // 0 small .. 1 trophy
 export const sizeOf = (kind, cm) => SPECIES[kind].sizes.findLastIndex(s => cm >= s.from);
+/** The held-fish item for a fish: one for each size, and another of the same size for fish that take two hands. */
+export const heldId = (kind, cm) => `${SPECIES[kind].catch}${sizeOf(kind, cm) + 1}${cm >= TWO_HANDS ? '_two' : ''}`;
 export const blocksOf = (kind, cm) => SPECIES[kind].sizes[sizeOf(kind, cm)].blocks;
 /** How keen this fish is on a lure, by the order it likes them. */
 export const taste = (kind, lure, cm) => TASTE[SPECIES[kind].likes.indexOf(lure.as ?? lure.key)] ?? (kind === 'bg' || SPECIES[kind].small ? (kind === 'bg' && sizeOf(kind, cm) === SPECIES.bg.sizes.length - 1 ? SPECIES.bg.nibble : 0) : SPECIES[kind].other ?? DISLIKE);
@@ -176,4 +180,4 @@ export const label = f => `${f.cm.toFixed(1)} ซม. · ${weigh(f)} ${f.sex ? '
 const ALL = Object.keys(SPECIES);
 export const kindOfType = Object.fromEntries(ALL.map(k => [SPECIES[k].type, k]));
 /** Species and size number (from 1) of a held-fish item or an egg, or undefined. The eggs of the small fish carry no number. */
-export const readId = (id, what) => { const kind = id && ALL.find(k => id.startsWith(SPECIES[k][what])); return kind && { kind, size: Number(id.slice(SPECIES[kind][what].length)) || 1 }; };
+export const readId = (id, what) => { const kind = id && ALL.find(k => id.startsWith(SPECIES[k][what])); return kind && { kind, size: parseInt(id.slice(SPECIES[kind][what].length)) || 1 }; };

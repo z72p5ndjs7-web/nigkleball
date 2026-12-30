@@ -204,6 +204,27 @@ def glove(M, GRIP):
     g([0, -.6, 4.2], 3.8, 4.2, 4.6, paint=BLACK); g([0, -.6, 8.0], 3.4, 3.8, 3.2, paint=GREY); g([0, -.6, 20.4], 4.5, 4.8, 22, paint=NAVY)
     g([0, 1.35, .9], 1.5, 1.1, 3.8, paint=BLACK); g([0, .5, -.9], 1.4, 1.9, 1.0, paint=GREY)                      # thumb over the lip
     for x in (-1.35, -.45, .45, 1.35): g([x, -2.15, .8], .82, 1.2, 3.4, paint=BLACK)                                # fingers under the chin
+def cradle(M, name, spot, half, reach):
+    """A gloved hand under a fish held level across the front, seen in first person only: palm up, thumb on the near side (+X),
+    fingers over the far side, the forearm running down and back toward the viewer. `half` is half the fish's breadth there."""
+    spot = np.array(spot, float); M.bone(name, None, spot)
+    def cloth(rgb, seam=None):
+        def f(P):
+            q = P - spot; k = noise(q[...,2]*3 + q[...,0]*4, q[...,1]*4 + q[...,2]); col = solid(k.shape, rgb) * (1 + (k - .5)*.22)[..., None]
+            if seam: d = q @ ARM; col = np.where((np.abs(d - seam[0]) < seam[1])[..., None], seam[2], col)
+            return rgba(col, np.ones(k.shape, bool))
+        return f
+    ARM = unit(np.array([.62, -.72, reach])); z = unit(np.cross([0, 0, 1.], ARM)); R = np.column_stack([np.cross(z, ARM), z, ARM])       # columns: across, over, along the arm
+    def block(c, w, h, d, paint, R=np.eye(3)):
+        c = spot + np.array(c, float); M.atlas.begin()
+        for n, up, a, b, o in (([1,0,0],[0,1,0],d,h,w), ([-1,0,0],[0,1,0],d,h,w), ([0,1,0],[1,0,0],d,w,h), ([0,-1,0],[1,0,0],d,w,h), ([0,0,-1],[0,1,0],w,h,d), ([0,0,1],[0,1,0],w,h,d)):
+            n = R @ np.array(n, float); M.plate(name, c + n*o/2, R @ np.array(up, float), n, a, b, paint, px=1.6)
+        M.atlas.begin()
+    BLACK, GREY, NAVY = cloth((46, 50, 54)), cloth((92, 98, 102)), cloth((52, 82, 104), (5.4, .5, (222, 224, 214)))
+    block([.2, -.75, 0], 2*half + 1.4, 1.5, 4.0, BLACK)                                                            # palm
+    for k in (-1.5, -.5, .5, 1.5): block([-half - .55, .75, k], 1.0, 2.6, .88, BLACK)                               # fingers over the far side
+    block([half + .75, .65, -1.1], 1.1, 2.6, 1.3, GREY)                                                            # thumb
+    block(np.array([half*.6 + .4, -1.2, 0]) + ARM*1.6, 3.4, 3.0, 3.0, GREY, R); block(np.array([half*.6 + .4, -1.2, 0]) + ARM*13.0, 4.2, 4.0, 20, NAVY, R)
 def held_geometry(M, ident, GRIP):
     """The fish as it hangs from the hand. The game pins any bone of a held model that shares a name with one of
     the player's (root, body, head...) to the player instead of the hand, so these bones carry a prefix."""

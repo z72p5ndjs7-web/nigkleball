@@ -1,7 +1,7 @@
 // Caught fish: up to five live in one inventory slot, and the one on top is lifted by the lip.
 import { world, system, ItemStack } from '@minecraft/server';
 import { ActionFormData } from '@minecraft/server-ui';
-import { NET, PER_SLOT, SCOOP, SPECIES, blocksOf, label, readId, sizeOf, weigh } from './config.js';
+import { NET, PER_SLOT, SCOOP, SPECIES, TWO_HANDS, blocksOf, heldId, label, readId, sizeOf, weigh } from './config.js';
 import { actionBar, add, aim, alive, blockAt, isWater, now, puff, quietly, sound, sub, waterAhead } from './util.js';
 import { flee, forgetFish, isBusy, isFish, isHooked, near, readFish, smallNear, spawnFish } from './fish.js';
 
@@ -14,7 +14,7 @@ const pack = f => ({ cm: +f.cm.toFixed(2), gp: +f.gp.toFixed(2), sex: f.sex, ...
 /** The item for these fish; the first is the one in the hand. */
 function itemFor(fish) {
   if (!fish.length) return undefined;
-  const top = fish[0], kind = SPECIES[top.kind], item = new ItemStack(kind.catch + (sizeOf(top.kind, top.cm) + 1), 1);
+  const top = fish[0], kind = SPECIES[top.kind], item = new ItemStack(heldId(top.kind, top.cm), 1);
   item.setDynamicProperty('bass:fish', JSON.stringify(fish.map(pack)));
   item.nameTag = `§r§f${top.name ?? kind.name} ${top.cm.toFixed(1)} ซม. §7(${fish.length}/${PER_SLOT})`;
   item.setLore(fish.map((f, i) => `§r${i ? '§7' : '§e'}${i + 1}. ${f.name ? f.name + ' ' : ''}${label(f)}`));
@@ -126,15 +126,18 @@ export async function menu(player) {
   } finally { open.delete(player.id); }
 }
 
-// ------------------------------------------------------------------ the raised arm other players see
-const held = Object.entries(SPECIES).flatMap(([k, s]) => Array.from({ length: k === 'lb' ? 6 : s.sizes.length }, (_, i) => `'${s.catch}${i + 1}'`)).join(', ');
+// ------------------------------------------------------------------ the raised arms other players see
+const quoted = ids => ids.map(id => `'${id}'`).join(', ');
+const inOne = quoted(Object.entries(SPECIES).flatMap(([k, s]) => Array.from({ length: k === 'lb' ? 6 : s.sizes.length }, (_, i) => `${s.catch}${i + 1}`)));
+const inTwo = quoted(Object.values(SPECIES).flatMap(s => s.sizes.flatMap((z, i) => (s.sizes[i + 1]?.from ?? 999) > TWO_HANDS && s.promise[2][1] >= TWO_HANDS ? [`${s.catch}${i + 1}_two`] : [])));
 export function lift(player) {
-  quietly(() => player.playAnimation('animation.largemouth_bass.player_lift', { controller: 'bass_lift', blendOutTime: .2, stopExpression: `!query.is_item_name_any('slot.weapon.mainhand', 0, ${held})` }));
+  const two = bagOf(player)?.getItem(player.selectedSlotIndex)?.typeId.endsWith('_two');
+  quietly(() => player.playAnimation(`animation.largemouth_bass.player_${two ? 'cradle' : 'lift'}`, { controller: 'bass_lift', blendOutTime: .2, stopExpression: `!query.is_item_name_any('slot.weapon.mainhand', 0, ${two ? inTwo : inOne})` }));
 }
-/** Fish caught before the four sizes existed sit in items of another size: move them over. */
+/** Fish caught with an older version may sit in another item than they would now: move them over. */
 function refit(player) {
   const bag = bagOf(player), slot = player.selectedSlotIndex, item = bag?.getItem(slot), fish = readSlot(item);
-  if (bag && fish.length && item?.typeId !== SPECIES[fish[0].kind].catch + (sizeOf(fish[0].kind, fish[0].cm) + 1)) bag.setItem(slot, itemFor(fish));
+  if (bag && fish.length && item?.typeId !== heldId(fish[0].kind, fish[0].cm)) bag.setItem(slot, itemFor(fish));
 }
 world.afterEvents.playerHotbarSelectedSlotChange.subscribe(({ player, itemStack }) => {
   if (!isCatch(itemStack)) return;
@@ -142,5 +145,5 @@ world.afterEvents.playerHotbarSelectedSlotChange.subscribe(({ player, itemStack 
   lift(player); quietly(() => player.playSound('mob.fish.flop', { volume: .6 }));
 });
 system.runInterval(() => {                    // refresh for players who joined or came into view since
-  for (const p of world.getAllPlayers()) if (isCatch(quietly(() => bagOf(p)?.getItem(p.selectedSlotIndex)))) lift(p);
+  for (const p of world.getAllPlayers()) if (isCatch(quietly(() => bagOf(p)?.getItem(p.selectedSlotIndex)))) { quietly(() => refit(p)); lift(p); }
 }, 100);

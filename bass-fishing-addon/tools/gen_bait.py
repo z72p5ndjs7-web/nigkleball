@@ -129,5 +129,7 @@ flop['root'] = {'rotation': [0, 0, f'86 + math.sin(query.anim_time * 1500) * 6 *
 held = kick((-4, 4, 10, 13, 14, 18), (0, 10, 30, 55, 85, 120), 1300, G2); held['root'] = {'rotation': [wave(3, .3), wave(5, .22, 50), 0]}
 for a in (flop, held):
     for s, x in (('_r', 1), ('_l', -1)): a['pectoral' + s] = {'rotation': [0, f'{x*14} + ' + wave(x*8, 1.1), 0]}
+big = json.load(open(os.path.join(RP, 'animations/largemouth_bass.animation.json')))['animations']                     # held as the bass is, by the lip
+HOLD = {f'animation.baitfish.{v}': {'loop': True, 'bones': {b: x for b, x in big[f'animation.largemouth_bass.{v}']['bones'].items() if 'cradle' not in b}} for v in ('hold_first_person', 'hold_third_person')}
 write_json('animations/baitfish.animation.json', {'format_version': '1.8.0', 'animations': {'animation.baitfish.idle': swim(1.5, .45, 0), 'animation.baitfish.swim': swim(3, 1, 6), 'animation.baitfish.dart': swim(6.5, 1.5, 24),
-    'animation.baitfish.flop': {'loop': True, 'bones': flop}, 'animation.baitfish.held': {'loop': True, 'bones': {'bass_' + k: v for k, v in held.items()}}}})
+    'animation.baitfish.flop': {'loop': True, 'bones': flop}, **HOLD, 'animation.baitfish.held': {'loop': True, 'bones': {'bass_' + k: v for k, v in held.items()}}}})

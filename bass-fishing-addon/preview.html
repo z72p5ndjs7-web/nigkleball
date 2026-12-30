@@ -92,6 +92,8 @@ const ACTS = [
   ['jump','กระโดดสะบัด','ตอนสู้แล้วโดดพ้นน้ำ: อ้าปากกางเหงือก สะบัดหัวเพื่อสลัดเบ็ด',0,'surface'],
   ['flop','ดิ้นบนบก','ตอนถูกยกขึ้นฝั่ง: นอนตะแคง ดีดตัวเป็นชุด ๆ สลับกับอ้าปากหอบ',0,'shore'],
   ['held','จับปากยก','ตอนกดช่องเก็บปลา: ปลาห้อยจากริมฝีปากล่าง อ้าปาก แกว่งเบา ๆ แล้วดิ้นเป็นพัก ๆ',0,'surface'],
+  ['cradle','อุ้ม 2 มือ','ท่าถือปลายาวตั้งแต่ 45 ซม. ขึ้นไป: ปลานอนขวาง มือขวารองใต้อก มือซ้ายกำโคนหาง ปลาหายใจพะงาบ ๆ แล้วสะบัดตัวเป็นพัก ๆ',0,'surface'],
+  ['graze','ดูดกินที่พื้น','ปักหัวลงพื้น ยื่นปากดูดโคลนเป็นจังหวะสั้น ๆ พ่นฝุ่นออกทางเหงือก แล้วเงยขึ้นลอยนิ่งเคี้ยว ก่อนก้มลงดูดใหม่',2,'bed'],
   ['popper','Popper','เหยื่อผิวน้ำสีเหลืองทอง ปากเว้า ตาโต ดึงทีหนึ่งน้ำแตกดังป๊อป เรียกปลาได้ไกลสุด ได้ผลดีตอนเช้า เย็น และกลางคืน',16,'lake'],
   ['minnow','Minnow','เหยื่อดำกลางน้ำ ลิ้นใสข้างหน้าทำให้ดำลงและส่ายตัวตอนดึง หยุดแล้วลอยขึ้นช้า ๆ',22,'lake'],
   ['grub','Jig','ปลายางหัวจิ๊ก จมถึงพื้น หางใบพายสะบัดตอนดึง ปลามักกัดตอนปล่อยให้จม',10,'lake'],
@@ -134,7 +136,7 @@ const FISH={
 };
 const LINEUP={lb:[25,-66,1],sb:[6,-66,.9],rt:[-8,-66,.8],bg:[-18,-66,.5],pb:[25,0,1],gd:[6,0,1],gm:[-11,0,1],bt:[-25,0,.8],ar:[25,66,1],bm:[6,66,1],cp:[-16,66,1]};      // height, place along the row, size
 const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bt:'Brown trout',bg:'Bluegill',pb:'Peacock bass',gd:'Golden dorado',gm:'Golden mahseer',ar:'Arowana RTG',bm:'Barramundi',cp:'Common carp',all:'เทียบทุกชนิด',bait:'ปลาเล็ก',boat:'เรือ',well:'ช่องเก็บปลา',gear:'เหยื่อและอุปกรณ์'};
-const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:['swim',...BASS_ACTS.slice(2)],ar:['swim','leap',...BASS_ACTS.slice(2)],bm:BASS_ACTS,cp:BASS_ACTS,all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
+const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held','cradle'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS.slice(0,-1),rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:['swim',...BASS_ACTS.slice(2)],ar:['swim','leap',...BASS_ACTS.slice(2)],bm:BASS_ACTS,cp:['idle','swim','graze',...BASS_ACTS.slice(2)],all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
 let tab='lb',sp=FISH.lb;
 
 // Molang, just the part the animations use, evaluated in degrees like the game.
@@ -176,6 +178,7 @@ function tile(cols,seed){
 }
 const BLOCK=44,SPAN=BLOCK*24;
 const ENV={lake:{sky:0x2f8079,fog:[120,520],floor:tile(['#8f8a62','#857f59','#9a956c','#7a7550'],7),y:-34},
+  bed:{sky:0x2f8079,fog:[120,520],floor:tile(['#8f8a62','#857f59','#9a956c','#7a7550'],7),y:0},
   surface:{sky:0xa9d3e6,fog:[260,900],floor:tile(['#2d7f86','#33888e','#2a767e','#3d959a'],5),y:-9},
   water:{sky:0xa9d3e6,fog:[420,1500],floor:tile(['#2d7f86','#33888e','#2a767e','#3d959a'],5),y:0},
   well:{sky:0x2a8296,fog:[90,320],floor:tile(['#2d7f86','#33888e'],5),y:-60},
@@ -245,7 +248,7 @@ function animate(rig,want,dt,fade=.28){
 function pose(dt){
   since+=dt;const now=state[0],lure=LURES.includes(now),want={};ctx['variable.turn']=turn=now==='turn'?Math.max(-1,Math.min(1,1.5*Math.sin(since*1.05))):turn*.9;
   const all=tab==='all',shown=all?Object.values(FISH):[sp];
-  let bait=now==='stalk';fish.visible=!SOLO.includes(now)&&now!=='held';
+  let bait=now==='stalk';fish.visible=!SOLO.includes(now)&&!HELD.includes(now);
   if(now==='strike'){const t=since%2.6-.8;want[t>0&&t<1.1?'strike':'stalk']=1;const hit=rigs[sp.key].play.get(`animation.${sp.move}.strike`);if(t<=0&&hit)hit.t=0;bait=t<.33;
     fish.position.z=t>0&&t<1.6?-13*Math.sin(Math.min(1,Math.max(0,(t-.14)/.24))*Math.PI/2)*(t<.45?1:Math.max(0,1-(t-.45)/1.1)):0}
   else{want[now]=1;if(now==='turn')want.swim=1;fish.position.z*=.85}
@@ -258,19 +261,28 @@ function pose(dt){
   rigs.net.holder.visible=now==='net';if(now==='net'){ctx['variable.dip']=Math.max(0,Math.sin(since*2.2));animate(rigs.net,{scoop:1},dt)}
   rigs.rod.holder.visible=now==='rod';if(now==='rod')animate(rigs.rod,since%5>2?{reel:1}:{},dt);
   extras(now,dt);swimWell(now,dt);
-  const up=rigs['held_'+sp.key];for(const f of Object.values(FISH))rigs['held_'+f.key].holder.visible=now==='held'&&f===sp;
+  const up=rigs['held_'+sp.key];for(const f of Object.values(FISH))rigs['held_'+f.key].holder.visible=HELD.includes(now)&&f===sp;
+  if(now==='cradle'){const L=48;ctx['variable.length']=L;animate(up,{[`animation.${sp.move}.cradled`]:1},dt);up.bones.grip.o.rotation.set(0,0,-.10);up.bones.grip.o.position.set(0,-17,-15);up.bones.bass_glove.o.scale.setScalar(1e-4);for(const s of['r','l'])up.bones['bass_cradle_'+s].o.scale.setScalar(1.75)}
+  silt(now==='graze',dt);
   if(now==='held'){ctx['variable.length']=48;animate(up,{[`animation.${sp.move}.held`]:1},dt);up.bones.grip.o.rotation.x=86*RAD;up.bones.bass_glove.o.rotation.set(.42,Math.PI,0);up.bones.bass_glove.o.scale.set(1.25,1.25,1.5)}
+  if(now==='held'&&up.bones.bass_cradle_r)for(const s of['r','l'])up.bones['bass_cradle_'+s].o.scale.setScalar(1e-4);
   heading=state[0]==='turn'?heading+turn*dt*1.1:heading*.94;fish.rotation.y=heading;
   if(now==='jump'||now==='leap'){fish.position.x=0;const t=since%2.5,s=Math.min(1,t/1.5);fish.position.y=-34+(now==='leap'?56:50)*4*s*(1-s);fish.rotation.x=(62-124*s)*RAD}
   else{fish.position.y=0;fish.rotation.x=0}
   const go=state[3]*dt;
   if(state[4]==='water'){floorMat.map.offset.y+=go*6/SPAN}
-  if(state[4]==='lake'){floorMat.map.offset.x-=Math.sin(heading)*go*6/SPAN*-1;floorMat.map.offset.y+=Math.cos(heading)*go*6/SPAN;
+  if(state[4]==='lake'||state[4]==='bed'){floorMat.map.offset.x-=Math.sin(heading)*go*6/SPAN*-1;floorMat.map.offset.y+=Math.cos(heading)*go*6/SPAN;
     const wrap=(v,s)=>((v+s/2)%s+s)%s-s/2;
     for(const m of rocks.children){m.position.z=wrap(m.position.z+Math.cos(heading)*go,BLOCK*22);m.position.x=wrap(m.position.x+Math.sin(heading)*go,BLOCK*18);m.visible=Math.abs(m.position.x)>BLOCK*1.1||Math.abs(m.position.z)>BLOCK*2}
     const a=motes.geometry.attributes.position;for(let i=0;i<a.count;i++){a.setZ(i,wrap(a.getZ(i)+Math.cos(heading)*go,300));a.setX(i,wrap(a.getX(i)+Math.sin(heading)*go,240));a.setY(i,wrap(a.getY(i)+dt*1.2-18,100)+18)}a.needsUpdate=true}
 }
 
+// mud puffed up by a feeding carp: a little at every sip, out of the mouth and the gill covers
+const HELD=['held','cradle'],SIPS=[1.25,1.75,2.2,2.9,3.35,4.1,4.55],mud=[...Array(46)].map((_,i)=>{const s=.7+(i%4)*.35,m=new THREE.Mesh(new THREE.BoxGeometry(s,s,s),new THREE.MeshLambertMaterial({color:['#8f8a62','#7a7550','#9a956c'][i%3],transparent:true}));m.visible=false;m.userData={age:9,v:[0,0,0]};scene.add(m);return m});let puffed=0,nextMud=0;
+function silt(on,dt){
+  const r=rigs[sp.key].play.get(`animation.${sp.move}.graze`);if(on&&r){r.t%=9.6;for(const s of SIPS)if(r.t>=s&&r.t-dt<s)for(let k=0;k<7;k++){const m=mud[nextMud++%mud.length],a=Math.random()*6.3,q=Math.random()*7,side=k%2?1:-1;m.userData={age:0,v:[Math.cos(a)*q*.6+(k>3?side*5:0),3+Math.random()*7,Math.sin(a)*q]};m.position.set(k>3?side*5:Math.cos(a),k>3?6:.8,(k>3?-6:-12.5)+Math.sin(a))}}
+  for(const m of mud){const u=m.userData;u.age+=dt;m.visible=on&&u.age<1.7;if(!m.visible)continue;for(let j=0;j<3;j++)u.v[j]*=1-dt*1.6;u.v[1]-=dt*3.2;m.position.x+=u.v[0]*dt;m.position.y=Math.max(.4,m.position.y+u.v[1]*dt);m.position.z+=u.v[2]*dt;m.material.opacity=.85*(1-u.age/1.7)}
+}
 // small fish, and the boat with someone aboard for scale
 const SCHOOL=[...Array(11)].map((_,i)=>{const a=i*2.4,r=4+Math.sqrt(i)*6.4;return{p:[Math.cos(a)*r*.8,8+Math.sin(a)*r*.55+(i%3)*2,Math.sin(a*1.7)*r*1.5],v:[0,0,0],o:[0,0,0],yaw:0}});
 const person=new THREE.Group(),foam=new THREE.Group();
@@ -343,9 +355,9 @@ $('w-shut').onclick=()=>$('w-lid').classList.add('shut');$('w-open').onclick=()=
 const orbit={yaw:-62,pitch:9,dist:94},goal={...orbit};let fitted=1;
 function look(){
   for(const k in orbit)orbit[k]+=(goal[k]-orbit[k])*.16;
-  const y=orbit.yaw*RAD,p=orbit.pitch*RAD,d=orbit.dist*fitted*(state[4]==='surface'?1.25:1);
+  const y=orbit.yaw*RAD,p=orbit.pitch*RAD,d=orbit.dist*fitted*(state[4]==='surface'||state[4]==='bed'?1.25:1);
   if(state[4]==='well'){scene.fog.near=d;scene.fog.far=d+(state[0]==='well'?92:190)}
-  const mid=state[4]==='well'?9-d*(innerHeight<560?.02:.05):state[0]==='held'?20:state[4]==='surface'?12:state[4]==='shore'?5:state[4]==='water'?10:8;
+  const mid=state[4]==='well'?9-d*(innerHeight<560?.02:.05):HELD.includes(state[0])?20:state[4]==='bed'?15:state[4]==='surface'?12:state[4]==='shore'?5:state[4]==='water'?10:8;
   cam.position.set(Math.sin(y)*Math.cos(p)*d*-1,Math.sin(p)*d+mid,-Math.cos(y)*Math.cos(p)*d+3);
   cam.position.y=Math.max(cam.position.y,floor.position.y+3);cam.lookAt(0,mid,3);
 }
@@ -369,7 +381,7 @@ function pick(a){
   state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));
   const gear=SOLO.includes(a[0]),r=rigs[BOAT.includes(a[0])?'boat':a[0]==='school'?'bminnow':a[0]==='school2'?'shiner':gear?a[0]:sp.key];$('note').textContent=tab==='all'?'ฝั่งหนึ่งคือตัวเดิม: Largemouth, Smallmouth, Rainbow trout, Bluegill แถวกลาง: Peacock bass, Golden dorado, Golden mahseer, Brown trout อีกฝั่งคือตัวล่าสุด: Arowana RTG, Barramundi, Common carp ซึ่งยังไม่ได้ใส่ในเกม':!gear&&sp.notes&&sp.notes[a[0]]||a[2];
   $('title').textContent=a[0]==='school'?'ฝูง minnow':a[0]==='school2'?'ฝูง golden shiner':gear?r&&r.title||a[1]:tab==='all'?'เทียบทุกชนิด':sp.title;$('spec').textContent=tab==='all'?'ลากเพื่อหมุน จีบนิ้วเพื่อซูม':r?r.spec:'';$('likes').textContent=gear||tab==='all'?'':sp.likes?'ชอบเหยื่อ '+sp.likes:'โมเดลตัวอย่าง ยังไม่ได้ใส่ในเกม';
-  const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';floor.visible=a[4]!=='well';$('stage').classList.toggle('well',a[4]==='well');
+  const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=a[4]==='lake';motes.visible=a[4]==='lake'||a[4]==='bed';floor.visible=a[4]!=='well';$('stage').classList.toggle('well',a[4]==='well');
   if(a[4]==='well'){if(kept.length<1&&a[0]!=='wellnone')kept=some();showWell()}
 }
 function open(t,first){

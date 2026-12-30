@@ -1,0 +1,1 @@
+{"format_version":"1.21.100","minecraft:item":{"description":{"identifier":"bass:trout_catch_3_two","menu_category":{"category":"none"}},"components":{"minecraft:display_name":{"value":"item.bass:trout_catch_3_two"},"minecraft:icon":"bass_trout_catch","minecraft:max_stack_size":1,"minecraft:interact_button":"เมนูปลา"}}}
