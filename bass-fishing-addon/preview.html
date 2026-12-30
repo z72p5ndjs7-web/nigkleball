@@ -124,10 +124,17 @@ const FISH={
   gd:{key:'golden_dorado',move:'golden_dorado',tab:'Golden dorado',title:'Golden dorado',bait:'spoon',likes:'spoon › minnow › popper',
     notes:{turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ',swim:'กรามหนามีฟันจริง แก้มส้มบนหัวสีทอง ขีดดำละเอียดเรียงเป็นเส้นยาว หางส้มปลายแดง แถบดำเริ่มจากโคนหางแล้วบานออกถึงก้านกลาง'}},
   gm:{key:'golden_mahseer',move:'golden_mahseer',tab:'Golden mahseer',title:'Golden mahseer',bait:'spoon',likes:'spoon › popper › minnow › jig',
-    notes:{turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ',swim:'ตัวยาวเพรียว ท้องราบ หัวเล็ก เกล็ดใหญ่หลังเทาเงิน กลางตัวถึงท้องเหลืองส้ม ครีบและหางเหลือง ปากหนาอยู่ต่ำ มีหนวด 2 คู่'}}};
-const LINEUP={lb:[25,-34,1],sb:[6,-34,.9],rt:[-8,-34,.8],bg:[-18,-34,.5],pb:[25,30,1],gd:[6,30,1],gm:[-11,30,1],bt:[-25,30,.8]};      // height, place along the row, size
-const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bt:'Brown trout',bg:'Bluegill',pb:'Peacock bass',gd:'Golden dorado',gm:'Golden mahseer',all:'เทียบทุกชนิด',bait:'ปลาเล็ก',boat:'เรือ',well:'ช่องเก็บปลา',gear:'เหยื่อและอุปกรณ์'};
-const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:['swim',...BASS_ACTS.slice(2)],all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
+    notes:{turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ',swim:'ตัวยาวเพรียว ท้องราบ หัวเล็ก เกล็ดใหญ่หลังเทาเงิน กลางตัวถึงท้องเหลืองส้ม ครีบและหางเหลือง ปากหนาอยู่ต่ำ มีหนวด 2 คู่'}},
+  ar:{key:'asian_arowana',move:'asian_arowana',tab:'Arowana RTG',title:'Asian arowana (red tail golden)',bait:'popper',likes:'ยังไม่ได้กำหนด',
+    notes:{swim:'หลังตรง ท้องลึกเป็นสันโค้ง ปากเฉียงขึ้นมีหนวดคู่ที่คาง เกล็ดใหญ่สีทองขึ้นถึงแถวที่สี่ หลังเขียวดำ หางกับครีบล่างแดง'}},
+  bm:{key:'barramundi',move:'barramundi',tab:'Barramundi',title:'Barramundi',bait:'minnow',likes:'ยังไม่ได้กำหนด',
+    notes:{swim:'จมูกแหลม หน้าผากเว้าแล้วหลังโหนกสูง ปากใหญ่ ตาออกแดง ตัวสีเงินหลังเทาเข้ม หางกลมรูปพัด'}},
+  cp:{key:'common_carp',move:'common_carp',tab:'Common carp',title:'Common carp',bait:'jig',likes:'ยังไม่ได้กำหนด',
+    notes:{swim:'ตัวกลมอ้วน หลังโก่ง ท้องป่อง ปากเล็กอยู่ต่ำมีหนวด 2 คู่ เกล็ดใหญ่สีทองแดง ครีบหลังยาวผืนเดียว หางกับครีบล่างอมส้ม'}}
+};
+const LINEUP={lb:[25,-66,1],sb:[6,-66,.9],rt:[-8,-66,.8],bg:[-18,-66,.5],pb:[25,0,1],gd:[6,0,1],gm:[-11,0,1],bt:[-25,0,.8],ar:[25,66,1],bm:[6,66,1],cp:[-16,66,1]};      // height, place along the row, size
+const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bt:'Brown trout',bg:'Bluegill',pb:'Peacock bass',gd:'Golden dorado',gm:'Golden mahseer',ar:'Arowana RTG',bm:'Barramundi',cp:'Common carp',all:'เทียบทุกชนิด',bait:'ปลาเล็ก',boat:'เรือ',well:'ช่องเก็บปลา',gear:'เหยื่อและอุปกรณ์'};
+const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:['swim',...BASS_ACTS.slice(2)],ar:BASS_ACTS,bm:BASS_ACTS,cp:BASS_ACTS,all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
 let tab='lb',sp=FISH.lb;
 
 // Molang, just the part the animations use, evaluated in degrees like the game.
@@ -352,7 +359,7 @@ V.addEventListener('pointermove',e=>{const o=touch.get(e.pointerId);if(!o||tab==
   touch.set(e.pointerId,n);
   if(touch.size===2){const[a,b]=[...touch.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(gap/d);gap=d}});
 for(const k of['pointerup','pointercancel'])V.addEventListener(k,e=>{touch.delete(e.pointerId);gap=0});
-const near=t=>({all:150,boat:205,bait:94}[t]||94);
+const near=t=>({all:215,boat:205,bait:94}[t]||94);
 const zoom=f=>{if(tab!=='well')goal.dist=Math.max(34,Math.min(420,goal.dist*f))};
 V.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
 const face=(yaw,pitch)=>{while(goal.yaw-yaw>180)yaw+=360;while(yaw-goal.yaw>180)yaw-=360;goal.yaw=yaw;goal.pitch=pitch;goal.dist=near(tab)};
@@ -360,7 +367,7 @@ $('v-side').onclick=()=>face(-90,3);$('v-front').onclick=()=>{face(-16,6);goal.d
 
 function pick(a){
   state=a;since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a[0]));
-  const gear=SOLO.includes(a[0]),r=rigs[BOAT.includes(a[0])?'boat':a[0]==='school'?'bminnow':a[0]==='school2'?'shiner':gear?a[0]:sp.key];$('note').textContent=tab==='all'?'ฝั่งหนึ่งคือตัวเดิม: Largemouth, Smallmouth, Rainbow trout, Bluegill อีกฝั่งคือตัวใหม่: Peacock bass, Golden dorado, Golden mahseer, Brown trout ตัวใหม่ยังไม่ได้กำหนดขนาดในเกม':!gear&&sp.notes&&sp.notes[a[0]]||a[2];
+  const gear=SOLO.includes(a[0]),r=rigs[BOAT.includes(a[0])?'boat':a[0]==='school'?'bminnow':a[0]==='school2'?'shiner':gear?a[0]:sp.key];$('note').textContent=tab==='all'?'ฝั่งหนึ่งคือตัวเดิม: Largemouth, Smallmouth, Rainbow trout, Bluegill แถวกลาง: Peacock bass, Golden dorado, Golden mahseer, Brown trout อีกฝั่งคือตัวล่าสุด: Arowana RTG, Barramundi, Common carp ซึ่งยังไม่ได้ใส่ในเกม':!gear&&sp.notes&&sp.notes[a[0]]||a[2];
   $('title').textContent=a[0]==='school'?'ฝูง minnow':a[0]==='school2'?'ฝูง golden shiner':gear?r&&r.title||a[1]:tab==='all'?'เทียบทุกชนิด':sp.title;$('spec').textContent=tab==='all'?'ลากเพื่อหมุน จีบนิ้วเพื่อซูม':r?r.spec:'';$('likes').textContent=gear||tab==='all'?'':sp.likes?'ชอบเหยื่อ '+sp.likes:'โมเดลตัวอย่าง ยังไม่ได้ใส่ในเกม';
   const e=ENV[a[4]];scene.background=new THREE.Color(e.sky);scene.fog=new THREE.Fog(e.sky,...e.fog);floorMat.map=e.floor;floorMat.needsUpdate=true;floor.position.y=rocks.position.y=e.y;rocks.visible=motes.visible=a[4]==='lake';floor.visible=a[4]!=='well';$('stage').classList.toggle('well',a[4]==='well');
   if(a[4]==='well'){if(kept.length<1&&a[0]!=='wellnone')kept=some();showWell()}
@@ -382,7 +389,7 @@ $('t-wire').onclick=()=>{const on=!wires[0].visible;wires.forEach(w=>w.visible=o
 const PACK='resource_pack/',json=u=>fetch(PACK+u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
 const skin=n=>new Promise((ok,no)=>new THREE.TextureLoader().load(PACK+'textures/entity/'+n+'.png',t=>{t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;ok(t)},0,no));
 const every=(names,f)=>Promise.all(names.map(f)),KEYS=Object.values(FISH).map(f=>f.key),MORE=['golden_shiner','baitfish_minnow','bass_boat'];
-Promise.all([every([...KEYS,'bass_lures','bass_rod','bass_net',...MORE],n=>json(`models/entity/${n}.geo.json`)),every(['largemouth_bass','bass_tackle','rainbow_trout','bluegill','baitfish','bass_boat','brown_trout','peacock_bass','golden_dorado','golden_mahseer'],n=>json(`animations/${n}.animation.json`)),
+Promise.all([every([...KEYS,'bass_lures','bass_rod','bass_net',...MORE],n=>json(`models/entity/${n}.geo.json`)),every(['largemouth_bass','bass_tackle','rainbow_trout','bluegill','baitfish','bass_boat','brown_trout','peacock_bass','golden_dorado','golden_mahseer','asian_arowana','barramundi','common_carp'],n=>json(`animations/${n}.animation.json`)),
   every([...KEYS,'bass_rod','bass_net',...MORE],skin),every(LURES,k=>skin('bass_lure_'+k))]).then(([geo,moves,skins,ls])=>{
   const K=KEYS.length,FS=skins.slice(0,K),[rt,nt,...xt]=skins.slice(K),[lg,rg,ng]=geo.slice(K);
   KEYS.forEach((k,i)=>{const t=FS[i],hh=new THREE.Group();build(k,geo[i],'geometry.'+k,t,new THREE.Group(),fish);hh.position.set(0,18,-6);build('held_'+k,geo[i],`geometry.${k}_held`,t,hh,scene)});rigs.fish=rigs.largemouth_bass;

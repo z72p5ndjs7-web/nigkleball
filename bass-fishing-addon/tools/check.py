@@ -8,7 +8,7 @@ code_of = lambda f: open(os.path.join(BP, 'scripts', f)).read()
 def need(ok, *msg):
     if not ok: bad.append(' '.join(map(str, msg)))
 
-SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout', 'bluegill', 'golden_shiner', 'baitfish_minnow', 'brown_trout', 'peacock_bass', 'golden_dorado', 'golden_mahseer') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_well': 'bass_well', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('bass_boat',)}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug')}}
+SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout', 'bluegill', 'golden_shiner', 'baitfish_minnow', 'brown_trout', 'peacock_bass', 'golden_dorado', 'golden_mahseer', 'asian_arowana', 'barramundi', 'common_carp') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_well': 'bass_well', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('bass_boat',)}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug')}}
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; cubes = 0
 for n, g in geos.items():
     if not SKIN[n]: continue

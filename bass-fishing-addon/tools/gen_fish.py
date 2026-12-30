@@ -13,10 +13,12 @@ Z0, Y0 = -20.0, 8.0          # snout z, height of the mid axis
 KIND = sys.argv[1] if len(sys.argv) > 1 else 'largemouth_bass'
 TROUT, SMALL, GILL = (KIND == k for k in ('rainbow_trout', 'smallmouth_bass', 'bluegill'))
 PEA, DOR, MAH, BROWN = (KIND == k for k in ('peacock_bass', 'golden_dorado', 'golden_mahseer', 'brown_trout'))
-M = Model(256, 256, 4.9 if GILL else 5.8 if PEA or DOR or MAH else 5.3)
+ARO, BARRA, CARP = (KIND == k for k in ('asian_arowana', 'barramundi', 'common_carp'))
+DEEP = ARO or BARRA or CARP
+M = Model(256, 256, 5.2 if CARP else 4.9 if GILL else 5.8 if PEA or DOR or MAH or DEEP else 5.3)
 TROUT = TROUT or BROWN                               # the brown trout is the rainbow's body under another head and skin
 if GILL: M.lap = .15, .22
-BLACK = KIND in ('largemouth_bass', 'smallmouth_bass'); NEW = PEA or DOR or MAH
+BLACK = KIND in ('largemouth_bass', 'smallmouth_bass'); NEW = PEA or DOR or MAH or DEEP
 
 # ---------------------------------------------------------------- outline
 top = curve([(0,-.1),(.5,.35),(1.7,1.25),(4.5,3.4),(8.9,5.85),(12.8,7.15),(16.6,7.85),(21,7.75),(24.6,7.1),
@@ -90,6 +92,33 @@ if MAH:                                              # slim and nearly level abo
     LIP_A, LIP_B, LIP_W = np.array([.35, -.42]), np.array([3.65, -1.62]), .52
     HL, HD, HW = .745, .60, .64; NOSE, CHIN, JUT = (-.1, 1.0), -.85, -.30
     JOINTS = [10.6, 16.4, 22.2, 27.2, 31.5, 35.4, 39.0]
+if CARP:                                             # a fat barrel: humped back, deep round belly, small low mouth
+    top = curve([(0,0),(.5,.55),(1.7,1.6),(4,3.5),(6.5,5.4),(9,7.1),(12,8.7),(15,9.5),(18,9.7),(22,9.2),(26,8.0),(29.5,6.5),(33,4.8),(35.5,3.9),(38,3.6),(41,4.0)])
+    bot = curve([(0,-1.6),(.5,-2.2),(1.7,-3.2),(4,-4.8),(6.5,-6.1),(9,-7.2),(12,-8.2),(16,-8.9),(20,-9.0),(24,-8.4),(28,-7.0),(31,-5.2),(33.5,-3.8),(35.5,-3.3),(38,-3.3),(41,-3.7)])
+    wid = curve([(0,1.0),(.5,1.5),(1.7,2.2),(4,3.2),(6.5,4.1),(9,4.8),(12,5.5),(16,5.9),(20,5.7),(24,5.0),(28,3.8),(32,2.5),(35,1.7),(38,1.3),(41,.5)])
+    mouth = curve([(0,-.9),(.8,-1.15),(2,-1.7),(3,-2.2),(3.8,-2.6)])
+    HINGE, MOUTH_END, EYE = (3.5, -2.45), 3.3, (5.0, 1.5, .82)
+    LIP_A, LIP_B, LIP_W = np.array([.4, -.75]), np.array([3.7, -2.3]), .55
+    HL, HD, HW = .82, .90, .90; NOSE, CHIN, JUT = (-.6, 1.2), -1.55, -.2
+    JOINTS = [11.8, 17.4, 22.8, 27.6, 31.8, 35.6, 39.0]
+if BARRA:                                            # pointed snout under a dished forehead, then a high shoulder; big mouth, round tail
+    top = curve([(0,.2),(.5,.55),(1.7,1.2),(4,2.2),(6.5,3.2),(8.5,4.3),(10.5,6.1),(13,7.9),(15.5,8.8),(19,8.8),(23,8.2),(27,6.9),(30,5.5),(33,4.2),(35.5,3.4),(38,3.2),(41,3.6)])
+    bot = curve([(0,-1.2),(.5,-1.9),(1.7,-2.9),(4,-4.2),(7,-5.6),(10,-6.8),(14,-7.8),(18,-8.2),(22,-8.0),(26,-6.9),(29.5,-5.4),(33,-3.8),(35.5,-3.1),(38,-3.0),(41,-3.4)])
+    wid = curve([(0,.9),(.5,1.35),(1.7,2.0),(4,2.9),(7,3.8),(10,4.5),(13,5.1),(17,5.2),(21,4.9),(25,4.1),(29,3.0),(33,1.9),(36,1.3),(38,1.1),(41,.45)])
+    mouth = curve([(0,-.3),(.8,-.75),(3,-2.1),(5,-3.2),(6.5,-3.9),(7.3,-4.2)])
+    HINGE, MOUTH_END, EYE = (6.7, -3.85), 6.4, (4.7, .7, .84)
+    LIP_A, LIP_B, LIP_W = np.array([.5, -.4]), np.array([7.0, -3.6]), .85
+    HL, HD, HW = .85, .85, .85; NOSE, CHIN, JUT = (-.35, 1.1), -1.2, .5
+    JOINTS = [12.0, 17.8, 23.0, 27.8, 32.0, 35.7, 39.0]
+if ARO:                                              # level back, deep keel of a belly, a mouth that opens upward
+    top = curve([(0,2.0),(.5,2.35),(2,3.05),(5,3.85),(9,4.4),(14,4.75),(20,4.85),(26,4.7),(31,4.3),(35,3.6),(38,2.8),(41,2.7)])
+    bot = curve([(0,-.2),(.5,-.8),(1.7,-2.2),(3.5,-3.8),(6,-5.3),(9,-6.4),(12.5,-7.1),(17,-7.3),(22,-6.8),(27,-5.7),(31,-4.5),(35,-3.3),(38,-2.4),(41,-2.4)])
+    wid = curve([(0,1.1),(.5,1.5),(1.7,2.05),(4,2.7),(7,3.2),(10,3.7),(14,3.9),(19,3.8),(25,3.1),(30,2.3),(34,1.55),(38,1.0),(41,.45)])
+    mouth = curve([(0,1.25),(.8,.75),(2,-.1),(3.5,-1.2),(5,-2.25),(6.2,-3.0),(7,-3.4)])
+    HINGE, MOUTH_END, EYE = (6.4, -3.0), 6.0, (4.25, 1.55, 1.05)
+    LIP_A, LIP_B, LIP_W = np.array([.4, 1.45]), np.array([6.6, -2.6]), .62
+    HL, HD, HW = .85, .72, .72; NOSE, CHIN, JUT = (1.65, .7), .4, .35
+    JOINTS = [11.0, 16.8, 22.4, 27.4, 31.6, 35.4, 39.0]
 if GILL0 is None: GILL0 = 8.6*HL
 
 def ring(t, phi):
@@ -151,6 +180,22 @@ if MAH:                                              # silver-grey back, yellow 
     SKIN_C = np.array([[255,248,222],[255,240,186],[255,220,126],[255,200,88],[250,200,104],[234,202,136],[204,186,142],[172,160,128],[142,134,112],[116,110,96]], float)
     DARK, PALE, IRIS = (74, 70, 60), (232, 226, 206), (190, 166, 112)
     LIP_PALE, LIP_DEEP, JAW, JAW_LIP = (214, 186, 142), (150, 120, 86), (240, 230, 204), (196, 164, 118)
+
+if CARP:                                             # olive-bronze back, gold flank, cream belly
+    SKIN_H = [-1.0, -.80, -.56, -.30, -.05, .20, .44, .68, .86, 1.0]
+    SKIN_C = np.array([[255,240,186],[255,224,134],[248,200,92],[232,178,72],[212,160,62],[186,142,56],[154,122,50],[122,100,44],[96,82,40],[76,66,36]], float)
+    DARK, PALE, IRIS = (66, 48, 24), (244, 212, 140), (226, 176, 66)
+    LIP_PALE, LIP_DEEP, JAW, JAW_LIP = (248, 196, 130), (168, 108, 66), (255, 228, 164), (232, 176, 112)
+if BARRA:                                            # silver, gunmetal back
+    SKIN_H = [-1.0, -.80, -.56, -.30, -.05, .20, .44, .68, .86, 1.0]
+    SKIN_C = np.array([[244,244,234],[234,236,228],[214,222,220],[196,206,208],[182,192,192],[160,174,170],[126,142,134],[94,112,100],[70,86,74],[52,64,56]], float)
+    DARK, PALE, IRIS = (48, 56, 50), (232, 232, 220), (224, 108, 92)
+    LIP_PALE, LIP_DEEP, JAW, JAW_LIP = (206, 204, 190), (122, 118, 108), (236, 234, 222), (168, 164, 150)
+if ARO:                                              # red tail golden: black-green back over a golden flank
+    SKIN_H = [-1.0, -.74, -.44, -.10, .18, .40, .56, .72, 1.0]
+    SKIN_C = np.array([[255,226,144],[255,210,96],[252,196,64],[238,180,52],[206,160,52],[142,124,52],[76,88,58],[46,60,50],[32,42,40]], float)
+    DARK, PALE, IRIS = (34, 36, 26), (255, 222, 120), (222, 178, 70)
+    LIP_PALE, LIP_DEEP, JAW, JAW_LIP = (232, 178, 70), (128, 84, 34), (255, 206, 92), (188, 130, 54)
 
 def specks(u, v, size, chance, seed=0, grow=0.):
     """Scattered round spots. chance (0..1, may vary over the surface) decides how many are there."""
@@ -233,7 +278,34 @@ def mahseer_flank(col, t, y, hn, hw, body):
     col = mix(col, (252, 246, 226), np.exp(-((e - .84) / .11)**2) * side * np.interp(hn, [-.8, .2, .7, 1], [.50, .62, .52, .30]))
     col = mix(col, (92, 84, 66), np.maximum(step(.92, .98, e), step(.45, .50, np.abs(fb)) * step(.30, .50, e)) * side * .50)
     return col * (1 + side*k*.14)[..., None]
-FLANK = peacock_flank if PEA else dorado_flank if DOR else mahseer_flank if MAH else brown_flank if BROWN else bluegill_flank if GILL else trout_flank if TROUT else smallmouth_flank if SMALL else bass_flank
+def plates_of(t, y, w, h):
+    """Overlapping rows of big scales: where on its scale each point is (e: root 0 to rim 1, f: -.5..5 across), and a number per scale."""
+    b = (wrapped(t, y) + 40) / h; row = np.floor(b); f = b % 1 - .5; u = t / w + .5*(row % 2) + 1.05*f**2
+    return u % 1, f, noise(np.floor(u)*1.37 + 3, row*.91) - .5
+def carp_flank(col, t, y, hn, hw, body):
+    # great bronze scales, each dark at the root and rimmed with light
+    e, f, k = plates_of(t, y, 1.85, 1.65); side = body * step(-.90, -.66, hn)
+    col = mix(col, (112, 80, 30), (1 - step(.06, .46, e)) * side * np.interp(hn, [-.8, -.3, .3, 1], [.20, .52, .60, .44]))
+    col = mix(col, (255, 222, 126), np.exp(-((e - .80) / .15)**2) * side * np.interp(hn, [-.8, 0, .5, 1], [.45, .60, .40, .18]))
+    col = mix(col, (104, 74, 30), np.maximum(step(.90, .97, e), step(.44, .49, np.abs(f)) * step(.28, .5, e)) * side * .55)
+    return col * (1 + side*k*.18)[..., None]
+def barra_flank(col, t, y, hn, hw, body):
+    # plain silver with a fine net of scales and a brassy wash low down
+    e, f, k = plates_of(t, y, 1.25, 1.05); side = body * step(-.95, -.75, hn)
+    col = mix(col, (236, 224, 164), np.exp(-(np.hypot((t - 17) / 9.0, (hn + .55) / .40))**2) * .40)
+    col = mix(col, (96, 112, 110), (1 - step(.06, .40, e)) * side * np.interp(hn, [-.8, -.2, .5, 1], [.08, .24, .42, .36]))
+    col = mix(col, (250, 252, 246), np.exp(-((e - .76) / .16)**2) * side * np.interp(hn, [-.8, 0, .5, 1], [.45, .62, .34, .14]))
+    col = mix(col, (86, 98, 90), np.exp(-((hn - .24 - .12*np.sin(np.clip((t - 13) / 24, 0, 1)*math.pi)) / .024)**2) * body * .55)
+    return col * (1 + side*k*.14)[..., None]
+def aro_flank(col, t, y, hn, hw, body):
+    # five rows of huge scales: solid gold below, gold crescents on the dark back
+    e, f, k = plates_of(t, y, 2.9, 2.45); side = body * step(-.98, -.84, hn); edge = np.maximum(step(.90, .98, e), step(.43, .49, np.abs(f)) * step(.25, .5, e))
+    rim = np.maximum(np.exp(-((e - .80) / .13)**2), np.exp(-((np.abs(f) - .38) / .08)**2) * step(.3, .6, e))
+    col = mix(col, (176, 122, 34), (1 - step(.08, .50, e)) * side * (1 - step(.30, .60, hn)) * .60)
+    col = mix(col, (255, 232, 128), rim * side * np.interp(hn, [-.9, -.3, .2, .45, .62, .8, 1], [.62, .80, .85, .80, .60, .22, .0]))
+    col = mix(col, (104, 74, 28), edge * side * (1 - step(.40, .66, hn)) * .60)
+    return col * (1 + side*k*.14)[..., None]
+FLANK = carp_flank if CARP else barra_flank if BARRA else aro_flank if ARO else peacock_flank if PEA else dorado_flank if DOR else mahseer_flank if MAH else brown_flank if BROWN else bluegill_flank if GILL else trout_flank if TROUT else smallmouth_flank if SMALL else bass_flank
 
 def trout_head(col, t, y, head):
     # dark olive crown with round spots, silver cheek, rose gill cover, olive smudge under it
@@ -299,9 +371,32 @@ def mahseer_head(col, t, y, head):
     col = mix(col, (246, 240, 220), head * np.exp(-(np.hypot((t - 9.0) / 1.7, (y + .5) / 2.1))**4) * .70); col = mix(col, (250, 206, 96), head * np.exp(-(np.hypot((t - 6.6) / 3.0, (y + 2.4) / 1.3))**2) * .70)
     col = mix(col, (150, 136, 110), head * (1 - step(1.2, 3.8, t)) * step(-.5, 0, hn) * .70); col = mix(col, (84, 78, 66), (1 - step(.22, .42, np.hypot(t - 2.7, y - .62))) * .75)                   # nostril
     return col * (1 + (noise(t*2.4, y*2.4) - .5) * .14 * head)[..., None]
-HEAD = peacock_head if PEA else dorado_head if DOR else mahseer_head if MAH else brown_head if BROWN else bluegill_head if GILL else trout_head
+def carp_head(col, t, y, head):
+    hn = side_of(t, y); k = fbm(t*.9 + 4, y*.9) - .5
+    col = mix(col, (250, 198, 88), head * (1 - step(.05, .40, hn + k*.3)) * .65); col = mix(col, (112, 90, 42), head * step(.20, .66, hn + k*.3) * .72)
+    col = mix(col, (255, 220, 128), head * np.exp(-(np.hypot((t - 8.0) / 1.9, (y + .8) / 2.6))**4) * .55)
+    col = mix(col, (88, 62, 30), (1 - step(.22, .42, np.hypot(t - 2.9, y - .9))) * .80)                          # nostril
+    return col * (1 + (noise(t*2.4, y*2.4) - .5) * .14 * head)[..., None]
+def barra_head(col, t, y, head):
+    hn = side_of(t, y); k = fbm(t*.9 + 4, y*.9) - .5
+    col = mix(col, (224, 228, 218), head * (1 - step(.0, .34, hn + k*.3)) * .80); col = mix(col, (84, 100, 90), head * step(.24, .70, hn + k*.3) * .80)
+    col = mix(col, (246, 248, 240), head * np.exp(-(np.hypot((t - 9.2) / 1.8, (y + .6) / 2.6))**4) * .60)
+    col = mix(col, (92, 96, 88), head * np.exp(-((y - .5 + .02*t) / .34)**2) * step(5.6, 6.4, t) * (1 - step(9.5, 11, t)) * .45)    # shadow behind the eye
+    col = mix(col, (70, 74, 68), (1 - step(.22, .42, np.hypot(t - 2.6, y - .4))) * .75)
+    return col * (1 + (noise(t*2.4, y*2.4) - .5) * .12 * head)[..., None]
+def aro_head(col, t, y, head):
+    # gold cheek plate and gill cover under a dark crown
+    hn = side_of(t, y); k = fbm(t*.8 + 6, y*.8) - .5
+    col = mix(col, (255, 204, 76), head * (1 - step(.30, .58, hn + k*.3)) * .85); col = mix(col, (52, 62, 46), head * step(.52, .82, hn + k*.3) * .88)
+    col = mix(col, (255, 236, 148), head * np.exp(-(np.hypot((t - 8.6) / 2.2, (y + .8) / 2.6))**4) * .62)
+    col = mix(col, (255, 232, 140), head * np.exp(-(np.hypot((t - 5.8) / 2.0, (y + 2.4) / 1.3))**4) * .55)
+    d = np.hypot(t - 6.0, y - .4); col = mix(col, (164, 110, 32), head * np.exp(-((d - 3.1) / .20)**2) * step(5.6, 6.6, t) * .65)      # curved edge of the cheek plate
+    col = mix(col, (50, 40, 22), (1 - step(.20, .40, np.hypot(t - 1.6, y - 2.15))) * .8)
+    return col * (1 + (noise(t*2.4, y*2.4) - .5) * .12 * head)[..., None]
+HEAD = carp_head if CARP else barra_head if BARRA else aro_head if ARO else peacock_head if PEA else dorado_head if DOR else mahseer_head if MAH else brown_head if BROWN else bluegill_head if GILL else trout_head
 CREASE = ((150, 152, 112), (128, 142, 112), .55) if GILL else ((206, 208, 194), (188, 193, 180), .35 if TROUT else .55)     # light beside the seams of the gill cover
 if BROWN or NEW: CREASE = ((246, 222, 150), (236, 208, 130), .40)
+if BARRA: CREASE = ((246, 248, 240), (228, 232, 224), .40)
 
 def skin(part):
     def paint(P):
@@ -318,7 +413,7 @@ def skin(part):
         # scales, faint
         a = t / .62; b = (y + 40) / .56; row = np.floor(b)
         r = np.hypot((a + .5*(row % 2)) % 1 - .5, b % 1 - .5)
-        if not DOR and not MAH: col = col * (1 + body * (.06*(1 - step(.1, .4, r)) - .10*step(.40, .62, r)))[..., None]
+        if not DOR and not MAH and not DEEP: col = col * (1 + body * (.06*(1 - step(.1, .4, r)) - .10*step(.40, .62, r)))[..., None]
         col = FLANK(col, t, y, hn, hw, body)
         # lateral line
         if not NEW: col = mix(col, (150, 160, 142), np.exp(-((hn - (.09 if TROUT else .40)) / .022)**2) * body * (.30 if TROUT else .42))
@@ -370,6 +465,9 @@ def skin(part):
     return paint
 
 def gill_edge(y):
+    if CARP: d = y + .5; return 11.6 - np.where(d > 0, .09, .13) * d**2
+    if BARRA: d = y - .2; return 12.4 - np.where(d > 0, .13, .14) * d**2
+    if ARO: d = y + .3; return 11.6 - np.where(d > 0, .10, .09) * d**2
     if GILL: return 11.15 - .035*(y + .6)**2 + 1.75*np.clip(1 - (np.abs(y - 1.75) / 1.35)**2.6, 0, 1)
     if BROWN: d = y + 1.2; return 11.75 - np.where(d > 0, .19, .30) * d**2
     if PEA: d = y - 1.2; return 12.5 - np.where(d > 0, .19, .060) * d**2
@@ -442,6 +540,9 @@ if BROWN: FIN, RAY, FIN_PALE = (176, 142, 76), (104, 80, 44), (222, 196, 128)
 if PEA: FIN, RAY, FIN_PALE = (120, 134, 112), (70, 82, 72), (176, 190, 168)
 if DOR: FIN, RAY, FIN_PALE = (250, 156, 38), (186, 100, 24), (255, 196, 78)
 if MAH: FIN, RAY, FIN_PALE = (255, 200, 56), (204, 148, 44), (255, 230, 130)
+if CARP: FIN, RAY, FIN_PALE = (206, 140, 56), (128, 84, 36), (248, 180, 84)
+if BARRA: FIN, RAY, FIN_PALE = (128, 134, 116), (72, 80, 68), (188, 188, 148)
+if ARO: FIN, RAY, FIN_PALE = (214, 78, 36), (132, 40, 24), (248, 112, 46)
 def rays(col, k, depth=.75, w=.55):
     f = np.abs((k % 1) - .5) * 2
     return mix(col, RAY, step(w, 1.05, f) * depth)
@@ -482,6 +583,19 @@ if MAH:                                              # everything swept to a poi
     SOFT = [(16.7,3.4),(16.9,4.9),(18.6,6.5),(20.3,8.1),(21.6,9.4),(22.4,9.9),(22.7,8.6),(23.0,7.0),(23.3,5.7),(23.8,4.9),(24.3,4.4),(24.0,3.4),(23.4,2.8)]
     ANAL = [(28.0,-2.2),(28.2,-3.2),(29.4,-4.5),(31.2,-5.9),(32.7,-7.1),(32.8,-4.7),(33.2,-3.7),(33.7,-2.8),(32.9,-2.0),(31.6,-1.0)]
     CAUDAL = [(38.2,-1.5),(39.4,-2.5),(40.8,-3.4),(43.8,-4.7),(45.8,-5.6),(48.1,-5.75),(47.6,-4.3),(46.4,-2.85),(45.6,-1.8),(44.8,-.95),(43.9,-.3),(43.5,.3),(43.9,1.3),(45.0,2.3),(45.6,2.9),(46.6,4.5),(47.3,5.8),(47.9,7.4),(45.9,7.1),(43.6,6.0),(42.1,5.1),(40.2,4.1),(38.8,2.9),(38.2,2.0)]
+if CARP:                                             # one long dorsal, tall at the front; full tail with round lobes
+    SOFT = [(16.4,6),(17.0,11.6),(18.2,13.6),(19.6,13.3),(20.8,11.9),(23,11.5),(26,10.3),(29,9.0),(31.5,7.7),(33.6,6.3),(33,5),(32,3.5),(26,5)]
+    ANAL = [(28.2,-4.5),(28.6,-8.4),(30.2,-9.8),(31.8,-9.4),(33,-7.6),(34,-5.4),(33.4,-3.4),(30,-3)]
+    CAUDAL = [(38.2,-2.6),(40,-3.8),(43,-6.0),(45.6,-7.3),(47.4,-7.1),(48,-6),(47,-3.6),(45.2,-1.4),(44.2,.3),(45.2,2.0),(47,4.4),(48,6.8),(47.4,7.9),(45.6,8.1),(43,6.8),(40,4.6),(38.2,3.4)]
+if BARRA:                                            # tall spiny dorsal, round soft one, fan of a tail
+    DORSAL = [(13.6,6),(14.0,10.8),(15.2,13.0),(16.4,12.4),(18,12.7),(19.8,11.3),(22,9.9),(23.6,8.7),(23.6,5)]
+    SOFT = [(23.8,5),(23.9,9.2),(25.4,10.5),(27.6,10.7),(29.6,9.9),(31.4,8.2),(32.6,6.2),(31.8,4.6),(30,3),(25,3)]
+    ANAL = [(27,-4.2),(27.2,-7.9),(28.6,-10.1),(30.8,-10.5),(32.8,-9.3),(34,-7),(34,-5),(33,-3.4),(28,-3)]
+    CAUDAL = [(38.2,-2.4),(40,-3.8),(42.5,-5.5),(45,-6.2),(46.8,-5.7),(47.9,-3.8),(48.3,-1.4),(48.4,.8),(48.1,3.2),(47.2,5.5),(45.6,6.8),(43.5,6.9),(41,5.6),(38.2,3.2)]
+if ARO:                                              # long dorsal and anal set far back, round tail
+    SOFT = [(26.2,3.4),(27.4,5.6),(30,7.0),(33,7.7),(36,7.3),(38.4,5.8),(38.8,3.8),(37,2.4),(30,3)]
+    ANAL = [(22.4,-5.0),(24,-7.9),(27,-8.6),(31,-8.3),(35,-7.1),(38.2,-5.0),(38.8,-3),(37,-1.6),(30,-3),(23.5,-5.4)]
+    CAUDAL = [(38.2,-2.0),(40,-3.7),(42.5,-5.4),(45,-5.9),(46.9,-4.9),(48,-2.5),(48.3,.3),(48,3.0),(46.9,5.1),(45,6.2),(42.5,5.6),(40,4.0),(38.2,2.4)]
 def adipose(P):
     if DOR: t, y = ty(P); return rgba(mix(solid(t.shape, (178, 142, 56)), FIN, step(33.6, 35.6, t)), inside(t, y, ADIPOSE))
     if BROWN:                                            # olive, edged in red
@@ -506,6 +620,8 @@ def soft_dorsal(P):
     col = mix(col, (84, 94, 80), step(.52, .7, noise(t*1.5 + 4, h*1.5)) * .35)
     col = rays(col, k, .35 if TROUT else .85)
     if NEW: col = rays(mix(solid(t.shape, FIN), FIN_PALE, step(.6, 4.6, h) * .60), k, .6)
+    if CARP: col = rays(mix(solid(t.shape, (150, 112, 48)), (204, 146, 60), step(.8, 4.0, h)), k, .75)
+    if ARO: col = rays(mix(solid(t.shape, (92, 92, 46)), (150, 74, 34), step(1.2, 3.4, h)), k, .65)
     if PEA: col = mix(col, (222, 230, 212), specks(t*1.05, h*1.05, 1.05, .72, 12) * .78)
     if DOR: col = mix(mix(col, (150, 124, 52), (1 - step(.2, 2.2, h)) * .75), (118, 88, 36), specks((t - h*.6)*1.1, h*.9, 1.0, .42, 4) * step(.8, 2, h) * .55)
     if MAH: col = mix(mix(col, (176, 168, 140), (1 - step(1.4, 5.0, h)) * .85), (128, 118, 92), (1 - step(.32, .62, np.abs(t - 18.3 - np.maximum(h, 0)*.80))) * .85)       # stout first spine
@@ -521,6 +637,8 @@ def anal(P):
     if PEA: col = mix(solid(t.shape, (226, 104, 44)), (236, 72, 34), step(.6, 3.6, h))
     if DOR: col = mix(col, (255, 132, 30), step(1.2, 3.4, h) * .7)
     if MAH: col = mix(col, (255, 176, 44), step(1.0, 3.2, h) * .75)
+    if CARP: col = mix(solid(t.shape, (226, 146, 56)), (250, 128, 44), step(.6, 3.4, h))
+    if ARO: col = mix(solid(t.shape, (206, 108, 44)), (232, 60, 30), step(.4, 2.6, h))
     if BROWN: col = mix(mix(solid(t.shape, (206, 168, 84)), (228, 188, 92), step(.4, 3.4, h)), (250, 244, 226), (1 - step(.20, .55, t - np.interp(-y, [2.6, 3.7, 5.1, 6.0], [30.7, 30.7, 32.2, 34.1]))) * step(.5, 1.2, h))     # white leading edge
     return rgba(rays(col, k, .34 if TROUT else .62), inside(t, y, ANAL))
 def caudal(P):
@@ -530,6 +648,11 @@ def caudal(P):
     if TROUT: col = mix(mix(mix(solid(t.shape, (214, 208, 196)), (198, 186, 126), step(-1.4, .4, y)), (92, 87, 62), step(.08, .34, s)), (160, 146, 118), step(.44, .88, s))      # dark root, paler toward the edge
     if BROWN: col = mix(mix(solid(t.shape, (178, 140, 72)), (150, 112, 60), step(.1, .5, s)), (206, 164, 90), step(.6, .95, s))
     col = rays(col, k, .45*step(.12, .40, s) if TROUT else .78, .45)
+    if CARP: return rgba(rays(mix(mix(solid(t.shape, (160, 118, 50)), (214, 150, 56), step(.15, .8, s)), (244, 128, 40), step(.35, .9, s) * step(.0, -2.0, y)), k, .70, .5), inside(t, y, CAUDAL))
+    if BARRA: return rgba(rays(mix(mix(solid(t.shape, (132, 136, 112)), (172, 166, 100), step(.1, .6, s)), (92, 98, 82), step(.78, 1.0, s)), k, .70, .5), inside(t, y, CAUDAL))
+    if ARO:                                               # dark upper third, deep red below
+        high = step(1.0, 2.8, y + (noise(t*1.4, y*1.4) - .5)*.8)
+        return rgba(rays(mix(mix(solid(t.shape, (206, 74, 34)), (236, 48, 28), step(.3, .9, s)), mix(solid(t.shape, (88, 84, 44)), (128, 62, 32), step(.3, .9, s)), high), k, .55, .5), inside(t, y, CAUDAL))
     if PEA:                                              # grey-blue and spotted above, red below
         high = step(-.9, .3, y + (noise(t*1.4, y*1.4) - .5)*.8); col = rays(mix(mix(solid(t.shape, (232, 92, 40)), (222, 52, 30), step(.3, .9, s)), mix(solid(t.shape, (108, 126, 112)), (134, 156, 146), step(.2, .8, s)), high), k, .55, .5)
         col = eyespot(mix(col, (226, 234, 218), specks(t*1.0, y*1.0, 1.05, .74, 12) * high * .80), t, y); return rgba(col, inside(t, y, CAUDAL))
@@ -635,6 +758,17 @@ if MAH:                                              # two pairs of barbels: tip
         nm = f'barbel{i + 1}'; root = ring(t, phi_at(t, y)); d = unit(np.array([.34, -.74, .58])); up = -d; n = unit(np.cross(up, [0, .3, 1])); M.bone(nm + '_r', 'head', root); M.bone(nm + '_l', 'head', root * MIRROR)
         M.plate(nm + '_r', root + d*l*.46, up, n, .62, l, lambda P, root=root, d=d, l=l, n=n: (lambda s, w: rgba(mix(solid(s.shape, (246, 230, 184)), (222, 188, 120), s), (np.abs(w + .12*np.sin(s*5)) < .22 - .12*s) & (s > -.06) & (s < 1)))((P - root) @ d / l, (P - root) @ np.cross(d, n)), nm + '_l', True, 8)
 
+def barbel(name, parent, root, d, l, col, wide=.62):
+    d = unit(np.array(d, float)); up = -d; n = unit(np.cross(up, [0, .3, 1])); M.bone(name + '_r', parent, root); M.bone(name + '_l', parent, root * MIRROR)
+    def paint(P):
+        s = (P - root) @ d / l; w = (P - root) @ np.cross(up, n)
+        return rgba(mix(solid(s.shape, col[0]), col[1], s), (np.abs(w + .12*np.sin(s*5)) < wide*.36 - wide*.19*s) & (s > -.06) & (s < 1))
+    M.plate(name + '_r', root + d*l*.46, up, n, wide, l, paint, name + '_l', True, 8)
+if CARP:                                             # two pairs at the corners of the mouth
+    for i, (t, y, l) in enumerate(((2.2, -1.5, 1.6), (3.5, -2.3, 2.9))): barbel(f'barbel{i + 1}', 'head', ring(t, phi_at(t, y)), (.42, -.78, .46), l, ((244, 188, 112), (206, 138, 76)), .7)
+if ARO:                                              # a pair on the tip of the chin, held out ahead
+    barbel('barbel1', 'jaw', at(.15 - JUT, .9, .55), (.30, .36, -.89), 3.4, ((244, 190, 84), (176, 96, 44)), .66)
+
 FINS = {}
 def fin(prefix, paint, a, b, ylo, yhi, anchor):
     cuts = [a] + [t for t in JOINTS if a < t < b] + [b]; FINS[prefix] = []
@@ -657,6 +791,15 @@ elif DOR:
 elif MAH:
     FINS['dorsal'] = []; fin('soft_dorsal', soft_dorsal, 16.7, 24.4, low, lambda p, q: 10.1, 'low')
     fin('anal', anal, 28.0, 33.8, lambda p, q: -7.3, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
+elif CARP:
+    FINS['dorsal'] = []; fin('soft_dorsal', soft_dorsal, 16.4, 33.6, low, lambda p, q: 13.9 if p < 22 else 11.8, 'low')
+    fin('anal', anal, 28.2, 34.1, lambda p, q: -10.1, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
+elif BARRA:
+    fin('dorsal', dorsal, 13.6, 23.6, low, lambda p, q: 13.3, 'low'); fin('soft_dorsal', soft_dorsal, 23.8, 32.7, low, lambda p, q: 11.0, 'low')
+    fin('anal', anal, 27.0, 34.1, lambda p, q: -10.8, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
+elif ARO:
+    FINS['dorsal'] = []; fin('soft_dorsal', soft_dorsal, 26.2, 38.9, low, lambda p, q: 8.0, 'low')
+    fin('anal', anal, 22.4, 38.9, lambda p, q: -8.9, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
 elif GILL:
     fin('dorsal', dorsal, 13.6, 24.2, low, lambda p, q: 14.7, 'low')
     fin('soft_dorsal', soft_dorsal, 24.2, 34.5, low, lambda p, q: 13.4 if p < 31 else 11.6, 'low')
@@ -665,7 +808,7 @@ else:
     fin('dorsal', dorsal, 16.5, 24.75, low, lambda p, q: 11.4, 'low')
     fin('soft_dorsal', soft_dorsal, 24.75, 35.4, low, lambda p, q: 10.5 if p < 32 else 9.9, 'low')
     fin('anal', anal, 28.2, 35.1, lambda p, q: -9.1, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
-M.upright('tail', 38.2, 43.6, *((-6.6, 7.2) if NEW else (-6.0, 6.5) if GILL else (-4.9, 5.8)), caudal, Z0, Y0); M.upright('tail_tip', 43.6, 48.2, *((-8.8, 9.4) if DOR or MAH else (-8.0, 8.7) if GILL else (-7.1, 7.5) if PEA else (-6.2, 7.1)), caudal, Z0, Y0)
+M.upright('tail', 38.2, 43.6, *((-7.8, 8.6) if CARP else (-6.6, 7.2) if NEW else (-6.0, 6.5) if GILL else (-4.9, 5.8)), caudal, Z0, Y0); M.upright('tail_tip', 43.6, 48.2, *((-8.0, 8.8) if CARP else (-6.9, 7.5) if DEEP else (-8.8, 9.4) if DOR or MAH else (-8.0, 8.7) if GILL else (-7.1, 7.5) if PEA else (-6.2, 7.1)), caudal, Z0, Y0)
 
 def paired(name, root, direction, wide, length, width, base, tip, outline=None):
     d = unit(np.array(direction, float)); w = np.array(wide, float); w = unit(w - d*(w @ d))
@@ -690,6 +833,15 @@ elif DOR:
 elif MAH:
     traced('pectoral', 2.7, 5.6, None, (250, 214, 116), (255, 232, 150), [(10.7,-2.3),(10.9,-3.3),(11.6,-4.7),(12.9,-6.0),(14.4,-7.1),(16.1,-7.7),(15.9,-6.0),(15.5,-4.2),(15.4,-2.5)])
     traced('pelvic', 1.7, 1.9, None, (252, 212, 104), (255, 220, 110), [(20.6,-3.1),(20.9,-4.6),(21.6,-6.2),(22.8,-7.6),(24.2,-8.5),(25.7,-8.8),(25.6,-7.0),(25.4,-5.0),(25.3,-3.2)])
+elif CARP:
+    paired('pectoral', at(11.4, -5.6, 3.9), (.55, -.30, 1), (.30, 1, -.1), 6.6, 4.4, (218, 148, 58), (250, 184, 88))
+    paired('pelvic', at(19.0, -8.4, 1.9), (.34, -.66, 1), (.5, .8, .5), 6.0, 3.8, (226, 134, 50), (252, 152, 60))
+elif BARRA:
+    paired('pectoral', at(13.0, -3.0, 4.75), (.46, -.05, 1), (.20, 1, -.2), 5.6, 3.8, (150, 154, 126), (196, 196, 150))
+    paired('pelvic', at(14.6, -7.3, 1.7), (.28, -.74, 1), (.6, .8, .6), 6.0, 3.0, (170, 172, 140), (206, 200, 130))
+elif ARO:                                            # long pointed pectorals low on the breast, slim pelvics
+    paired('pectoral', at(11.2, -4.8, 2.9), (.50, -.34, 1), (.18, 1, -.1), 9.0, 2.9, (214, 92, 38), (240, 70, 34), [(0,.30),(.35,.52),(.72,.30),(1,-.04),(.66,-.20),(.30,-.40),(0,-.28)])
+    paired('pelvic', at(18.6, -6.7, 1.0), (.26, -.70, 1), (.5, .8, .6), 6.2, 2.0, (222, 96, 40), (240, 66, 32), [(0,.34),(.45,.40),(1,.02),(.55,-.30),(0,-.30)])
 elif TROUT:
     paired('pectoral', at(11.9, -3.3, 2.35), (.44, -.14, 1), (.35, 1, 0), 5.4, 2.5, (150, 118, 62), (198, 168, 104), [(0,.14),(.45,.40),(.96,.46),(1,.30),(.86,-.12),(.62,-.46),(.24,-.40),(0,-.16)])
     paired('pelvic', at(22.4, -4.2, 1.1), (.28, -.52, 1), (.5, .8, .6), 5.6, 4.1, (212, 168, 76), (238, 220, 160), [(0,.16),(.52,.48),(.80,.10),(1,-.30),(.94,-.44),(.60,-.42),(.24,-.30),(0,-.14)])
@@ -796,13 +948,16 @@ if TROUT or DOR or MAH:                              # never still: quicker, tig
     # smaller mouth, smaller gape
     for b in ('jaw', 'maxilla_r', 'maxilla_l'):
         for k in A['strike'][0][b]['rotation'].values(): k['post'] = [round(v*(1. if DOR or BROWN else .55 if MAH else .72), 1) for v in k['post']]
+if CARP:                                             # a small soft mouth
+    for b in ('jaw', 'maxilla_r', 'maxilla_l'):
+        for k in A['strike'][0][b]['rotation'].values(): k['post'] = [round(v*.5, 1) for v in k['post']]
 if GILL:                                             # hangs dead still but for the pectorals; small mouth, small gape
     a = wave(.45, [.8, 1.2, 1.8, 2.4, 3, 5, 6.5], 42, .5, .4); gape(a, (2.4, .7, 0, 2.4), (2.6, .7, 120, 2.6))
     a['root'] = {'rotation': [S(1.2, .19), 0, S(1, .27, 40)], 'position': [0, S(.25, .23, 60), 0]}
     pair(a, 'pectoral', x=S(9, 1.2, 70), y=S(26, 1.2, 0, 20), z=S(10, 1.2, 40)); pair(a, 'pelvic', y=S(5, .4, 0, 4)); fins(a, .72, S(.04, .5, 90, .94)); A['idle'] = (a, None)
     for b in ('jaw', 'maxilla_r', 'maxilla_l'):
         for k in A['strike'][0][b]['rotation'].values(): k['post'] = [round(v*.62, 1) for v in k['post']]
-GAPE = 36 if MAH else 38 if GILL else 46                            # how far the thumb pulls the jaw down
+GAPE = 26 if CARP else 36 if ARO else 36 if MAH else 38 if GILL else 46                            # how far the thumb pulls the jaw down
 # held up by the lower lip: hangs, sways, and every few seconds kicks
 gate = 'math.clamp(math.sin(query.anim_time * 97) * 4 - 2.4, 0.05, 1)'
 a = thrash([-5, 8, 11, 12, 11, 10, 14, 15], [0, 12, 30, 50, 72, 96, 125, 155], 980, gate)
