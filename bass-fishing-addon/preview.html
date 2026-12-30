@@ -126,15 +126,15 @@ const FISH={
   gm:{key:'golden_mahseer',move:'golden_mahseer',tab:'Golden mahseer',title:'Golden mahseer',bait:'spoon',likes:'spoon › popper › minnow › jig',
     notes:{turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ',swim:'ตัวยาวเพรียว ท้องราบ หัวเล็ก เกล็ดใหญ่หลังเทาเงิน กลางตัวถึงท้องเหลืองส้ม ครีบและหางเหลือง ปากหนาอยู่ต่ำ มีหนวด 2 คู่'}},
   ar:{key:'asian_arowana',move:'asian_arowana',tab:'Arowana RTG',title:'Asian arowana (red tail golden)',bait:'popper',likes:'ยังไม่ได้กำหนด',
-    notes:{swim:'หลังตรง ท้องลึกเป็นสันโค้ง ปากเฉียงขึ้นมีหนวดคู่ที่คาง เกล็ดใหญ่สีทองขึ้นถึงแถวที่สี่ หลังเขียวดำ หางกับครีบล่างแดง'}},
+    notes:{swim:'ว่ายตลอดเวลาไม่หยุดนิ่ง: โบกตัวช้า ๆ ยาว ๆ แรงขึ้นไปทางหาง ครีบอกกางเหมือนปีก หลังตรง ปากเฉียงขึ้นมีหนวดคู่ เกล็ดแผ่นใหญ่ขอบทอง หลังเขียวดำ หางกับครีบล่างแดงส้ม',turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัว'}},
   bm:{key:'barramundi',move:'barramundi',tab:'Barramundi',title:'Barramundi',bait:'minnow',likes:'ยังไม่ได้กำหนด',
-    notes:{swim:'จมูกแหลม หน้าผากเว้าแล้วหลังโหนกสูง ปากใหญ่ ตาออกแดง ตัวสีเงินหลังเทาเข้ม หางกลมรูปพัด'}},
+    notes:{swim:'หัวต่ำแหลม หน้าผากเว้าแล้วหลังโหนกสูง คางยื่น เกล็ดเงินขอบสว่าง เส้นข้างตัวโค้งเหนือไหล่ ครีบหลังอันหน้าเป็นหนามแข็ง หางกลมรูปพัด'}},
   cp:{key:'common_carp',move:'common_carp',tab:'Common carp',title:'Common carp',bait:'jig',likes:'ยังไม่ได้กำหนด',
-    notes:{swim:'ตัวกลมอ้วน หลังโก่ง ท้องป่อง ปากเล็กอยู่ต่ำมีหนวด 2 คู่ เกล็ดใหญ่สีทองแดง ครีบหลังยาวผืนเดียว หางกับครีบล่างอมส้ม'}}
+    notes:{swim:'ตัวกลมอ้วน หลังโหนก ท้องป่อง ปากเล็กหนาอยู่ต่ำ หนวด 2 คู่ เกล็ดทองเหลืองมีจุดเข้มที่โคนทุกเกล็ด ครีบหลังยาวผืนเดียวปลายหน้าสูง หางแฉกล่างอมส้ม'}}
 };
 const LINEUP={lb:[25,-66,1],sb:[6,-66,.9],rt:[-8,-66,.8],bg:[-18,-66,.5],pb:[25,0,1],gd:[6,0,1],gm:[-11,0,1],bt:[-25,0,.8],ar:[25,66,1],bm:[6,66,1],cp:[-16,66,1]};      // height, place along the row, size
 const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bt:'Brown trout',bg:'Bluegill',pb:'Peacock bass',gd:'Golden dorado',gm:'Golden mahseer',ar:'Arowana RTG',bm:'Barramundi',cp:'Common carp',all:'เทียบทุกชนิด',bait:'ปลาเล็ก',boat:'เรือ',well:'ช่องเก็บปลา',gear:'เหยื่อและอุปกรณ์'};
-const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:['swim',...BASS_ACTS.slice(2)],ar:BASS_ACTS,bm:BASS_ACTS,cp:BASS_ACTS,all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
+const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:['swim',...BASS_ACTS.slice(2)],ar:['swim','leap',...BASS_ACTS.slice(2)],bm:BASS_ACTS,cp:BASS_ACTS,all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
 let tab='lb',sp=FISH.lb;
 
 // Molang, just the part the animations use, evaluated in degrees like the game.
