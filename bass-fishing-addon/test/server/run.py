@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock Dedicated Server with simulated players.
-usage: run.py <unpacked server folder> fishing|kinds|keeping|land|habits|natural|boat|boat/fish|schools|wood [seconds]
-       run.py <server> lake|lake/river [seconds] --map <file.mcworld>     (server must match the game version; get it from minecraft.net)"""
+usage: run.py <unpacked server folder> fishing|kinds|keeping|land|habits|natural|warm|boat|boat/fish|schools|wood [seconds]
+       run.py <server> lake|lake/river|lake/east [seconds] --map <file.mcworld>     (server must match the game version; get it from minecraft.net)"""
 import json, os, re, shutil, struct, subprocess, sys, threading, time, zipfile
 MAP = os.path.abspath(sys.argv.pop(sys.argv.index('--map') + 1)) if '--map' in sys.argv else None
 if MAP: sys.argv.remove('--map')
@@ -25,9 +25,9 @@ def read():
     for line in q.stdout: out.append(line.rstrip())
 threading.Thread(target=read, daemon=True).start(); t = time.time()
 def send(line): q.stdin.write(line + '\n'); q.stdin.flush()
-if suite == 'natural':
+if suite in ('natural', 'warm'):
     while time.time() - t < 30 and not any('[T] READY' in l for l in out): time.sleep(.2)
-    for b in ('river', 'swampland', 'plains', 'frozen_river', 'taiga', 'extreme_hills'):
+    for b in ('river', 'swampland', 'plains', 'frozen_river', 'taiga', 'extreme_hills') if suite == 'natural' else ('jungle', 'mangrove_swamp', 'savanna', 'extreme_hills'):
         b = 'minecraft:' + b
         n = len(out); send(f'locate biome {b}'); time.sleep(1.5)
         m = next((m for l in out[n:] if (m := re.search(r'block (-?\d+), \S+ (-?\d+)', l))), None); print(b, m and m[0])

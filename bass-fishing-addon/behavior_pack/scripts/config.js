@@ -99,10 +99,10 @@ export const HABIT = {
 // Rocky places: at least `least` stone faces in the water within a 5 by 5 patch.
 export const ROCKS = { least: 5 };
 // Fish that the game's own rules cannot place well turn up in groups, `from` to `to` blocks from a player, every `every` ticks at the most and never more than `most` groups about.
-// `near`: tags of the country round the water, one is enough. `river`: only running or narrow water, or a river. `cliff`: only deep water under a wall of rock.
-export const STOCK = { every: 220, tries: 14, from: 14, to: 38, kinds: [
-  { kind: 'pb', near: ['jungle', 'mangrove_swamp', 'bamboo'], group: [2, 5], most: 2, deep: 1.8 },
-  { kind: 'gd', near: ['jungle', 'savanna', 'mangrove_swamp', 'swamp'], river: true, group: [3, 6], most: 1, deep: 1.4 },
+// `near`: tags of the country round the water, one is enough. `river`: only running or narrow water, or a river. `cliff`: only deep water under a wall of rock, outside the hot countries.
+export const STOCK = { every: 220, tries: 20, from: 14, to: 38, kinds: [
+  { kind: 'pb', near: ['jungle', 'mangrove_swamp', 'bamboo'], group: [2, 5], most: 2, deep: 1.4 },
+  { kind: 'gd', near: ['jungle', 'savanna', 'mangrove_swamp'], river: true, group: [3, 6], most: 1, deep: 1.4 },
   { kind: 'gm', near: ['extreme_hills', 'mountain', 'mountains', 'jungle'], river: true, group: [3, 7], most: 1, deep: 1.4 },
   { kind: 'bt', cliff: true, group: [1, 2], most: 3, deep: 5 },
   { kind: 'rt', cliff: true, group: [1, 3], most: 3, deep: 3 },

@@ -25,13 +25,14 @@ def stack(s): [json.dump(v, open(f'{W}/world_{k}.json', 'w')) for k, v in s.item
 stack(stacks); p = f'{srv}/server.properties'; old = open(p).read(); safe = f'{srv}/worlds/lake_safe'; t0 = time.time()
 new = re.sub(r'level-name=.*', 'level-name=lake', re.sub(r'level-seed=.*', 'level-seed=8', re.sub(r'(?m)^gamemode=survival', 'gamemode=creative', old)))
 busy = lambda pid: sum(map(int, open(f'/proc/{pid}/stat').read().rsplit(')', 1)[1].split()[11:13]))
+full = open(f'{srv}/build.log', 'w')
 def stage(name):
     """One stage in a server run of its own. The server now and then stops dead (no CPU used at all): then False."""
     open(f'{W}/behavior_packs/builder/scripts/stage.js', 'w').write(f"export const STAGE = '{name}';\n"); log = []; open(p, 'w').write(new)
     q = subprocess.Popen(['./bedrock_server'], cwd=srv, env={**os.environ, 'LD_LIBRARY_PATH': '.'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     def read():
         for l in q.stdout:
-            log.append(l.rstrip())
+            log.append(l.rstrip()); full.write(l); full.flush()
             if '[B]' in l and ' load ' not in l or 'ERROR' in l: print(re.sub(r'^\[.*?\] *(\[Scripting\])?', '', l.rstrip())[:300], flush=True)
     threading.Thread(target=read, daemon=True).start(); was, idle = -1, 0
     while q.poll() is None and not any('[B] BUILT' in l or '[B] CRASH' in l for l in log):

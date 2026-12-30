@@ -15,15 +15,15 @@ async function tiles(name, job) {
   if (name !== STAGE) return;                                                  // one stage to a server run, see build.py
   const t0 = Date.now(), list = []; for (let z = 0; z < H; z += T) for (let x = 0; x < W; x += T) if (busy(x, z)) list.push([x, z]); let n = 0;
   await Promise.all([1, 2, 3].map(async () => { while (list.length) {
-    const t1 = Date.now(), [x, z] = list.shift(), x1 = Math.min(W, x + T) - 1, z1 = Math.min(H, z + T) - 1, id = `${name}${list.length}`; await Promise.race([wait(300), world.tickingAreaManager.createTickingArea(id, { dimension: dim, from: { x: X0 + x - 8, y: 0, z: Z0 + z - 8 }, to: { x: X0 + x1 + 8, y: 0, z: Z0 + z1 + 8 } })]);       // now and then the promise never settles, so go by the blocks below
-    for (let i = 0; i < 400; i++) { let ok = true; for (let a = -8; a <= T + 8 && ok; a += 16) for (let b = -8; b <= T + 8 && ok; b += 16) try { ok = !!dim.getBlock({ x: X0 + Math.min(x + a, x1 + 8), y: 64, z: Z0 + Math.min(z + b, z1 + 8) }); } catch { ok = false; } if (ok) break; await wait(5); }
+    let id = `${name}${list.length}`; const t1 = Date.now(), [x, z] = list.shift(), x1 = Math.min(W, x + T) - 1, z1 = Math.min(H, z + T) - 1, ask = id => world.tickingAreaManager.createTickingArea(id, { dimension: dim, from: { x: X0 + x - 8, y: 0, z: Z0 + z - 8 }, to: { x: X0 + x1 + 8, y: 0, z: Z0 + z1 + 8 } }).catch(e => log('area', id, e.message)); await Promise.race([wait(300), ask(id)]);       // now and then the promise never settles, so go by the blocks below
+    for (let i = 0; i < 3000; i++) { let ok = true; for (let a = -8; a <= T + 8 && ok; a += 16) for (let b = -8; b <= T + 8 && ok; b += 16) try { ok = !!dim.getBlock({ x: X0 + Math.min(x + a, x1 + 8), y: 64, z: Z0 + Math.min(z + b, z1 + 8) }); } catch { ok = false; } if (ok) break; if (i % 60 === 59) { log('asking again for', x, z); try { world.tickingAreaManager.removeTickingArea(id); } catch { } await wait(10); id += '_'; ask(id); } await wait(5); }
     const t2 = Date.now(); await wait(name === 'ground' ? 10 : 4); await run(job(x, z, x1, z1)); if (name === 'water') await wait(60); world.tickingAreaManager.removeTickingArea(id); n++; if (n % 6 === 1) log(name, n, 'load', t2 - t1, 'ms, work', Date.now() - t2, 'ms');
   } })); log(name, n, 'squares', Math.round((Date.now() - t0) / 1000), 's');
 }
 /** Fills columns that lie side by side in one go: `want(x)` gives [low, high, block] or nothing. */
 function* rows(x, z, x1, z1, want) {
   let n = 0; for (let k = z; k <= z1; k++) { let from = x, was; for (let i = x; i <= x1 + 1; i++) { const w = i <= x1 ? want(i, k) : undefined, key = w && w[1] >= w[0] ? w[0] + ',' + w[1] + ',' + w[2] : undefined; if (key === was?.key) continue;
-    if (was) dim.fillBlocks(new BlockVolume({ x: X0 + from, y: was.w[0], z: Z0 + k }, { x: X0 + i - 1, y: was.w[1], z: Z0 + k }), perm(was.w[2])); from = i; was = key ? { key, w } : undefined; if (++n % 30 === 0) yield; } }
+    if (was) for (let tries = 0; ; tries++) try { dim.fillBlocks(new BlockVolume({ x: X0 + from, y: was.w[0], z: Z0 + k }, { x: X0 + i - 1, y: was.w[1], z: Z0 + k }), perm(was.w[2])); break; } catch (e) { if (tries > 4000 || !/unloaded/i.test(String(e))) throw e; if (tries === 0) log('waiting for', X0 + from, Z0 + k); yield; } from = i; was = key ? { key, w } : undefined; if (++n % 30 === 0) yield; } }
 }
 function* ground(x, z, x1, z1) {
   const w = x1 - x + 1, top = new Int16Array(w * (z1 - z + 1)), soil = new Int16Array(top.length), wet = new Uint8Array(top.length), at = (i, k) => i - x + w * (k - z); let n = 0;
