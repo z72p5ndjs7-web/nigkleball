@@ -84,7 +84,7 @@ if DOR:                                              # smooth arch from the lip 
 if MAH:                                              # slim and nearly level above and below, stepping up to a thin tail behind the anal fin; pointed snout over a low mouth
     top = curve([(0,.3),(.5,.6),(1.6,1.0),(2.9,1.7),(5.7,2.75),(7.1,3.3),(9.5,3.95),(12.3,4.4),(15.2,4.6),(18,4.52),(21,4.25),(24.6,3.85),(29.4,3.3),(33,2.95),(35.2,2.65),(37,2.5),(39,2.6),(41,2.95)])
     bot = curve([(0,-1.15),(.5,-1.5),(1.7,-1.95),(2.8,-2.2),(4.3,-2.45),(6,-2.65),(8.5,-2.95),(11.4,-3.15),(14.2,-3.4),(18,-3.6),(21,-3.75),(24.6,-3.9),(26.8,-3.75),(28.4,-3.2),(30.2,-2.45),(32,-1.95),(34.5,-1.9),(37,-2.05),(39,-2.2),(41,-2.55)])
-    wid = curve([(0,.7),(.5,1.05),(1.7,1.5),(4,2.05),(6.5,2.5),(9,2.8),(12,3.0),(17,3.05),(22,2.85),(26,2.45),(30,1.95),(34,1.4),(37,1.05),(39,.85),(41,.4)])
+    wid = curve([(0,.75),(.5,1.15),(1.7,1.7),(4,2.4),(6.5,2.95),(9,3.35),(12,3.65),(17,3.75),(22,3.55),(26,3.0),(30,2.3),(34,1.6),(37,1.15),(39,.9),(41,.4)])
     mouth = curve([(0,-.5),(.8,-.75),(2,-1.2),(3,-1.6),(3.6,-1.85)])
     HINGE, MOUTH_END, EYE = (3.5, -1.75), 3.3, (4.9, .95, .66)
     LIP_A, LIP_B, LIP_W = np.array([.35, -.42]), np.array([3.65, -1.62]), .52
@@ -479,7 +479,7 @@ if DOR:                                              # swept dorsal and anal wit
     ANAL = [(26.8,-4.0),(26.9,-5.3),(28.6,-7.2),(30.0,-8.3),(31.8,-9.3),(31.6,-7.6),(32.1,-6.7),(33.4,-5.7),(34.9,-4.2),(36.5,-3.1),(35.6,-2.2),(34.6,-1.2)]
     CAUDAL = [(38.2,-1.4),(39.6,-2.0),(41.5,-4.0),(43.3,-5.5),(45.0,-6.3),(47.5,-7.5),(47.2,-5.2),(46.9,-4.0),(46.2,-2.3),(45.7,-1.0),(46.2,-.5),(46.6,.35),(46.2,1.2),(45.8,1.7),(46.1,3.3),(46.7,5.0),(48.0,7.7),(45.9,7.5),(43.3,6.1),(41.3,4.5),(39.7,3.1),(38.2,2.3)]
 if MAH:                                              # everything swept to a point, the tail deeply forked
-    SOFT = [(17.7,3.4),(17.8,4.6),(19.2,6.7),(20.3,7.9),(21.4,9.1),(23.4,10.3),(23.0,8.4),(22.9,6.4),(23.5,5.6),(24.2,4.9),(24.0,4.0),(23.4,2.8)]
+    SOFT = [(16.7,3.4),(16.9,4.9),(18.6,6.5),(20.3,8.1),(21.6,9.4),(22.4,9.9),(22.7,8.6),(23.0,7.0),(23.3,5.7),(23.8,4.9),(24.3,4.4),(24.0,3.4),(23.4,2.8)]
     ANAL = [(28.0,-2.2),(28.2,-3.2),(29.4,-4.5),(31.2,-5.9),(32.7,-7.1),(32.8,-4.7),(33.2,-3.7),(33.7,-2.8),(32.9,-2.0),(31.6,-1.0)]
     CAUDAL = [(38.2,-1.5),(39.4,-2.5),(40.8,-3.4),(43.8,-4.7),(45.8,-5.6),(48.1,-5.75),(47.6,-4.3),(46.4,-2.85),(45.6,-1.8),(44.8,-.95),(43.9,-.3),(43.5,.3),(43.9,1.3),(45.0,2.3),(45.6,2.9),(46.6,4.5),(47.3,5.8),(47.9,7.4),(45.9,7.1),(43.6,6.0),(42.1,5.1),(40.2,4.1),(38.8,2.9),(38.2,2.0)]
 def adipose(P):
@@ -620,7 +620,7 @@ M.plate('head', c + n*.26, up, n, 2.2*big, 2.2*big, eye(c, fw, up, r), 'head', p
 M.plate('head', c + n*.42, up, n, 1.2*big, 1.2*big, lambda P: np.where((np.hypot((P-c)@fw + .26*r, (P-c)@up - .28*r) < .17*r)[..., None], (240,245,240,255.), disc((12,13,13), .50*r)(P)), 'head', px=9)
 M.atlas.begin()
 
-if DOR:                                              # teeth: a row over the lip, another standing up inside it
+if DOR:                                              # teeth: a row along the edge of the lip bone, which swings upright with it, another standing up inside the jaw
     def fangs(up):
         def f(P):
             t, y = ty(P); h = (y - mouth(t)) * (1 if up else -1); k = np.abs(((t*1.55) % 1) - .5) * 2
@@ -628,7 +628,7 @@ if DOR:                                              # teeth: a row over the lip
         return f
     for a, b in ((.6, 1.9), (1.9, 3.3), (3.3, 4.7)):
         y = lambda t, d: ring(t, phi_at(t, float(mouth(t)) + d)); M.atlas.begin()
-        M.patch('head', [y(a, .25), y(b, .25), y(a, -.62), y(b, -.62)], fangs(False), 'head', lift=.10, px=8, lined=True)
+        M.patch('maxilla_r', [y(a, .25), y(b, .25), y(a, -.62), y(b, -.62)], fangs(False), 'maxilla_l', lift=.30, px=8, lined=True)
         M.patch('jaw', [y(a, .62), y(b, .62), y(a, -.25), y(b, -.25)], fangs(True), 'jaw', lift=-.35, px=8, lined=True)
 if MAH:                                              # two pairs of barbels: tip of the snout, corner of the mouth
     for i, (t, y, l) in enumerate(((1.4, -.75, 2.0), (3.5, -1.6, 3.2))):
@@ -655,7 +655,7 @@ elif DOR:
     FINS['dorsal'] = []; fin('soft_dorsal', soft_dorsal, 19.8, 27.4, low, lambda p, q: 11.1, 'low'); fin('adipose', adipose, 33.0, 36.4, low, lambda p, q: 5.3, 'low')
     fin('anal', anal, 26.8, 36.6, lambda p, q: -9.5, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
 elif MAH:
-    FINS['dorsal'] = []; fin('soft_dorsal', soft_dorsal, 17.7, 24.3, low, lambda p, q: 10.5, 'low')
+    FINS['dorsal'] = []; fin('soft_dorsal', soft_dorsal, 16.7, 24.4, low, lambda p, q: 10.1, 'low')
     fin('anal', anal, 28.0, 33.8, lambda p, q: -7.3, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
 elif GILL:
     fin('dorsal', dorsal, 13.6, 24.2, low, lambda p, q: 14.7, 'low')
@@ -672,23 +672,24 @@ def paired(name, root, direction, wide, length, width, base, tip, outline=None):
     M.bone(name + '_r', 'body', root); M.bone(name + '_l', 'body', root * MIRROR)
     M.plate(name + '_r', root + d*length*.48, w, np.cross(d, w), length*1.04, width, blade(root, d, w, length, width, base, tip, outline) if outline else fan(root, d, w, length, width, base, tip), name + '_l', True)
 def traced(name, x, splay, lean, base, tip, pts):
-    """Paired fin cut to an outline seen from the side: first and last points sit on the body, x is how far out it is rooted."""
+    """Paired fin cut to an outline seen from the side: first and last points sit on the body, x is how far out it is rooted,
+    splay how far out the tip reaches from there. With lean None the fin is a wing: seen from the front, a line."""
     q = np.array(pts, float); r = (q[0] + q[-1]) / 2; far = q[np.argmax(np.hypot(*(q - r).T))] - r
-    d = unit(np.array([splay, far[1], far[0]])); w = np.array([lean, far[0], -far[1]]); w = unit(w - d*(w @ d))
+    d = unit(np.array([splay, far[1], far[0]])); w = np.array([lean or 0, far[0], -far[1]]); w = unit(np.cross(np.cross([0, 0, 1.], [splay, far[1], 0]), d)) if lean is None else unit(w - d*(w @ d)); w = w * np.sign(w[2] or 1) if lean is None else w
     ab = np.linalg.solve(np.array([[d[2], w[2]], [d[1], w[1]]]), (q - r).T).T; mid = (ab[:, 1].max() + ab[:, 1].min()) / 2
     L, W = ab[:, 0].max(), np.ptp(ab[:, 1]); paired(name, at(*r, x) + w*mid, d, w, L, W + .1, base, tip, [(a / L, (b - mid) / (W + .1)) for a, b in ab])
 if BROWN:                                            # the rainbow's fins in amber
     paired('pectoral', at(11.9, -3.3, 2.35), (.44, -.14, 1), (.35, 1, 0), 5.4, 2.5, (190, 138, 62), (226, 180, 92), [(0,.14),(.45,.40),(.96,.46),(1,.30),(.86,-.12),(.62,-.46),(.24,-.40),(0,-.16)])
     paired('pelvic', at(22.4, -4.2, 1.1), (.28, -.52, 1), (.5, .8, .6), 5.6, 4.1, (210, 162, 74), (240, 208, 128), [(0,.16),(.52,.48),(.80,.10),(1,-.30),(.94,-.44),(.60,-.42),(.24,-.30),(0,-.14)])
 elif PEA:
-    traced('pectoral', 3.75, .38, -.10, (176, 160, 84), (212, 200, 132), [(12.8,-1.2),(13.7,-.1),(14.9,.5),(17.0,.8),(20.0,1.1),(20.0,.5),(19.6,-.3),(18.3,-1.2),(17.6,-2.5),(16.3,-3.3),(14.7,-3.4),(13.1,-2.9)])
+    traced('pectoral', 4.15, 1.5, -.10, (176, 160, 84), (212, 200, 132), [(12.8,-1.2),(13.7,-.1),(14.9,.5),(17.0,.8),(20.0,1.1),(20.0,.5),(19.6,-.3),(18.3,-1.2),(17.6,-2.5),(16.3,-3.3),(14.7,-3.4),(13.1,-2.9)])
     traced('pelvic', 1.4, .28, .35, (232, 112, 46), (226, 62, 32), [(12.1,-5.0),(12.6,-6.7),(13.7,-8.0),(14.9,-9.3),(15.8,-9.9),(16.2,-9.7),(16.2,-8.3),(16.5,-6.9),(15.7,-6.0),(14.6,-5.2)])
 elif DOR:
-    traced('pectoral', 2.5, .34, .30, (250, 160, 48), (255, 146, 44), [(10.6,-4.7),(12.2,-5.7),(13.9,-6.5),(15.4,-7.2),(17.5,-7.8),(16.6,-7.0),(15.8,-5.7),(15.0,-4.6),(13.4,-4.2),(11.4,-4.0)])
-    traced('pelvic', 1.4, .26, .35, (250, 156, 44), (252, 116, 30), [(19.6,-5.1),(20.9,-6.9),(22.2,-8.1),(23.3,-9.0),(25.1,-9.4),(24.4,-8.5),(23.8,-7.0),(23.5,-6.3),(22.7,-5.7),(22.0,-5.0)])
+    traced('pectoral', 2.9, 5.8, None, (250, 160, 48), (255, 146, 44), [(10.6,-4.7),(12.2,-5.7),(13.9,-6.5),(15.4,-7.2),(17.5,-7.8),(16.6,-7.0),(15.8,-5.7),(15.0,-4.6),(13.4,-4.2),(11.4,-4.0)])
+    traced('pelvic', 1.5, 1.3, None, (250, 156, 44), (252, 116, 30), [(19.6,-5.1),(20.9,-6.9),(22.2,-8.1),(23.3,-9.0),(25.1,-9.4),(24.4,-8.5),(23.8,-7.0),(23.5,-6.3),(22.7,-5.7),(22.0,-5.0)])
 elif MAH:
-    traced('pectoral', 2.0, .32, .30, (250, 214, 116), (255, 232, 150), [(11.0,-2.7),(12.2,-4.1),(13.8,-5.4),(15.6,-6.6),(18.0,-7.1),(17.0,-5.5),(16.0,-4.1),(15.2,-3.3),(13.6,-2.5)])
-    traced('pelvic', 1.2, .26, .35, (252, 212, 104), (255, 220, 110), [(20.6,-3.2),(21.6,-4.8),(22.7,-6.2),(24.1,-7.3),(25.4,-8.0),(26.3,-8.0),(25.7,-6.3),(25.4,-5.0),(25.2,-4.2),(23.4,-3.4)])
+    traced('pectoral', 2.7, 5.6, None, (250, 214, 116), (255, 232, 150), [(10.7,-2.3),(10.9,-3.3),(11.6,-4.7),(12.9,-6.0),(14.4,-7.1),(16.1,-7.7),(15.9,-6.0),(15.5,-4.2),(15.4,-2.5)])
+    traced('pelvic', 1.7, 1.9, None, (252, 212, 104), (255, 220, 110), [(20.6,-3.1),(20.9,-4.6),(21.6,-6.2),(22.8,-7.6),(24.2,-8.5),(25.7,-8.8),(25.6,-7.0),(25.4,-5.0),(25.3,-3.2)])
 elif TROUT:
     paired('pectoral', at(11.9, -3.3, 2.35), (.44, -.14, 1), (.35, 1, 0), 5.4, 2.5, (150, 118, 62), (198, 168, 104), [(0,.14),(.45,.40),(.96,.46),(1,.30),(.86,-.12),(.62,-.46),(.24,-.40),(0,-.16)])
     paired('pelvic', at(22.4, -4.2, 1.1), (.28, -.52, 1), (.5, .8, .6), 5.6, 4.1, (212, 168, 76), (238, 220, 160), [(0,.16),(.52,.48),(.80,.10),(1,-.30),(.94,-.44),(.60,-.42),(.24,-.30),(0,-.14)])
@@ -716,11 +717,13 @@ def fins(out, spiny, soft=1, rear=1):
 def pair(out, name, x=0, y=0, z=0):
     """Left and right together; positive y swings the free edge away from the body."""
     neg = lambda e: f'-({e})' if isinstance(e, str) else -e
+    if PEA and name == 'pectoral': y = f'6 + {y}' if isinstance(y, str) else max(y, -4)       # its fins lie along a deep flank: never folded into it
     out[name + '_r'] = rot(x, neg(y), neg(z)); out[name + '_l'] = rot(x, y, z)
+LIP_SWING = .80 if DOR else .54                      # the dorado's lip bone hangs straight down in an open mouth
 def gape(out, jaw, gill):
     """jaw and gill are (swing, hz, phase, rest) or a fixed angle. The upper lip swings forward with the jaw."""
     e = lambda v, k=1.: S(round(v[0]*k, 2), v[1], v[2], round(v[3]*k, 2)) if isinstance(v, tuple) else round(v*k, 2)
-    out['jaw'] = rot(x=e(jaw)); pair(out, 'maxilla', x=e(jaw, -.54)); pair(out, 'gill', y=e(gill))
+    out['jaw'] = rot(x=e(jaw)); pair(out, 'maxilla', x=e(jaw, -LIP_SWING)); pair(out, 'gill', y=e(gill))
 def keys(d, comps): return {f'{t:g}': {'post': v if isinstance(v, list) else comps(v), 'lerp_mode': 'catmullrom'} for t, v in d.items()}
 yaw, pitch = (lambda v: [0, v, 0]), (lambda v: [v, 0, 0])
 
@@ -756,7 +759,7 @@ a['head'] = {'rotation': keys({0:[0,0,0], .16:[3,-7,0], .27:[-13,4,0], .36:[-15,
 gapes = {0:0, .16:4, .25:62, .36:74, .45:6, .54:14, .64:2, 1.1:0}
 a['jaw'] = {'rotation': keys(gapes, pitch)}
 for s, g in (('_r', -1), ('_l', 1)):
-    a['maxilla' + s] = {'rotation': keys({t: round(-v*.54, 1) for t, v in gapes.items()}, pitch)}
+    a['maxilla' + s] = {'rotation': keys({t: round(-v*LIP_SWING, 1) for t, v in gapes.items()}, pitch)}
     a['gill' + s] = {'rotation': keys({0:0, .16:0, .27:9, .38:27, .50:17, .66:4, 1.1:0}, lambda v, g=g: [0, v*g, 0])}
     a['pectoral' + s] = {'rotation': keys({0:0, .14:40, .28:-18, .44:38, .7:20, 1.1:0}, lambda v, g=g: [0, v*g, 0])}
 a['root'] = {'rotation': keys({0:[0,0,0], .16:[4,0,0], .3:[-9,0,0], .46:[2,0,10], .7:[3,0,-6], 1.1:[0,0,0]}, yaw)}
@@ -784,6 +787,9 @@ if TROUT or DOR or MAH:                              # never still: quicker, tig
     a = wave(2.05, [2, 3.2, 4.8, 6.4, 7.6, 11, 12], 40, 2.4, 2); gape(a, (1.4, 1.3, 0, 1.4), (1.8, 1.3, 120, 1.8))
     a['root'] = {'rotation': [0, 0, S(1.8, 2.05, 30)], 'position': [S(.35, 2.05, 90), 0, 0]}
     pair(a, 'pectoral', y=S(5, .9, 0, -6)); pair(a, 'pelvic', y=-3); fins(a, 1, .85, .9); A['swim'] = (a, None)
+    # turning without a break in the stroke: a long even curve that grows towards the tail, on top of the swimming; little roll, the inner fin out
+    a = {b: rot(y=f'{T} * {k}') for b, k in zip(['head', 'body'] + SPINE, [-7, -1, 2.5, 4, 5.5, 6.5, 7, 7.5, 7])}; a['root'] = rot(z=f'{T} * 7')
+    a['pectoral_r'] = rot(y=f'-{T} * 12', z=f'{T} * 6'); a['pectoral_l'] = rot(y=f'-{T} * 12', z=f'{T} * 6'); a['pelvic_r'] = rot(y=f'-{T} * 6'); a['pelvic_l'] = rot(y=f'-{T} * 6'); A['turn'] = (a, None)
     # clearing the water for the fun of it: mouth shut, body flexing one way then the other
     a = wave(2.6, [4, 6, 8, 9, 9, 12, 12], 30, 8, 5); gape(a, 5, 4); a['root'] = rot(z=S(16, .9, 40))
     pair(a, 'pectoral', y=S(10, 2.6, 0, 30)); pair(a, 'pelvic', y=16); fins(a, 1); A['leap'] = (a, None)

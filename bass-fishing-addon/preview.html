@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>โมเดลปลา Bass Fishing</title>
-<meta name="claude:search" content="Interactive 3D viewer for the fish and tackle of a Minecraft Bedrock fishing add-on: largemouth bass, smallmouth bass, rainbow trout and bluegill, plus popper, minnow, deep minnow, grub, gold spoon, fly, micro jig, small fly, net and rod, and a mock-up of the live well on the bass boat, where caught fish swim behind glass. Tap a tab to choose a fish or compare all four, then a button to play a movement such as cruising, striking, jumping or being held by the lip. Drag to turn, pinch to zoom. Interface in Thai.">
+<meta name="claude:search" content="Interactive 3D viewer for the fish and tackle of a Minecraft Bedrock fishing add-on: largemouth bass, smallmouth bass, rainbow trout, brown trout, peacock bass, golden dorado, golden mahseer and bluegill, plus popper, minnow, deep minnow, jig, gold spoon, fly, micro jig, small fly, net and rod, and a mock-up of the live well on the bass boat, where caught fish swim behind glass. Tap a tab to choose a fish or compare all four, then a button to play a movement such as cruising, striking, jumping or being held by the lip. Drag to turn, pinch to zoom. Interface in Thai.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&display=swap">
 <style>
@@ -94,7 +94,7 @@ const ACTS = [
   ['held','จับปากยก','ตอนกดช่องเก็บปลา: ปลาห้อยจากริมฝีปากล่าง อ้าปาก แกว่งเบา ๆ แล้วดิ้นเป็นพัก ๆ',0,'surface'],
   ['popper','Popper','เหยื่อผิวน้ำสีเหลืองทอง ปากเว้า ตาโต ดึงทีหนึ่งน้ำแตกดังป๊อป เรียกปลาได้ไกลสุด ได้ผลดีตอนเช้า เย็น และกลางคืน',16,'lake'],
   ['minnow','Minnow','เหยื่อดำกลางน้ำ ลิ้นใสข้างหน้าทำให้ดำลงและส่ายตัวตอนดึง หยุดแล้วลอยขึ้นช้า ๆ',22,'lake'],
-  ['grub','Grub','หนอนยางหัวจิ๊ก จมถึงพื้น หางสะบัดตอนดึง ปลามักกัดตอนปล่อยให้จม',10,'lake'],
+  ['grub','Jig','ปลายางหัวจิ๊ก จมถึงพื้น หางใบพายสะบัดตอนดึง ปลามักกัดตอนปล่อยให้จม',10,'lake'],
   ['spoon','Gold spoon','แผ่นโลหะสีทองงอเป็นรูปตัว S หัวอยู่บนแกนสายและส่ายแค่นิดเดียว ตัวเอียงออกแล้วเหวี่ยงรอบแกน',20,'lake'],
   ['fly','Fly','แมลงปลอมตัวเล็ก ขนนกพันรอบเบ็ด ลอยปริ่มผิวน้ำแล้วกระตุกเบา ๆ',7,'lake'],
   ['deep','Deep minnow','หลังน้ำเงินเข้ม ท้องขาว ลิ้นใสยาวพาดำลงลึกถึง 8 บล็อกตอนดึง หยุดแล้วลอยขึ้นช้า ๆ ปลาที่ชอบ minnow ชอบตัวนี้ด้วย',22,'lake'],
@@ -111,23 +111,23 @@ const ACTS = [
   ['rod','คันเบ็ด','คันกับรอกสปินนิ่ง ตอนกรอสาย มือหมุนจะหมุนและคันจะโค้ง',0,'lake']];
 const LURES=['popper','minnow','deep','grub','spoon','fly','jig','bug'],BAIT=['shiner','bminnow'],BOAT=['drift','cruise','fast'],GEAR=[...LURES,'net','rod'],WELL=['well','wellall','wellnone'],SOLO=[...WELL,...GEAR,...BAIT,'school','school2',...BOAT];
 const FISH={
-  lb:{key:'largemouth_bass',move:'largemouth_bass',tab:'Largemouth',title:'Largemouth bass',bait:'minnow',likes:'minnow › popper › grub › spoon'},
-  sb:{key:'smallmouth_bass',move:'largemouth_bass',tab:'Smallmouth',title:'Smallmouth bass',bait:'grub',likes:'grub › minnow › spoon › popper'},
+  lb:{key:'largemouth_bass',move:'largemouth_bass',tab:'Largemouth',title:'Largemouth bass',bait:'minnow',likes:'minnow › popper › jig › spoon'},
+  sb:{key:'smallmouth_bass',move:'largemouth_bass',tab:'Smallmouth',title:'Smallmouth bass',bait:'grub',likes:'jig › minnow › spoon › popper'},
   bg:{key:'bluegill',move:'bluegill',tab:'Bluegill',title:'Bluegill',bait:'jig',likes:'micro jig › small fly',
     notes:{idle:'ลอยนิ่งข้างไม้หรือใต้ใบบัว ขยับแค่ครีบอก อยู่เป็นกลุ่มไม่เกิน 6 ตัว',burst:'ตอนโดนปลาใหญ่ไล่หรือตกใจหนี: หุบครีบแนบตัว สะบัดหางถี่'}},
   rt:{key:'rainbow_trout',move:'rainbow_trout',tab:'Rainbow trout',title:'Rainbow trout',bait:'fly',likes:'fly › spoon › minnow',
-    notes:{swim:'ว่ายตลอดเวลาไม่หยุดนิ่ง สะบัดหางถี่และแคบกว่าปลาแบส ครีบหลังไม่พับ',turn:'งอทั้งตัวเข้าโค้ง ลำตัวเพรียวเลยเลี้ยวได้ลื่นกว่าแบส'}},
-  bt:{key:'brown_trout',move:'brown_trout',tab:'Brown trout',title:'Brown trout',
-    notes:{swim:'ลำตัวกับครีบใช้ของ rainbow trout หัวปั้นใหม่: ยาวและหนากว่า ปากลากเลยตา คางยื่นนิด ๆ ลายจุดดำขอบครีม จุดแดงข้างตัว'}},
-  pb:{key:'peacock_bass',move:'peacock_bass',tab:'Peacock bass',title:'Peacock bass (temensis)',
+    notes:{swim:'ว่ายตลอดเวลาไม่หยุดนิ่ง สะบัดหางถี่และแคบกว่าปลาแบส ครีบหลังไม่พับ',turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ'}},
+  bt:{key:'brown_trout',move:'brown_trout',tab:'Brown trout',title:'Brown trout',bait:'minnow',likes:'minnow › fly',
+    notes:{turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ',swim:'ลำตัวกับครีบใช้ของ rainbow trout หัวปั้นใหม่: ยาวและหนากว่า ปากลากเลยตา คางยื่นนิด ๆ ลายจุดดำขอบครีม จุดแดงข้างตัว'}},
+  pb:{key:'peacock_bass',move:'peacock_bass',tab:'Peacock bass',title:'Peacock bass (temensis)',bait:'popper',likes:'popper › minnow › spoon › jig',
     notes:{swim:'ลำตัวยาว หัวราว 1 ใน 4 ของตัว ท้องเรียบเป็นแนวตรงจากครีบท้องถึงครีบก้น ปากใหญ่คางยื่น แถบดำ 3 แถบ รอยดำหลังตา ครีบล่างส้มแดง และจุดตาขอบทองที่โคนหาง'}},
-  gd:{key:'golden_dorado',move:'golden_dorado',tab:'Golden dorado',title:'Golden dorado',
-    notes:{swim:'กรามหนามีฟันจริง แก้มส้มบนหัวสีทอง ขีดดำละเอียดเรียงเป็นเส้นยาว หางส้มปลายแดง แถบดำเริ่มจากโคนหางแล้วบานออกถึงก้านกลาง'}},
-  gm:{key:'golden_mahseer',move:'golden_mahseer',tab:'Golden mahseer',title:'Golden mahseer',
-    notes:{swim:'ตัวยาวเพรียว ท้องราบ หัวเล็ก เกล็ดใหญ่หลังเทาเงิน กลางตัวถึงท้องเหลืองส้ม ครีบและหางเหลือง ปากหนาอยู่ต่ำ มีหนวด 2 คู่'}}};
+  gd:{key:'golden_dorado',move:'golden_dorado',tab:'Golden dorado',title:'Golden dorado',bait:'spoon',likes:'spoon › minnow › popper',
+    notes:{turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ',swim:'กรามหนามีฟันจริง แก้มส้มบนหัวสีทอง ขีดดำละเอียดเรียงเป็นเส้นยาว หางส้มปลายแดง แถบดำเริ่มจากโคนหางแล้วบานออกถึงก้านกลาง'}},
+  gm:{key:'golden_mahseer',move:'golden_mahseer',tab:'Golden mahseer',title:'Golden mahseer',bait:'spoon',likes:'spoon › popper › minnow › jig',
+    notes:{turn:'โค้งไหลเป็นวงกว้าง ความเร็วไม่ตก ตัวงอเท่ากันทั้งตัวและเอียงเข้าโค้งนิด ๆ',swim:'ตัวยาวเพรียว ท้องราบ หัวเล็ก เกล็ดใหญ่หลังเทาเงิน กลางตัวถึงท้องเหลืองส้ม ครีบและหางเหลือง ปากหนาอยู่ต่ำ มีหนวด 2 คู่'}}};
 const LINEUP={lb:[25,-34,1],sb:[6,-34,.9],rt:[-8,-34,.8],bg:[-18,-34,.5],pb:[25,30,1],gd:[6,30,1],gm:[-11,30,1],bt:[-25,30,.8]};      // height, place along the row, size
 const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bt:'Brown trout',bg:'Bluegill',pb:'Peacock bass',gd:'Golden dorado',gm:'Golden mahseer',all:'เทียบทุกชนิด',bait:'ปลาเล็ก',boat:'เรือ',well:'ช่องเก็บปลา',gear:'เหยื่อและอุปกรณ์'};
-const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:BASS_ACTS,all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
+const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:['swim',...BASS_ACTS.slice(2)],all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
 let tab='lb',sp=FISH.lb;
 
 // Molang, just the part the animations use, evaluated in degrees like the game.

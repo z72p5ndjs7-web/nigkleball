@@ -33,7 +33,7 @@ if suite == 'natural':
         m = next((m for l in out[n:] if (m := re.search(r'block (-?\d+), \S+ (-?\d+)', l))), None); print(b, m and m[0])
         if m: send(f'scriptevent bass:goto {b} {m[1]} {m[2]}')
     send('scriptevent bass:goto end')
-while time.time() - t < limit and q.poll() is None and not any('[T] DONE' in l or '[T] CRASH' in l for l in out): time.sleep(.3)
+while time.time() - t < limit and q.poll() is None and not any('[T] DONE' in l or '[T] CRASH' in l or 'SyntaxError' in l for l in out): time.sleep(.3)
 try: q.stdin.write('stop\n'); q.stdin.flush(); q.wait(12)
 except Exception: q.kill()
 open(props, 'w').write(old)

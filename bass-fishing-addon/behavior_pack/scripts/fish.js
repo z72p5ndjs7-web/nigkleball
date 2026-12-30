@@ -1,6 +1,6 @@
 // The living fish: size, noticing a lure, stalking, striking, growing and breeding.
 import { world, system } from '@minecraft/server';
-import { FAMILY, FEAR, GROW, SPECIES, blocksOf, clamp, kindOfType, lerp, sizeOf, strength, taste } from './config.js';
+import { FAMILY, FEAR, GROW, SPECIES, WARY, blocksOf, clamp, kindOfType, lerp, sizeOf, strength, taste } from './config.js';
 import { add, alive, dist, isWater, len, now, puff, quietly, sound, steer, sub, unit, waterBetween } from './util.js';
 
 export const ROAM = 0, STALK = 1, STRIKE = 2, RUN = 3, FIGHT = 4, JUMP = 5, LEAP = 6;
@@ -109,7 +109,7 @@ export const near = (dim, p, r) => quietly(() => dim.getEntities({ families: [FA
 export const smallNear = (dim, p, r) => quietly(() => dim.getEntities({ families: ['bass_bait'], location: p, maxDistance: r })) ?? [];
 function mood(dim, kind, f) {
   const t = world.getTimeOfDay(), dim_ = t > 11000 || t < 1200;      // dusk, night and dawn
-  return taste(kindOf(f), kind, cmOf(f)) * (dim_ ? kind.dim : kind.day) * (quietly(() => dim.getWeather()) === 'Clear' ? 1 : 1.25) * lerp(1.1, .75, strength(cmOf(f)));
+  return taste(kindOf(f), kind, cmOf(f)) * (dim_ ? kind.dim : kind.day) * (quietly(() => dim.getWeather()) === 'Clear' ? 1 : 1.25) * lerp(1.1, .75, strength(cmOf(f))) * WARY;
 }
 
 /** One tick of every fish that has this lure in its head. Returns the fish that just bit, if any. */

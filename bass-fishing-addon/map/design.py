@@ -248,6 +248,8 @@ for cx, cy, rx, ry in ISLES:
 low = np.zeros((H, W), int); LOW = ['', 'short_grass', 'fern', 'dandelion', 'poppy', 'cornflower', 'oxeye_daisy', 'tall_grass']; lawn = (wet == 0) & np.isin(top, (0, 6)) & ~taken
 thick = noise(21, 1) + .5; cold = yy < 372; low[lawn & (r1 < .10 + .28*thick)] = 1; low[lawn & (yy < 172) & (r1 < .16)] = 2; low[lawn & cold & (yy > 172) & (r1 > .982) & (thick > .45)] = 5; low[lawn & cold & (yy > 172) & (r1 > .992)] = 6; low[lawn & ~cold & (r1 > .985)] = 3; low[lawn & ~cold & (r1 > .993)] = 4
 
+ell_isle = ell(*ISLES[0]); exec(compile(open('east.py').read(), 'east.py', 'exec'))
+
 # ---------------------------------------------------------------- out
 flip = lambda a: a[::-1, ::-1]; row = lambda a, base: [''.join(chr(base + int(v)) for v in r) for r in flip(a)]                     # world order: west to east, north to south
 os.makedirs(OUT, exist_ok=True); D = lambda n, v: f'export const {n} = {json.dumps(v, separators=(",", ":"), default=lambda o: o.item())};\n'
@@ -255,11 +257,12 @@ with open(os.path.join(OUT, 'data.js'), 'w') as f:
     f.write(D('X0', X1 - W + 1) + D('Z0', Z1 - H + 1) + D('W', W) + D('H', H) + D('KIND', KIND) + D('LOW', LOW))
     f.write('// one character per column: height - 36, top block, water level - 36 (a space: none), chute, how much of the ground is ours in 32nds, plant\n')
     f.write(D('HGT', row(hgt - 36, 40)) + D('TOP', row(top, 48)) + D('WET', row(np.where(wet > 0, wet - 36 + 8, 0), 32)) + D('RUN', row(chute, 48)) + D('OWN', row(np.round(own*32), 48)) + D('LOWS', row(low, 48)))
-    for n, v in (('OPS', ops), ('WEEDS', weeds), ('TREES', trees), ('CHESTS', chests), ('BOATS', boats_), ('SPAWN', spawn)): f.write(D(n, v))
-rgb = np.array([(120,165,84),(214,200,150),(140,136,130),(120,88,60),(120,120,122),(140,140,142),(104,78,48),(110,84,58),(156,162,176),(118,118,118),(104,120,96)])[top]*(1 + (hgt - 65)[..., None]*.022); sea = np.stack([np.interp(wet - hgt, [1, 4, 10, 20], v) for v in ([110, 72, 46, 26], [190, 146, 104, 66], [214, 196, 158, 118])], -1)
+    for n, v in (('OPS', ops), ('WEEDS', weeds), ('TREES', trees), ('CHESTS', chests), ('BOATS', boats_), ('SPAWN', spawn), ('GROVE', GROVE), ('WATERS', WATERS)): f.write(D(n, v))
+rgb = np.array([(120,165,84),(214,200,150),(140,136,130),(120,88,60),(120,120,122),(140,140,142),(104,78,48),(110,84,58),(156,162,176),(118,118,118),(104,120,96),(84,72,70),(92,128,52),(92,74,58)])[top]*(1 + (hgt - 65)[..., None]*.022); sea = np.stack([np.interp(wet - hgt, [1, 4, 10, 20], v) for v in ([110, 72, 46, 26], [190, 146, 104, 66], [214, 196, 158, 118])], -1)
 rgb = np.where((wet > 0)[..., None], sea, rgb); rgb = np.where(chute[..., None], (235, 245, 250), rgb); im = Image.fromarray(rgb.clip(0, 255).astype('uint8')); dd = ImageDraw.Draw(im)
 for x, y, z, k in trees: a, b = X1 - x, Z1 - z; dd.ellipse([a-2, b-2, a+2, b+2], fill={'spruce': (38,84,56), 'pine': (48,96,62), 'big': (26,66,44), 'oak': (60,116,44), 'birch': (110,150,70), 'fancy': (50,104,40)}[k])
 for x, y, z, n, k in sorted(weeds, key=lambda w: w[4] == 'waterlily'): im.putpixel((X1 - x, Z1 - z), {'waterlily': (70, 190, 60), 'kelp': (34, 84, 40)}.get(k, (84, 160, 120)))
+for (x, y, z), k in sorted(blocks.items(), key=lambda b: b[0][1]): im.putpixel((x, z), (52, 104, 40) if 'leaves' in k else (90, 60, 44) if 'mangrove' in k else (112, 132, 92) if 'moss' in k else (150, 150, 146) if 'vine' not in k else im.getpixel((x, z)))
 for o in ops:
     if o[6] != 'air' and o[6] != 'cobblestone': dd.rectangle([X1 - o[3], Z1 - o[5], X1 - o[0], Z1 - o[2]], fill=(196, 60, 40) if 'mangrove' in o[6] else (92, 62, 36) if 'log' in o[6] else (170, 122, 70))
-im.resize((W*2, H*2), 0).save(os.path.join(OUT, 'design.png')); print('trees', len(trees), 'weeds', len(weeds), 'ops', len(ops), 'timber', stumps, 'deepest', int((wet - hgt)[big & (wet > 0)].max()), 'highest', hgt.max(), 'boats', len(boats_), 'spawn', spawn, 'KB', os.path.getsize(os.path.join(OUT, 'data.js'))//1024)
+im.resize((W*2, H*2), 0).save(os.path.join(OUT, 'design.png')); print('trees', len(trees), 'weeds', len(weeds), 'ops', len(ops), 'timber', stumps, 'deepest', int((wet - hgt)[wet > 0].max()), 'highest', hgt.max(), 'boats', len(boats_), 'spawn', spawn, 'KB', os.path.getsize(os.path.join(OUT, 'data.js'))//1024)

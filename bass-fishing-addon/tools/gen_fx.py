@@ -33,7 +33,12 @@ for i in range(1, 5): write_png(f'textures/items/bass_egg_{i}.png', egg_icon(i))
 for i in range(1, 4):
     write_png(f'textures/items/bass_smallmouth_egg_{i}.png', egg_icon(i, (120, 92, 52), (226, 204, 158), (62, 46, 28), (58, 44, 28)))
     write_png(f'textures/items/bass_trout_egg_{i}.png', egg_icon(i, (178, 166, 104), (236, 232, 222), (218, 140, 134), (84, 76, 48), True))
+    write_png(f'textures/items/bass_brown_egg_{i}.png', egg_icon(i, (142, 104, 46), (240, 214, 140), (200, 70, 40), (66, 46, 24), True))
+    write_png(f'textures/items/bass_peacock_egg_{i}.png', egg_icon(i, (134, 146, 56), (246, 160, 52), (30, 32, 22), (52, 56, 26)))
+    write_png(f'textures/items/bass_dorado_egg_{i}.png', egg_icon(i, (214, 160, 32), (255, 214, 96), (196, 76, 20), (96, 66, 14), True))
+    write_png(f'textures/items/bass_mahseer_egg_{i}.png', egg_icon(i, (168, 164, 150), (252, 206, 92), (222, 140, 30), (78, 74, 64)))
     write_png(f'textures/items/bass_bluegill_egg_{i}.png', egg_icon(i, (62, 104, 98), (236, 178, 86), (26, 38, 38), (30, 44, 42)))
+write_png('textures/items/bass_mahseer_egg_4.png', egg_icon(4, (168, 164, 150), (252, 206, 92), (222, 140, 30), (78, 74, 64)))
 write_png('textures/items/bass_shiner_egg.png', egg_icon(1, (150, 124, 58), (246, 232, 170), (226, 166, 70), (74, 58, 26))); write_png('textures/items/bass_minnow_egg.png', egg_icon(1, (110, 118, 70), (238, 240, 236), (34, 40, 48), (52, 56, 40)))
 write_png('textures/particle/bass_dots.png', dots()); write_png('textures/items/bass_feed.png', feed_icon())
 particle('splash', 0, 22, {'minecraft:emitter_shape_disc': {'radius': .22, 'direction': ['(variable.particle_random_2 - 0.5) * 1.2', 2, '(variable.particle_random_3 - 0.5) * 1.2']},

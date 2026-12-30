@@ -1,0 +1,13 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:peacock","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/peacock_bass"},"geometry":{"default":"geometry.peacock_bass"},"animations":{"idle":
+"animation.peacock_bass.idle","swim":
+"animation.peacock_bass.swim","turn":
+"animation.peacock_bass.turn","flop":
+"animation.peacock_bass.flop","stalk":
+"animation.peacock_bass.stalk","strike":
+"animation.peacock_bass.strike","burst":
+"animation.peacock_bass.burst","fight":
+"animation.peacock_bass.fight","jump":
+"animation.peacock_bass.jump","tilt":
+"animation.peacock_bass.tilt","state":
+"controller.animation.peacock_bass.state"},"scripts":{"scale":"(query.property('bass:cm') < 33 ? 0.3 : (query.property('bass:cm') < 54 ? 0.6 : 1)) / 3.0","initialize":["variable.turn = 0;","variable.pitch = 0;","variable.move = 0;"],"pre_animation":["variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.10);","variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);","variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.10);"],"animate":["state",{"turn":"query.is_in_water"},{"tilt":"query.is_in_water || (query.property('bass:state') == 5 || query.property('bass:state') == 6)"}]},"render_controllers":[
+"controller.render.bass"],"spawn_egg":{"base_color":"#7E8A34","overlay_color":"#D8421E"}}}}

@@ -1,0 +1,14 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:mahseer","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/golden_mahseer"},"geometry":{"default":"geometry.golden_mahseer"},"animations":{"idle":
+"animation.golden_mahseer.idle","swim":
+"animation.golden_mahseer.swim","turn":
+"animation.golden_mahseer.turn","flop":
+"animation.golden_mahseer.flop","stalk":
+"animation.golden_mahseer.stalk","strike":
+"animation.golden_mahseer.strike","burst":
+"animation.golden_mahseer.burst","fight":
+"animation.golden_mahseer.fight","jump":
+"animation.golden_mahseer.jump","leap":
+"animation.golden_mahseer.leap","tilt":
+"animation.golden_mahseer.tilt","state":
+"controller.animation.golden_mahseer.state"},"scripts":{"scale":"(query.property('bass:cm') < 34 ? 0.3 : (query.property('bass:cm') < 56 ? 0.6 : (query.property('bass:cm') < 77 ? 0.9 : 1.2))) / 3.0","initialize":["variable.turn = 0;","variable.pitch = 0;","variable.move = 0;"],"pre_animation":["variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.07);","variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);","variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.10);"],"animate":["state",{"turn":"query.is_in_water"},{"tilt":"query.is_in_water || (query.property('bass:state') == 5 || query.property('bass:state') == 6)"}]},"render_controllers":[
+"controller.render.bass"],"spawn_egg":{"base_color":"#A8A294","overlay_color":"#F0B83C"}}}}

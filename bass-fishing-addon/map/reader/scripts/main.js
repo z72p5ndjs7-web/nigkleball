@@ -1,7 +1,7 @@
 // Reads the finished lake back, column by column, for the picture and the checks in look.py.
 import { world, system } from '@minecraft/server';
-const BOXES = [['pier', -965, 40, -2530, 50, 40, 50], ['fork', -975, 55, -2325, 60, 20, 30]];
-const X0 = -1248 - 16, Z0 = -2804 - 16, W = 672, H = 752, T = 112, wait = t => new Promise(r => system.runTimeout(r, t)), ids = new Map();
+const BOXES = [['pier', -965, 40, -2530, 50, 40, 50], ['fork', -975, 55, -2325, 60, 20, 30], ['lagoon', -1600, 54, -2410, 70, 26, 60]];
+const X0 = -1728 - 16, Z0 = -2804 - 16, W = 1152, H = 752, T = 112, wait = t => new Promise(r => system.runTimeout(r, t)), ids = new Map();
 let dim; const code = id => { let c = ids.get(id); if (c === undefined) { ids.set(id, c = ids.size); console.warn('[R] ID', c, id.replace('minecraft:', '')); } return c; };
 function* read(x, z) { let last = Date.now(); for (let k = z; k < Math.min(H, z + T); k++) { let row = ''; for (let i = x; i < Math.min(W, x + T); i++) {
   const p = { x: X0 + i, z: Z0 + k }, b = dim.getBlockFromRay({ x: p.x + .5, y: 150, z: p.z + .5 }, { x: 0, y: -1, z: 0 }, { includePassableBlocks: true, includeLiquidBlocks: true, maxDistance: 200 })?.block; let y = b?.y ?? 0, wet = 0, s = b, grown = 0; if (b?.typeId === 'minecraft:waterlily') grown = 1000; if (b) { const u = b.above(); if (b.isLiquid || u?.isLiquid || b.isWaterlogged) { let q = b.isLiquid ? b : u; while (q?.above()?.isLiquid) q = q.above(); const top = q.y; let d = dim.getBlock({ x: p.x, y: top, z: p.z }), n = 0; while (d && (d.isLiquid || d.isWaterlogged || /kelp|seagrass/.test(d.typeId)) && n < 40) { if (d.typeId === 'minecraft:kelp') grown += 1; else if (d.typeId === 'minecraft:seagrass') grown += 100; d = d.below(); n++; } wet = n; s = d; y = top; } }

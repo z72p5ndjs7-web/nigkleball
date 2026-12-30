@@ -30,7 +30,7 @@ const ROOT = path.join(__dirname, '..'), PORT = 8141, OUT = path.join(ROOT, 'res
   await save(OUT + '/bass_rod.png', 'rod', null, 32, 45, -90, 0);
   await save(OUT + '/bass_boat.png', 'boat', null, 32, 0, -58, 24);
   await save(OUT + '/bass_net.png', 'net', null, 32, 40, -90, 28);
-  for (const [f, k, a] of [['bass_catch', 'largemouth_bass', 'largemouth_bass'], ['bass_smallmouth_catch', 'smallmouth_bass', 'largemouth_bass'], ['bass_trout_catch', 'rainbow_trout', 'rainbow_trout'], ['bass_bluegill_catch', 'bluegill', 'bluegill'], ['bass_shiner_catch', 'shiner', 'baitfish'], ['bass_minnow_catch', 'bminnow', 'baitfish']]) await save(`${OUT}/${f}.png`, k, `animation.${a}.swim`, 32, 28, -90, 0);
+  for (const [f, k, a] of [['bass_catch', 'largemouth_bass', 'largemouth_bass'], ['bass_smallmouth_catch', 'smallmouth_bass', 'largemouth_bass'], ['bass_trout_catch', 'rainbow_trout', 'rainbow_trout'], ['bass_bluegill_catch', 'bluegill', 'bluegill'], ['bass_brown_catch', 'brown_trout', 'brown_trout'], ['bass_peacock_catch', 'peacock_bass', 'peacock_bass'], ['bass_dorado_catch', 'golden_dorado', 'golden_dorado'], ['bass_mahseer_catch', 'golden_mahseer', 'golden_mahseer'], ['bass_shiner_catch', 'shiner', 'baitfish'], ['bass_minnow_catch', 'bminnow', 'baitfish']]) await save(`${OUT}/${f}.png`, k, `animation.${a}.swim`, 32, 28, -90, 0);
   for (const k of ['popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug']) await save(`${OUT}/bass_lure_${k}.png`, k, null, 32, 24, -90, 0);
   for (const d of ['resource_pack', 'behavior_pack']) await save(path.join(ROOT, d, 'pack_icon.png'), 'fish', 'animation.largemouth_bass.swim', 256, 18, -68, 8, 0x2f8079);
   console.log('icons rendered'); await b.close(); srv.close();

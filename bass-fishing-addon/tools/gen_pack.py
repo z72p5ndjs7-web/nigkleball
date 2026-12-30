@@ -3,17 +3,17 @@
 import json, os, subprocess, uuid
 from plates import ROOT, RP, write_json
 BP = os.path.join(ROOT, 'behavior_pack')
-VERSION, ENGINE = [1, 4, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 5, 0], [1, 26, 70]
 uid = lambda k: str(uuid.uuid5(uuid.NAMESPACE_URL, 'bass-fishing-addon/' + k))
 bp = lambda path, data: write_json(path, data, BP)
 
 # ---------------------------------------------------------------- manifests
 head = lambda k, name, text: {'name': name, 'description': text, 'uuid': uid(k), 'version': VERSION, 'min_engine_version': ENGINE}
-bp('manifest.json', {'format_version': 2, 'header': head('bp', 'Bass Fishing (Behavior)', 'ตกปลาแบส เทราต์ และ bluegill ด้วยเหยื่อปลอม'),
+bp('manifest.json', {'format_version': 2, 'header': head('bp', 'Bass Fishing (Behavior)', 'ตกปลาแบส เทราต์ peacock bass dorado mahseer และ bluegill ด้วยเหยื่อปลอม'),
     'modules': [{'type': 'data', 'uuid': uid('bp-data'), 'version': VERSION}, {'type': 'script', 'language': 'javascript', 'entry': 'scripts/main.js', 'uuid': uid('bp-script'), 'version': VERSION}],
     'dependencies': [{'uuid': uid('rp'), 'version': VERSION}, {'module_name': '@minecraft/server', 'version': '2.12.0'}, {'module_name': '@minecraft/server-ui', 'version': '2.4.0'}],
     'metadata': {'product_type': 'addon'}})
-write_json('manifest.json', {'format_version': 2, 'header': head('rp', 'Bass Fishing (Resources)', 'โมเดลและท่าทางของปลาแบส เทราต์ และ bluegill'),
+write_json('manifest.json', {'format_version': 2, 'header': head('rp', 'Bass Fishing (Resources)', 'โมเดลและท่าทางของปลาทุกชนิด'),
     'modules': [{'type': 'resources', 'uuid': uid('rp-data'), 'version': VERSION}], 'dependencies': [{'uuid': uid('bp'), 'version': VERSION}], 'capabilities': ['pbr'], 'metadata': {'product_type': 'addon'}})
 
 # ---------------------------------------------------------------- the fish
@@ -33,9 +33,9 @@ COLD = 'spawns_cold_variant_farm_animals'            # taiga, hills, snow, froze
 RIVERS = {'any_of': [tag('river'), tag('swamp'), tag('mangrove_swamp')]}
 LAND = [{'any_of': [tag('overworld'), tag('overworld_generation')]}, *not_any('ocean', 'river', 'swamp', 'mangrove_swamp', 'caves')]
 # (weight, most in one area, herd) in ordinary country and in the cold; None: not there at all
-# Bluegill come in groups, which scripts/bait.js puts out itself.
-WHERE = {'lb': ((80, 9, 3), (8, 2, 1)), 'sb': ((12, 2, 1), (80, 7, 2)), 'rt': (None, (90, 7, 3)), 'bg': (None, None)}
-EGG = {'lb': ('#4B5A3C', '#DDDCC4'), 'sb': ('#6B4E2C', '#D9C08C'), 'rt': ('#A79A62', '#D58F86'), 'bg': ('#35504A', '#E39A3C')}
+# Bluegill come in groups, which scripts/bait.js puts out itself; peacock bass, dorado and mahseer likewise, by scripts/stock.js.
+WHERE = {'lb': ((80, 9, 3), (8, 2, 1)), 'sb': ((12, 2, 1), (80, 7, 2)), 'rt': (None, (80, 7, 3)), 'bt': (None, (40, 3, 2)), 'pb': (None, None), 'gd': (None, None), 'gm': (None, None), 'bg': (None, None)}
+EGG = {'lb': ('#4B5A3C', '#DDDCC4'), 'sb': ('#6B4E2C', '#D9C08C'), 'rt': ('#A79A62', '#D58F86'), 'bt': ('#8A6A34', '#E8C66A'), 'pb': ('#7E8A34', '#D8421E'), 'gd': ('#D9A21C', '#C24A12'), 'gm': ('#A8A294', '#F0B83C'), 'bg': ('#35504A', '#E39A3C')}
 P = "query.property('bass:%s')"
 CM, ST = P % 'cm', P % 'state'
 AIRBORNE = f'({ST} == 5 || {ST} == 6)'
@@ -48,7 +48,8 @@ def controller(who, names):
         return {'animations': anims, 'transitions': go, 'blend_transition': .08 if me == 'strike' else .22}
     states = {'roam': state([{'idle': '1 - variable.move'}, {'swim': 'variable.move'}], 'roam'), 'flop': state(['flop'], 'flop'), **{n: state([n], n) for n in names.values()}}
     write_json(f'animation_controllers/{who}.animation_controllers.json', {'format_version': '1.10.0', 'animation_controllers': {f'controller.animation.{who}.state': {'initial_state': 'roam', 'states': states}}})
-controller('largemouth_bass', names); controller('bluegill', names); controller('rainbow_trout', {**names, 6: 'leap'})
+controller('largemouth_bass', names); controller('bluegill', names); controller('peacock_bass', names)
+for k in ('rainbow_trout', 'brown_trout', 'golden_dorado', 'golden_mahseer'): controller(k, {**names, 6: 'leap'})
 
 PICKUP = {'interactions': [{'interact_text': 'action.interact.bass_pickup', 'swing': True, 'cooldown': .3, 'on_interact': {'event': 'bass:handled', 'target': 'self', 'filters': {'all_of': [
     {'test': 'is_family', 'subject': 'other', 'operator': '==', 'value': 'player'}, {'test': 'in_water', 'subject': 'self', 'operator': '==', 'value': False}]}}}]}
@@ -78,13 +79,13 @@ for K, F in BIG.items():
     if rules: bp(f'spawn_rules/{model}.json', {'format_version': '1.8.0', 'minecraft:spawn_rules': {'description': {'identifier': F['type'], 'population_control': 'water_animal'}, 'conditions': rules}})
     size = str(S[-1]['blocks'])
     for i in range(len(S) - 1, 0, -1): size = f"({CM} < {S[i]['from']} ? {S[i-1]['blocks']} : {size})"
-    acts = ['idle', 'swim', 'turn', 'flop', *names.values()] + (['leap'] if K == 'rt' else [])
+    acts = ['idle', 'swim', 'turn', 'flop', *names.values()] + (['leap'] if K in ('rt', 'bt', 'gd', 'gm') else [])
     write_json(f'entity/{model}.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {
         'identifier': F['type'], 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': f'textures/entity/{model}'}, 'geometry': {'default': f'geometry.{model}'},
         'animations': {**{k: f'animation.{moves}.{k}' for k in acts}, 'tilt': f'animation.{moves}.tilt', 'state': f'controller.animation.{moves}.state'},
         'scripts': {'scale': f'{size} / 3.0',
             'initialize': ['variable.turn = 0;', 'variable.pitch = 0;', 'variable.move = 0;'],
-            'pre_animation': ['variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.10);',
+            'pre_animation': ['variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), ' + ('0.07);' if K in ('rt', 'bt', 'gd', 'gm') else '0.10);'),
                 'variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);',
                 'variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.10);'],
             'animate': ['state', {'turn': 'query.is_in_water'}, {'tilt': f'query.is_in_water || {AIRBORNE}'}]},
@@ -233,7 +234,7 @@ recipe('net', 'stick', pattern=[' TT', ' TT', 'S  '], key={'S': I('stick'), 'T':
 recipe('boat_item', 'iron_ingot', pattern=['  E', 'IBI', 'III'], key={'E': I('redstone_block'), 'I': I('iron_ingot'), 'B': {'tag': 'minecraft:boats'}})
 recipe('lure_popper', 'iron_nugget', ingredients=[I('iron_nugget'), I('iron_nugget'), I('yellow_dye'), {'tag': 'minecraft:planks'}])
 recipe('lure_minnow', 'iron_nugget', ingredients=[I('iron_nugget'), I('iron_nugget'), I('lapis_lazuli'), {'tag': 'minecraft:planks'}])
-recipe('lure_grub', 'iron_nugget', ingredients=[I('iron_nugget'), I('string'), I('green_dye'), I('dried_kelp')])
+recipe('lure_grub', 'iron_nugget', ingredients=[I('iron_nugget'), I('string'), I('cyan_dye'), I('dried_kelp')])
 recipe('lure_spoon', 'gold_nugget', ingredients=[I('iron_nugget'), I('gold_nugget'), I('gold_nugget'), I('gold_nugget')])
 recipe('lure_fly', 'feather', ingredients=[I('iron_nugget'), I('feather'), I('string'), I('brown_dye')])
 recipe('lure_deep', 'iron_nugget', ingredients=[I('iron_nugget'), I('iron_nugget'), I('blue_dye'), I('glass_pane'), {'tag': 'minecraft:planks'}])

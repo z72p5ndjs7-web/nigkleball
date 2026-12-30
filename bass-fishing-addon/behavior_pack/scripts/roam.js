@@ -1,6 +1,6 @@
-// What the fish do when nobody is fishing: bass hang around cover, trout keep swimming into the current.
+// What the fish do when nobody is fishing: bass hang around cover, trout, dorado and mahseer keep swimming, into the current where there is one.
 import { world, system, BlockTypes, BlockVolume } from '@minecraft/server';
-import { BLUEGILL, COLD, FAMILY, HAUNT, SPECIES, TROUT, clamp, lerp, sizeOf } from './config.js';
+import { BLUEGILL, COLD, FAMILY, HABIT, HAUNT, ROCKS, SPECIES, TROUT, clamp, lerp, sizeOf } from './config.js';
 import { add, alive, blockAt, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, sound, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
 import { LEAP, cmOf, isBusy, isLed, kindOf, letGo, near, setState, takeOver, wildFish, dress } from './fish.js';
 
@@ -34,17 +34,20 @@ function level(kind, c, pads = false, trip = false) {
   if (kind === 'lb') y = pads ? c.top - .7 - .5 * x : c.floor + .12 + room * .75 * x;
   else if (kind === 'sb') y = c.floor + .12 + room * (trip && Math.random() < .05 ? x : .35 * x * x);                                         // hugs the bottom, all but one trip in twenty, and always where it rests
   else if (kind === 'bg') y = pads ? c.top - .6 - .5 * x : c.top - .6 - (.2 + .8 * x) * Math.min(room, BLUEGILL.deep);
-  else y = c.top - .55 - x * Math.min(room, TROUT.deep - 1.2);
+  else { const h = HABIT[kind]; y = c.top - .55 - lerp(h.level[0], h.level[1], x) * Math.min(room, h.reach); }
   return clamp(y, c.floor + .08, Math.max(c.floor + .08, c.top - .5));
 }
-/** Water the fish could swim straight to, within `reach` of a spot. Smallmouth pick the deepest they see, trout the shallows. */
+/** How far this depth of water is from what the fish looks for, in blocks. */
+const wrongDepth = (h, depth) => depth < h.depth[0] ? h.depth[0] - depth : Math.max(0, depth - h.depth[1]);
+/** Water the fish could swim straight to, within `reach` of a spot. Smallmouth pick the deepest they see; the others the depth they like,
+ *  and those always on the move what lies ahead of them, so that they follow a shore or a river rather than turn about. */
 function somewhere(m, around, reach, least = .12) {
-  const dim = m.f.dimension, from = mid(m.f), sea = surfaceY(dim, from) - .4; let best, top = -1e9;
-  for (let i = 0; i < 9; i++) {
+  const dim = m.f.dimension, from = mid(m.f), sea = surfaceY(dim, from) - .4, h = HABIT[m.kind], r0 = m.f.getRotation().y; let best, top = -1e9;
+  for (let i = 0; i < (h?.roams ? 14 : 9); i++) {
     const a = Math.random() * 6.283, r = reach * Math.sqrt(lerp(least, 1, Math.random())), x = around.x + Math.cos(a) * r, z = around.z + Math.sin(a) * r;
     const c = column(dim, { x, y: sea, z }) ?? column(dim, { x, y: around.y + .2, z }); if (!c) continue;
     const p = { x, y: level(m.kind, c, false, true), z }; if (!waterBetween(dim, from, add(p, { x: 0, y: .2, z: 0 }))) continue;
-    const score = Math.random() + (m.kind === 'sb' ? c.depth * .5 : m.kind === 'rt' ? -3 * Math.max(0, c.depth - TROUT.deep) + .5 * Math.min(1, dist(p, from) / 3) : 0);
+    const score = Math.random() + (m.kind === 'sb' ? c.depth * .5 : h ? -(h.roams ? 3 : 1.2) * wrongDepth(h, c.depth) : 0) + (h?.roams ? .5 * Math.min(1, dist(p, from) / 3) + .9 * Math.cos((yawOf(sub(p, from)) - r0) * Math.PI / 180) : 0);
     if (score > top) { top = score; best = p; }
   }
   return best;
@@ -62,6 +65,8 @@ const PLANTS = ['minecraft:kelp', 'minecraft:seagrass'], PADS = ['minecraft:wate
 let timber; const TREES = '(oak|spruce|birch|jungle|acacia|dark_oak|mangrove|cherry|pale_oak|bamboo|crimson|warped|wooden)';
 const wooden = () => timber ??= BlockTypes.getAll().map(b => b.id).filter(id => new RegExp(`^minecraft:(stripped_)?${TREES}_(?!leaves|sapling|propagule|fungus|nylium|roots|wart|vine)`).test(id) || new RegExp(`^minecraft:(${TREES}|darkoak)_?(standing_|wall_)?(sign|log|wood)`).test(id)
   || /^minecraft:(mangrove_roots|muddy_mangrove_roots|fence_gate|trapdoor|standing_sign|wall_sign|ladder|chest|trapped_chest|barrel|crafting_table|bookshelf|chiseled_bookshelf|composter|loom|lectern|cartography_table|fletching_table|noteblock|jukebox|wood|log2?|planks|fence)$/.test(id));
+// Stone in the water: boulders, walls of rock. Beds of gravel do not count.
+let stony; const rocky = () => stony ??= BlockTypes.getAll().map(b => b.id).filter(id => /^minecraft:(mossy_|infested_|polished_|smooth_)?(stone|cobblestone|granite|diorite|andesite|deepslate|cobbled_deepslate|tuff|calcite|basalt|blackstone|dripstone_block)(_stairs|_slab|_wall|_block_slab|bricks|_bricks)?$/.test(id));
 const known = new Map();      // patch of water -> the cover in it; no `spots` yet while it is being looked over
 /** Columns of water beside good cover near `p`, each with how good it is. Undefined while the fish is still looking around. */
 export function coverNear(dim, p, t) {
@@ -82,12 +87,14 @@ function* lookOver(dim, c, entry) {
   }
   // Wood of any kind and shape: water right beside it, or in its shade under a pier or a fallen trunk. The more of it, the better.
   const box = new BlockVolume({ x: x0, y: y0, z: z0 }, { x: x0 + W - 1, y: y0 + H - 1, z: z0 + W - 1 }), logs = quietly(() => dim.getBlocks(box, { includeTypes: wooden() }, true)), wood = [], taken = new Set(), per = new Map(); n = 0;
+  const roots = new Set(); for (const b of quietly(() => dim.getBlocks(box, { includeTypes: ['minecraft:mangrove_roots', 'minecraft:muddy_mangrove_roots'] }, true))?.getBlockLocationIterator() ?? []) roots.add(b.x - x0 + W * (b.z - z0) + UP * (b.y - y0));
   yield; for (const b of logs?.getBlockLocationIterator() ?? []) { const i = b.x - x0 + W * (b.z - z0) + UP * (b.y - y0); wood.push(i); const k = Math.floor(i % W / 5) + 9 * Math.floor(i % UP / W / 5); per.set(k, (per.get(k) ?? 0) + 1); if (++n % 60 === 0) yield; if (n > 2400) break; }
   for (const i of wood) {
     const x = i % W, z = Math.floor(i % UP / W), good = 3.4 + Math.min(1.6, .1 * (per.get(Math.floor(x / 5) + 9 * Math.floor(z / 5)) ?? 0)); if (++n % 40 === 0) yield;
-    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); Object.assign(spots[spots.length - 1], { share: .6, wood: true }); } };
+    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); Object.assign(spots[spots.length - 1], { share: .6, wood: true, roots: roots.has(i) }); } };
     if (x > 0) put(i - 1, .5); if (x < W - 1) put(i + 1, .5); if (z > 0) put(i - W, .5); if (z < W - 1) put(i + W, .5); put(i - UP, .4); if (i >= UP && !cell[i - UP]) put(i - 2 * UP, .4);
   }
+  yield* stones(dim, cell, [x0, y0, z0, W, H, UP], spots);
   // Anything that stands in the water: up to nine blocks across with water all round it, two high or reaching the surface.
   const NEXT = [1, -1, W, -W], seen = new Uint8Array(cell.length), post = [], stands = new Uint8Array(cell.length);
   for (let y = 0; y < H; y++) for (let z = 1; z < W - 1; z++) {
@@ -105,17 +112,29 @@ function* lookOver(dim, c, entry) {
   for (const i of post) if (i + UP < cell.length && (stands[i + UP] || !wet(i + UP) && !stands[i - UP])) for (const d of NEXT) if (cell[i + d] === 1 && !taken.has((i + d) % UP)) { taken.add((i + d) % UP); spot(i + d, .5, false, 2.2); }
   entry.spots = spots; entry.until = now() + (spots.length ? 900 : 400);
 }
+/** Water beside plenty of rock: one spot to a column, better the more stone faces there are around it. */
+function* stones(dim, cell, [x0, y0, z0, W, H, UP], spots) {
+  let low = H, high = -1, n = 0; for (let y = 0; y < H; y++) for (let i = y * UP; i < (y + 1) * UP; i++) if (cell[i] === 1) { low = Math.min(low, y); high = y; break; } if (high < 0) return;
+  const box = new BlockVolume({ x: x0, y: y0 + low, z: z0 }, { x: x0 + W - 1, y: y0 + high, z: z0 + W - 1 }), found = quietly(() => dim.getBlocks(box, { includeTypes: rocky() }, true)); if (!found) return; yield;
+  const faces = new Map(), beside = new Map(), patch = k => Math.floor(k % W / 5) + 9 * Math.floor(k / W / 5);
+  for (const b of found.getBlockLocationIterator()) {
+    const x = b.x - x0, z = b.z - z0, i = x + W * z + UP * (b.y - y0); if (++n % 80 === 0) yield;
+    for (const [ok, j] of /** @type {[boolean, number][]} */ ([[x > 0, i - 1], [x < W - 1, i + 1], [z > 0, i - W], [z < W - 1, i + W]])) if (ok && cell[j] === 1) { const k = j % UP; faces.set(patch(k), (faces.get(patch(k)) ?? 0) + 1); if (!beside.has(k)) beside.set(k, j); }
+  }
+  for (const [k, j] of beside) { const many = faces.get(patch(k)); if (many >= ROCKS.least) spots.push({ x: x0 + k % W + .5, y: y0 + Math.floor(j / UP) + .5, z: z0 + Math.floor(k / W) + .5, pads: false, rock: true, share: .6, good: 3.2 + Math.min(1.8, many * .06) }); if (++n % 60 === 0) yield; }
+}
 /** How much this kind of fish thinks of a spot. Largemouth, bluegill and the small fish like timber, weeds and lily pads about equally;
  *  smallmouth go for timber, the deeper down the better. */
 export function appeal(kind, s, sea) {
-  if (kind !== 'sb') return s.wood ? 2.7 + (s.good - 3.4) * .3 : s.good;
+  const h = HABIT[kind]; if (h) return s.good * (s.rock ? h.rock : s.wood ? h.wood * (s.roots ? h.roots ?? 1 : 1) : h.weeds);
+  if (s.rock) return 0; if (kind !== 'sb') return s.wood ? 2.7 + (s.good - 3.4) * .3 : s.good;
   return (s.wood ? s.good * 1.5 : s.good * .4) * clamp(.8 + (sea - s.y) * .10, .7, 2.2);
 }
 function chooseHome(m, t) {
   const spots = coverNear(m.f.dimension, m.f.location, t); if (!spots) return false;
   m.look = t + (spots.length ? 600 : 150) + 200 * Math.random(); const p = m.f.location, others = [...minds.values()].filter(o => o !== m && o.home && o.f.isValid && o.f.dimension.id === m.f.dimension.id).map(o => o.home);
   const sea = surfaceY(m.f.dimension, mid(m.f)), worth = s => appeal(m.kind, s, sea) * (.7 + .6 * Math.random()) / (1 + dist(s, p) * .12) / (1 + (s.share ?? 1.5) * others.filter(o => dist(o, s) < 1.6).length);                 // wood is worth sharing
-  const best = spots.map(s => ({ s, w: worth(s) })).sort((a, b) => b.w - a.w).map(o => o.s);
+  const best = spots.map(s => ({ s, w: worth(s) })).filter(o => o.w > 0).sort((a, b) => b.w - a.w).map(o => o.s);
   // first whatever it can see from here, then ways round a corner
   for (const [some, straight] of /** @type {[typeof best, boolean][]} */ ([[best.slice(0, 24), true], [best.slice(0, 4), false]])) for (const s of some) {
     const c = column(m.f.dimension, s), way = c && route(m, { x: s.x, y: level(m.kind, c, s.pads), z: s.z }, straight); if (way) { m.home = s; go(m, t, ...way); return true; }
@@ -127,25 +146,32 @@ function perch(m) {
   const h = m.home, dim = m.f.dimension; for (let i = 0; i < 6; i++) { const q = { x: h.x + (i ? Math.random() * 2 - 1 : 0), y: h.y, z: h.z + (i ? Math.random() * 2 - 1 : 0) }, c = column(dim, q); if (c && (i > 2 || Math.random() < .5)) return { ...q, y: level(m.kind, c, h.pads) }; }
   const c = column(dim, h); return c && { x: h.x, y: level(m.kind, c, h.pads), z: h.z };
 }
-// ------------------------------------------------------------------ bluegill: up to six keep together
+// ------------------------------------------------------------------ groups: fish of one kind that keep together
 const packs = new Set();
+/** How many of this fish's kind and size keep together at most, and which sizes mix. */
+const mostOf = m => m.kind === 'bg' ? BLUEGILL.pack : HABIT[m.kind]?.pack?.[sizeOf(m.kind, cmOf(m.f))] ?? 1;
+const mixes = (a, b) => a.kind === b.kind && mostOf(a) === mostOf(b);
+const leave = m => { m.pack?.delete(m); m.pack = undefined; };
 /** The group this fish swims with, joining one close by that has room, or starting its own. */
 function packOf(m, t) {
-  if (m.pack && (m.pack.has(m) || !m.pack.size)) { for (const o of m.pack) if (!alive(o.f)) m.pack.delete(o); if (m.pack.size) return m.pack; }
+  if (m.pack && m.pack.has(m)) { for (const o of m.pack) if (!alive(o.f)) m.pack.delete(o); const head = [...m.pack][0]; if (head === m || mixes(m, head)) return m.pack; leave(m); }
   const p = m.f.location; let best, far = 9;
   for (const all of packs) {
     for (const o of all) if (!alive(o.f)) all.delete(o); if (!all.size) { packs.delete(all); continue; }
-    const head = [...all][0]; if (all.size >= BLUEGILL.pack || head.f.dimension.id !== m.f.dimension.id) continue; const d = dist(head.f.location, p); if (d < far) { far = d; best = all; }
+    const head = [...all][0]; if (all.size >= mostOf(m) || !mixes(m, head) || head.f.dimension.id !== m.f.dimension.id) continue; const d = dist(head.f.location, p); if (d < far) { far = d; best = all; }
   }
   best ??= new Set(); best.add(m); packs.add(best); m.pack = best; return best;
 }
+/** The one this fish follows, if any. */
+function headOf(m, t) {
+  const head = [...packOf(m, t)][0];
+  if (head === m) { if (m.pack.size === 1 && packs.size > 1 && t > (m.lonely ?? 0)) { m.lonely = t + 200; packs.delete(m.pack); leave(m); packOf(m, t); } return undefined; }                       // alone, with others about: throw in with them
+  if (dist(head.f.location, m.f.location) > 16) { leave(m); return undefined; }
+  return head;
+}
 /** Everyone but the first of the group goes where the first one goes. True when that settles what this fish does. */
 function tagAlong(m, t) {
-  const head = [...packOf(m, t)][0]; if (head === m) {                          // alone, with others about: throw in with them
-    if (m.pack.size === 1 && packs.size > 1 && t > (m.lonely ?? 0)) { m.lonely = t + 200; packs.delete(m.pack); m.pack.delete(m); m.pack = undefined; packOf(m, t); }
-    return false;
-  }
-  if (dist(head.f.location, m.f.location) > 16) { m.pack.delete(m); m.pack = undefined; return false; }
+  const head = headOf(m, t); if (!head) return false;
   if (m.home !== head.home) {
     m.home = head.home; m.look = t + 1e6; if (m.home) { const spot = perch(m), way = spot && route(m, spot); if (way) { go(m, t, ...way); return true; } m.home = undefined; }
   }
@@ -153,7 +179,7 @@ function tagAlong(m, t) {
   const at = head.goals.at(-1) ?? head.f.location, spot = somewhere(m, at, 1.5); if (!spot) return false; go(m, t, spot); m.until = t + 20; return true;
 }
 function hang(m, t) {
-  if (m.kind === 'bg' && !m.goals.length && t % 10 === m.beat && tagAlong(m, t)) return;
+  if ((m.kind === 'bg' || HABIT[m.kind]?.pack) && !m.goals.length && t % 10 === m.beat && tagAlong(m, t)) return;
   const pace = SPECIES[m.kind].pace * (.8 + .5 * m.big);
   if (m.goals.length) { if (!follow(m, t, pace)) { const lost = m.home && len(flat(sub(m.home, m.f.location))) > 5; m.until = t + (lost ? 10 : between(m.kind === 'bg' ? BLUEGILL.rest : m.home ? HAUNT.rest : HAUNT.idle)); m.glance = t + 30; } return; }
   if (t < m.until) {                                                           // hanging still, now and then looking another way
@@ -170,7 +196,7 @@ function hang(m, t) {
   if (more && waterBetween(dim, a, b) && waterBetween(dim, b, end)) go(m, t, out, more, spot); else go(m, t, out, ...(waterBetween(dim, a, end) ? [spot] : []));
 }
 
-// ------------------------------------------------------------------ trout: always moving, nose to the current
+// ------------------------------------------------------------------ trout, dorado, mahseer: always moving, nose to the current
 /** How far water is from its source: 0 still or a source, 1-7 flowing, 8 falling. Undefined where there is none. */
 function rank(dim, c) {
   const b = blockAt(dim, c); if (!b) return undefined; if (b.typeId !== 'minecraft:water' && b.typeId !== 'minecraft:flowing_water') return b.isWaterlogged ? 0 : undefined;
@@ -194,22 +220,56 @@ function currentNear(m) {
   for (let i = 0; i < 40; i++) { const q = { x: c.x + Math.floor(Math.random() * 15) - 7, y: c.y + Math.floor(Math.random() * 3) - 1, z: c.z + Math.floor(Math.random() * 15) - 7 }, r = rank(dim, q); if (r && dist(q, p) < far && waterBetween(dim, mid(m.f), add(centre(q), { x: 0, y: .2, z: 0 }))) { far = dist(q, p); best = centre(q); } }
   return best;
 }
+/** One tick of a fish that never stops: an even speed, turns that build up and ease off, and round whatever is in the way.
+ *  True while there is somewhere left to go. */
+function glide(m, t, pace) {
+  const f = m.f, dim = f.dimension, p = f.location, r = f.getRotation().y, bend = pace / (m.nimble * Math.PI / 180); let to, d, off;
+  for (;;) {                                                                   // a goal is done when passed, or when it lies inside the circle the fish would turn
+    const g = m.goals[0]; if (!g) break; to = sub(g, p); d = flat(to); off = wrap(yawOf(to) - r);
+    if (m.steep && d < .7 && Math.abs(to.y) > .6 && t < m.late && isWater(dim, add(p, { x: 0, y: Math.sign(to.y) * .7, z: 0 }))) { m.v = pace; m.spin = 0; setVelocity(f, { x: to.x * .15, y: clamp(to.y * .2, -.12, .12), z: to.z * .15 }); return true; }          // straight up a fall, or down it
+    if (d < .7 || t > m.late || d < 2 * bend + .2 && Math.abs(off) > 65) { m.goals.shift(); m.late = t + 200; to = undefined; } else break;
+  }
+  const u = a => { const b = (r + a) * Math.PI / 180; return { x: -Math.sin(b), y: 0, z: Math.cos(b) }; }, here = add(p, { x: 0, y: .15, z: 0 }), long = .45 + bend * .45 + m.big * .25;
+  const free = a => { let n = 0; for (const q of [.4, .7, 1]) { if (!isWater(dim, add(here, u(a), long * q))) break; n++; } return n; };
+  if (t % 2 === 0) { const ahead = free(0); m.block = 3 - ahead; if (m.block) { if (!m.dodge) { const left = free(-55), right = free(55); m.dodge = left === right ? Math.sign(off ?? 0) || (Math.random() < .5 ? -1 : 1) : right > left ? 1 : -1; } } else m.dodge = 0; }
+  const N = m.nimble, want = m.block ? m.dodge * N * (.6 + .5 * m.block) : to ? clamp(off * .14, -N, N) : 0;
+  m.spin = lerp(m.spin ?? 0, want, m.block ? .4 : .2); const yaw = wrap(r + m.spin), a = yaw * Math.PI / 180;
+  m.v = lerp(m.v, pace * (m.block > 1 ? .5 : 1), m.block > 1 ? .3 : .15); m.vy = lerp(m.vy ?? 0, to ? clamp(to.y / Math.max(d, 1.5) * pace * 1.6, -.05, .05) : 0, .12);
+  if (t % 20 === m.beat) { if (m.was && dist(m.was, p) < .3) { m.goals.length = 0; m.spin = (Math.random() < .5 ? -1 : 1) * N * 2; } m.was = p; }        // wedged somewhere
+  setVelocity(f, { x: -Math.sin(a) * m.v, y: m.vy, z: Math.cos(a) * m.v }); f.setRotation({ x: 0, y: yaw }); return m.goals.length > 0;
+}
+/** Beside the leader and a little behind, everyone in a place of their own; when the way there is barred, in the leader's wake. */
+function keepUp(m, head, t) {
+  const h = head.f, a = h.getRotation().y * Math.PI / 180, q = h.location, wide = HABIT[m.kind].spread, dim = m.f.dimension, from = mid(m.f);
+  if (!m.slot || t > m.slot.until) m.slot = { a: -(.6 + 2.2 * Math.random()) * wide, b: (Math.random() < .5 ? -1 : 1) * (.35 + .9 * Math.random()) * wide, up: (Math.random() - .5) * .9, until: t + 300 + 400 * Math.random() };
+  const lead = 1.6 + m.slot.a, seat = { x: q.x - Math.sin(a) * lead - Math.cos(a) * m.slot.b, y: q.y + m.slot.up, z: q.z + Math.cos(a) * lead - Math.sin(a) * m.slot.b };
+  const c = column(dim, seat); if (c) seat.y = clamp(seat.y, c.floor + .1, Math.max(c.floor + .1, c.top - .5)); m.goals = [c && waterBetween(dim, from, add(seat, { x: 0, y: .2, z: 0 })) ? seat : { ...q }]; m.late = t + 60;
+  const back = sub(q, m.f.location), behind = -Math.sin(a) * back.x + Math.cos(a) * back.z + m.slot.a; m.hurry = clamp(1 + behind * .16, .72, 1.7);
+}
 function plan(m, t) {
-  const dim = m.f.dimension, p = m.f.location, up = stream(dim, p, 5);
-  if (up.length && !m.drop) { m.climbed = true; return go(m, t, ...up); }
-  if (m.climbed) {                                                             // at the head of the stream: hold there a while, then slip back down
+  const dim = m.f.dimension, p = m.f.location, up = stream(dim, p, 5); m.steep = false;
+  if (up.length && !m.drop) { m.climbed = m.steep = true; return go(m, t, ...up); }
+  if (m.climbed) {                                                             // at the head of the stream: stay about there a while, then slip back down
     m.hold ??= t + 60 + 140 * Math.random();
-    if (t < m.hold) { const a = Math.random() * 6.283, q = { x: p.x + Math.cos(a) * .7, y: p.y, z: p.z + Math.sin(a) * .7 }; return go(m, t, isWater(dim, q) && !rank(dim, cellOf(q)) ? q : centre(cellOf(p))); }
-    m.climbed = false; m.hold = undefined; const back = stream(dim, p, 3 + Math.floor(Math.random() * 5), true); m.drop = back.length > 0; if (back.length) return go(m, t, ...back);
+    if (t < m.hold) return go(m, t, somewhere(m, p, 3) ?? centre(cellOf(p)));
+    m.climbed = false; m.hold = undefined; const back = stream(dim, p, 3 + Math.floor(Math.random() * 5), true); m.drop = back.length > 0; if (back.length) { m.steep = true; return go(m, t, ...back); }
   }
   m.drop = false;
-  if (t > m.look) { m.look = t + 160 + 200 * Math.random(); const c = currentNear(m); if (c) return go(m, t, c); }
+  if (t > m.look && m.stay === undefined) { const c = currentNear(m); if (c) { m.steep = true; m.look = t + 160 + 200 * Math.random(); return go(m, t, c); } }
+  // a while about some rocks or timber it likes, then a tour, and back to that place or another
+  if (m.home && t > m.stay) { m.home = undefined; m.stay = undefined; m.look = t + 120 + 160 * Math.random(); m.seek = m.look; }
+  if (!m.home && t > (m.seek ?? 0) && HABIT[m.kind].rock) {
+    const { stay } = m; m.stay = 0; if (!chooseHome(m, t)) { m.stay = stay; m.seek = t + 8; } else if (m.home) { m.stay = t + 800 + 800 * Math.random(); if (m.goals.length) return; } else { m.stay = undefined; m.seek = t + 160; }
+  }
+  if (m.home) { const q = Math.random() < .6 ? perch(m) : undefined, far = dist(m.home, p) > 7; if (q && dist(q, p) > 1.6 && waterBetween(dim, mid(m.f), add(q, { x: 0, y: .2, z: 0 }))) return go(m, t, q); const s = somewhere(m, far ? p : m.home, far ? 6 : 4.5); if (s) return go(m, t, s); }
   go(m, t, somewhere(m, p, 9) ?? somewhere(m, p, 2.5));
 }
 function cruise(m, t) {
-  if (t >= m.leapAt && leap(m, t)) return;
-  if (!m.goals.length) plan(m, t);
-  follow(m, t, SPECIES.rt.pace * (.75 + .6 * m.big));
+  if (HABIT[m.kind].leaps && t >= m.leapAt && leap(m, t)) return;
+  const head = HABIT[m.kind].pack && (t % 10 === m.beat ? m.head = headOf(m, t) : m.head); if (head && !alive(head.f)) m.head = undefined;
+  if (head && alive(head.f) && !isBusy(head.f)) { if (t % 4 === m.beat % 4 || !m.goals.length) keepUp(m, head, t); m.home = head.home; }
+  else { m.hurry = 1; if (!m.goals.length && t > (m.think ?? 0)) { plan(m, t); if (!m.goals.length) m.think = t + 6; } }
+  glide(m, t, SPECIES[m.kind].pace * (.75 + .6 * m.big) * (m.hurry ?? 1));
 }
 /** Out of the water for the fun of it, when there is air above and water ahead to come down in. */
 function leap(m, t) {
@@ -218,14 +278,14 @@ function leap(m, t) {
   if (top - p.y > 2.2) { m.leapAt = t + 90; go(m, t, { x: p.x, y: top - .8, z: p.z }); return false; }                                  // come up first
   const a = f.getRotation().y * Math.PI / 180, dir = { x: -Math.sin(a), y: 0, z: Math.cos(a) }; let free = 0;
   while (free < 2.2 && isWater(dim, { x: p.x + dir.x * (free + .5), y: top - .4, z: p.z + dir.z * (free + .5) }) && blockAt(dim, { x: p.x + dir.x * (free + .5), y: Math.floor(top) + 1, z: p.z + dir.z * (free + .5) })?.isAir) free += .4;
-  const ahead = Math.max(0, free - .4) / 20, high = TROUT.rise * (.8 + .35 * Math.random()); let up = high, out = false, n = 0;
+  const ahead = Math.max(0, free - .5) / 28, high = TROUT.rise * (.8 + .35 * Math.random()); let up = high, out = false, n = 0;
   takeOver(f, { mode: 'leap' }); setState(f, LEAP);
   const wash = () => { const q = { ...f.location, y: top + .1 }; puff(dim, 'bass:splash', q); sound(dim, 'random.splash', q, .45, 1.25); };
   const id = system.runInterval(() => {
     if (!alive(f)) return system.clearRun(id);
     const wet = isWater(dim, mid(f)); if (!wet && !out) { out = true; wash(); }
     if (out) up -= .045;
-    if (n++ > 70 || out && wet && up < 0) { system.clearRun(id); if (wet) wash(); setVelocity(f, { x: dir.x * ahead, y: -.05, z: dir.z * ahead }); return letGo(f); }
+    if (n++ > 70 || out && wet && up < 0) { system.clearRun(id); if (wet) wash(); else quietly(() => f.teleport(p)); setVelocity(f, { x: dir.x * ahead, y: -.05, z: dir.z * ahead }); return letGo(f); }
     setVelocity(f, { x: dir.x * ahead, y: up, z: dir.z * ahead });
   });
   return true;
@@ -246,9 +306,9 @@ system.runInterval(() => {
   }
   for (const m of minds.values()) {
     if (!alive(m.f)) { minds.delete(m.f.id); continue; }
-    if (isBusy(m.f) || isLed(m.f)) { m.goals.length = 0; m.until = 0; m.v = 0; m.drop = false; continue; }
+    if (isBusy(m.f) || isLed(m.f)) { m.goals.length = 0; m.until = 0; m.v = HABIT[m.kind]?.roams ? SPECIES[m.kind].pace * .6 : 0; m.spin = 0; m.block = 0; m.drop = false; continue; }
     if (t % 10 === m.beat) { m.wet = m.f.isInWater; m.big = sizeOf(m.kind, cmOf(m.f)) / (SPECIES[m.kind].sizes.length - 1); }
-    if (m.wet) (m.kind === 'rt' ? cruise : hang)(m, t);
+    if (m.wet) (HABIT[m.kind]?.roams ? cruise : hang)(m, t);
   }
 });
 
@@ -274,7 +334,7 @@ system.runInterval(() => {
       const biome = quietly(() => dim.getBiome(c)); if (!biome?.hasTags([COLD]) || biome.hasTags(['ocean'])) continue;
       const all = pool(dim, c, 60), n = all.length, open = all.filter(q => roomy(dim, q)), spot = open[Math.floor(Math.random() * open.length)]; looked.push({ c, n, all });
       if (n < 10 || !spot) continue;
-      const kind = n >= 60 && (column(dim, spot)?.depth ?? 0) > 2.5 && Math.random() < .5 ? 'sb' : 'rt';                              // deep, wide water in the cold is for smallmouth too
+      const kind = n >= 60 && (column(dim, spot)?.depth ?? 0) > 2.5 && Math.random() < .4 ? 'sb' : (column(dim, spot)?.depth ?? 0) > 1.6 && Math.random() < .4 ? 'bt' : 'rt';                              // deep, wide water in the cold is for smallmouth too
       const mates = near(dim, c, 24).filter(f => kindOf(f) === kind && (n >= 60 || all.some(q => q.x === Math.floor(f.location.x) && q.z === Math.floor(f.location.z)))).length; if (mates >= clamp(Math.floor(n / 8), 1, 4)) continue;
       const f = quietly(() => dim.spawnEntity(SPECIES[kind].type, { x: spot.x + .5, y: spot.y + .1, z: spot.z + .5 })); if (f) dress(f, wildFish(kind));
     }

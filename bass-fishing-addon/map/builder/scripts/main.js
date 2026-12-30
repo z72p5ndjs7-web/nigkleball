@@ -1,17 +1,19 @@
 // Builds the lake country from data.js: ground first, then water, then piers, cabins, timber, trees and weeds.
 import { world, system, BlockPermutation, BlockVolume, ItemStack } from '@minecraft/server';
 import { STAGE } from './stage.js';
-import { X0, Z0, W, H, KIND, LOW, HGT, TOP, WET, RUN, OWN, LOWS, OPS, WEEDS, TREES, CHESTS, BOATS, SPAWN } from './data.js';
+import { X0, Z0, W, H, KIND, LOW, HGT, TOP, WET, RUN, OWN, LOWS, OPS, WEEDS, TREES, CHESTS, BOATS, SPAWN, GROVE, WATERS } from './data.js';
 const T = 112, log = (...a) => console.warn('[B]', ...a), wait = t => new Promise(r => system.runTimeout(r, t)), SEA = 62;
 const sweep = {}; let dim; const perms = new Map();
 const perm = (id, st) => { const k = id + (st ? JSON.stringify(st) : ''); let p = perms.get(k); if (!p) perms.set(k, p = BlockPermutation.resolve('minecraft:' + id, st)); return p; };
 const SOFT = /leaves|_log|vine|grass$|fern|flower|bush|plant|mushroom|snow_layer|sapling|bamboo|tulip|dandelion|poppy|bluet|orchid|allium|daisy|cornflower|lily|bee_nest|sugar|reeds|litter|_wood|petals|bell|peony|lilac|water|kelp|ice$|air$|rose|sunflower|moss_carpet/;
 const height = (x, z) => HGT[z].charCodeAt(x) - 40 + 36, wetAt = (x, z) => { const c = WET[z].charCodeAt(x) - 32; return c ? c - 8 + 36 : 0; };
 const run = job => new Promise((ok, no) => system.runJob((function* () { try { yield* job; ok(undefined); } catch (e) { no(e); } })()));
+/** Is any of the ground in this square ours? */
+const busy = (x, z) => { for (let k = z; k < Math.min(H, z + T); k++) if (/[^0]/.test(OWN[k].slice(x, x + T))) return true; return false; };
 /** Loads one square after another, three at a time (300 ticking chunks is the limit), and does `job(x, z, x1, z1)` in each. */
 async function tiles(name, job) {
   if (name !== STAGE) return;                                                  // one stage to a server run, see build.py
-  const t0 = Date.now(), list = []; for (let z = 0; z < H; z += T) for (let x = 0; x < W; x += T) list.push([x, z]); let n = 0;
+  const t0 = Date.now(), list = []; for (let z = 0; z < H; z += T) for (let x = 0; x < W; x += T) if (busy(x, z)) list.push([x, z]); let n = 0;
   await Promise.all([1, 2, 3].map(async () => { while (list.length) {
     const t1 = Date.now(), [x, z] = list.shift(), x1 = Math.min(W, x + T) - 1, z1 = Math.min(H, z + T) - 1, id = `${name}${list.length}`; await Promise.race([wait(300), world.tickingAreaManager.createTickingArea(id, { dimension: dim, from: { x: X0 + x - 8, y: 0, z: Z0 + z - 8 }, to: { x: X0 + x1 + 8, y: 0, z: Z0 + z1 + 8 } })]);       // now and then the promise never settles, so go by the blocks below
     for (let i = 0; i < 400; i++) { let ok = true; for (let a = -8; a <= T + 8 && ok; a += 16) for (let b = -8; b <= T + 8 && ok; b += 16) try { ok = !!dim.getBlock({ x: X0 + Math.min(x + a, x1 + 8), y: 64, z: Z0 + Math.min(z + b, z1 + 8) }); } catch { ok = false; } if (ok) break; await wait(5); }
@@ -42,6 +44,10 @@ function* green(x, z, x1, z1) {
   const here = inside(x, z, x1, z1); let n = 0, missed = 0;
   const NAMES = { spruce: ['spruce_tree_feature'], pine: ['pine_tree_feature'], big: ['mega_spruce_tree_feature', 'spruce_tree_feature'], oak: ['oak_tree_feature'], birch: ['birch_tree_feature'], fancy: ['fancy_oak_tree_feature', 'oak_tree_feature'] };
   for (const [a, y, b, kind] of TREES.filter(here)) { let g = dim.getTopmostBlock({ x: a, z: b }); if (!g || !/grass_block|podzol|dirt/.test(g.typeId)) { missed++; continue; } let ok = false; for (const f of NAMES[kind]) { try { ok = dim.placeFeature('minecraft:' + f, { x: a, y: g.y + 1, z: b }); } catch (e) { if (!green.said) { green.said = 1; log('tree', f, e.message); } } if (ok) break; } if (!ok) missed++; green.n = (green.n ?? 0) + (ok ? 1 : 0); if (++n % 4 === 0) yield; }
+  for (const [name, list] of Object.entries(GROVE)) {                          // mangroves and boulders, block by block; roots under water hold water
+    const [id, bit] = name.split(':'), p = perm(id, id === 'mangrove_leaves' ? { persistent_bit: true } : id === 'vine' ? { vine_direction_bits: +bit } : /_(log|wood)$/.test(id) ? { pillar_axis: 'y' } : undefined);
+    for (let i = 0; i < list.length; i += 3) { const x_ = list[i], y = list[i + 1], z_ = list[i + 2]; if (!here([x_, y, z_])) continue; const c = dim.getBlock({ x: x_, y, z: z_ }); if (!c || !(c.isAir || c.isLiquid || SOFT.test(c.typeId))) { green.kept = (green.kept ?? 0) + 1; continue; } const wet = c.isLiquid; if (wet && /leaves|vine/.test(id)) continue; c.setPermutation(p); if (wet && id === 'mangrove_roots') c.setWaterlogged(true); if (++n % 60 === 0) yield; }
+  }
   for (const [a, y, b, many, kind] of WEEDS.filter(here)) { const free = i => dim.getBlock({ x: a, y: y + i, z: b })?.typeId === 'minecraft:water', put = (i, p) => dim.getBlock({ x: a, y: y + i, z: b }).setPermutation(p);
     if (kind === 'waterlily') { const c = dim.getBlock({ x: a, y, z: b }); if (c?.isAir && c.below()?.isLiquid) c.setPermutation(perm(kind)); }
     else if (kind === 'kelp') for (let i = 0; i < many && free(i); i++) put(i, perm('kelp', { kelp_age: 15 }));                            // stops under a branch
@@ -61,12 +67,12 @@ async function build() {
     const plain = []; for (const v of rows(x, z, x1, z1, (i, k) => solid.has(i + W * k) ? undefined : water.want(i, k))) yield v;
     for (const k of solid.keys()) { const i = k % W, j = Math.floor(k / W), w = water.want(i, j); if (!w) continue; for (let y = w[0]; y <= w[1]; y++) { const c = dim.getBlock({ x: X0 + i, y, z: Z0 + j }); if (c?.isAir) c.setPermutation(perm('water')); } plain.push(1); if (plain.length % 20 === 0) yield; }
   });
-  await tiles('green', green); if (STAGE === 'green') log('trees', green.n, 'of', TREES.length, 'missed', green.missed);
+  await tiles('green', green); if (STAGE === 'green') log('trees', green.n, 'of', TREES.length, 'missed', green.missed, 'blocks in the way', green.kept ?? 0);
   await tiles('things', function* (x, z, x1, z1) {
-    const here = inside(x, z, x1, z1); for (const [a, y, b] of CHESTS.filter(here)) { const box = dim.getBlock({ x: a, y, z: b })?.getComponent('minecraft:inventory')?.container; if (!box) { log('ERR no chest', a, y, b); continue; } [['rod', 1], ['net', 1], ['boat_item', 1], ['lure_popper', 16], ['lure_minnow', 16], ['lure_deep', 16], ['lure_grub', 16], ['lure_spoon', 16], ['lure_fly', 16], ['lure_jig', 16], ['lure_bug', 16], ['feed', 64], ['shiner_egg', 16], ['minnow_egg', 16], ['bluegill_egg_1', 16]].forEach(([id, n], i) => box.setItem(i, new ItemStack('bass:' + id, n))); }
+    const here = inside(x, z, x1, z1); for (const [a, y, b] of CHESTS.filter(here)) { const box = dim.getBlock({ x: a, y, z: b })?.getComponent('minecraft:inventory')?.container; if (!box) { log('ERR no chest', a, y, b); continue; } [['rod', 1], ['net', 1], ['boat_item', 1], ['lure_popper', 16], ['lure_minnow', 16], ['lure_deep', 16], ['lure_grub', 16], ['lure_spoon', 16], ['lure_fly', 16], ['lure_jig', 16], ['lure_bug', 16], ['feed', 64], ['shiner_egg', 16], ['minnow_egg', 16], ['bluegill_egg_1', 16], ['peacock_egg_2', 16], ['dorado_egg_2', 16], ['mahseer_egg_2', 16], ['brown_egg_2', 16]].forEach(([id, n], i) => box.setItem(i, new ItemStack('bass:' + id, n))); }
     for (const [a, y, b, yaw] of BOATS.filter(p => here([Math.floor(p[0]), 0, Math.floor(p[2])]))) { const e = dim.spawnEntity('bass:boat', { x: a, y, z: b }, { initialRotation: yaw }); e.setRotation({ x: 0, y: yaw }); } yield;
       });
-  await tiles('sweep', function* () { for (let i = 0; i < 60; i++) yield; for (const type of ['minecraft:item', 'minecraft:pillager']) for (const e of dim.getEntities({ type })) { sweep[type] = (sweep[type] ?? 0) + 1; const l = e.location; sweep[type + ' eg'] = `${e.getComponent('minecraft:item')?.itemStack.typeId ?? ''} ${l.x | 0} ${l.y | 0} ${l.z | 0}`; e.remove(); } }); if (STAGE !== 'sweep') return log('BUILT'); log('swept', JSON.stringify(sweep));
+  await tiles('sweep', function* () { for (let i = 0; i < 60; i++) yield; for (const type of ['minecraft:item', 'minecraft:pillager']) for (const e of dim.getEntities({ type })) { sweep[type] = (sweep[type] ?? 0) + 1; const l = e.location; sweep[type + ' eg'] = `${e.getComponent('minecraft:item')?.itemStack.typeId ?? ''} ${l.x | 0} ${l.y | 0} ${l.z | 0}`; e.remove(); } }); if (STAGE !== 'sweep') return log('BUILT'); log('swept', JSON.stringify(sweep)); system.sendScriptEvent('bass:waters', JSON.stringify(WATERS)); await wait(5);                 // tells the add-on which fish belong in which water
   const [x, y, z] = SPAWN; world.setDefaultSpawnLocation({ x, y, z }); r.doMobSpawning = true; r.doDayLightCycle = true; r.randomTickSpeed = 1; r.doTileDrops = true; r.showCoordinates = false; r.spawnRadius = 0; log('BUILT');
 }
 const loose = (x, y, z) => { const b = dim.getBlock({ x, y, z }); return b && (b.isAir || (b.typeId === 'minecraft:flowing_water') || (b.isLiquid && b.permutation.getState('liquid_depth') !== 0)); };

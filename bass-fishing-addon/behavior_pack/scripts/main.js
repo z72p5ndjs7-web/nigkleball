@@ -1,12 +1,13 @@
 // Rod, lure and fight. One session per player who has a line in the water.
 import { world, system } from '@minecraft/server';
-import { BITE_WINDOW, BOAT_ITEM, CAST, DIVE, FEED, FIGHT as F, LURE, LURES, NET, ROD, SCOOP, SPECIES, clamp, lerp, readId, strength } from './config.js';
+import { BITE_WINDOW, BOAT_ITEM, CAST, DIVE, FEED, FIGHT as F, JUMPY, LURE, LURES, NET, ROD, SCOOP, SPECIES, clamp, lerp, readId, strength } from './config.js';
 import { actionBar, add, aim, alive, blockAt, dist, flat, isWater, len, now, pitchOf, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterAhead, yawOf } from './util.js';
-import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, isFish, letGo, mouthOf, newFish, readFish, scatter, setState, spawnFish } from './fish.js';
+import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, isFish, kindOf, letGo, mouthOf, newFish, readFish, scatter, setState, spawnFish } from './fish.js';
 import { carriesNet, isCatch, justPicked, lift, menu, release, scoop, showCatch, stow } from './stringer.js';
 import './bait.js';
 import { underDeck, useBoat } from './boat.js';
 import './roam.js';
+import './stock.js';
 
 /** @type {Map<string, any>} */
 const sessions = new Map();
@@ -182,12 +183,12 @@ function waitForHook(s) {
 const carry = s => { const m = mouthOf(s.fish), d = sub(m, s.e.location); if (len(d) > 1.5) quietly(() => s.e.teleport(m)); else setVelocity(s.e, d); };
 
 function fight(s) {
-  const { fish: f, p, player } = s, t = now(), go = pulling(s), pos = f.location, home = sub(player.location, pos), d = flat(home);
+  const { fish: f, p, player } = s, t = now(), go = pulling(s), pos = f.location, jumpy = SPECIES[kindOf(f)].jumpy, home = sub(player.location, pos), d = flat(home);
   s.power = Math.max(.25, s.power - lerp(F.tire[0], F.tire[1], p) * (go ? 1 : .35));
   if (t > s.until) {
     s.run = !s.run; s.side = Math.random() < .5 ? -1 : 1;
     s.until = t + (s.run ? lerp(F.burst[0], F.burst[1], p) * (.4 + .6 * s.power) : lerp(F.rest[0], F.rest[1], p) * (1.5 - .5 * s.power)) * (.8 + .4 * Math.random());
-    if (s.run && isWater(s.dim, pos) && surfaceY(s.dim, pos) - pos.y < 1.6 && Math.random() < .45) { s.jump = .40 + .10 * Math.random(); setState(f, JUMP); splash(s, pos); }
+    if (s.run && isWater(s.dim, pos) && surfaceY(s.dim, pos) - pos.y < (jumpy ? 3 : 1.6) && Math.random() < (jumpy ?? JUMPY)) { s.jump = .40 + .10 * Math.random(); setState(f, JUMP); splash(s, pos); }
   }
   // tension: safe while it rests and you reel, or while it runs and you give line
   const aim = go ? (s.run ? 1.02 + .5 * p * s.power : .48 + .16 * p) : (s.run ? .34 + .12 * p : 0);
@@ -201,7 +202,7 @@ function fight(s) {
   const reel = go ? lerp(F.reel[0], F.reel[1], p) * (s.run ? .22 : 1.15 - .3 * s.power) : 0;
   const out = s.run ? lerp(F.run[0], F.run[1], p) * s.power * (go ? .55 : 1) * (d > CAST.maxLine - 6 ? 0 : 1) : 0;
   v.x = toMe.x * (reel - out) + cross.x * (s.run ? .09 : .02); v.z = toMe.z * (reel - out) + cross.z * (s.run ? .09 : .02);
-  if (s.jump !== undefined) { v.y = s.jump; s.jump -= .055; if (s.jump < -.1 && (wet || f.isOnGround)) { s.jump = undefined; if (wet) splash(s, pos); } }
+  if (s.jump !== undefined) { v.y = s.jump; s.jump -= .055; if (s.jump < -.1 && (wet || f.isOnGround)) { s.jump = undefined; if (wet) { splash(s, pos); if (jumpy && s.run && Math.random() < .7) { s.power -= .025; s.jump = .36 + .12 * Math.random(); s.side *= -1; setState(f, JUMP); } } } }
   else if (!wet) v.y = -.25;
   else { const depth = surfaceY(s.dim, pos) - pos.y; v.y = s.run ? (depth > 1 ? .02 : -.05) : go ? clamp((depth - .55) * .08, -.05, .08) : -.02; }
   // against a bank or a log: come up, then around

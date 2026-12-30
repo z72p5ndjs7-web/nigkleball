@@ -8,11 +8,11 @@ srv, mw, pic = map(os.path.abspath, sys.argv[1:4]); here = os.path.dirname(os.pa
 shutil.copytree(f'{here}/reader', f'{W_}/behavior_packs/reader'); f = f'{W_}/world_behavior_packs.json'; v = json.load(open(f)); h = json.load(open(f'{here}/reader/manifest.json'))['header']; v.append({'pack_id': h['uuid'], 'version': h['version']}); json.dump(v, open(f, 'w'))
 p = f'{srv}/server.properties'; old = open(p).read(); open(p, 'w').write(re.sub(r'level-name=.*', 'level-name=look', old)); out = []; t0 = time.time()
 q = subprocess.Popen(['./bedrock_server'], cwd=srv, env={**os.environ, 'LD_LIBRARY_PATH': '.'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True); threading.Thread(target=lambda: [out.append(l.rstrip()) for l in q.stdout], daemon=True).start()
-while time.time() - t0 < 105 and q.poll() is None and not any('[R] DONE' in l for l in out): time.sleep(.3)
+while time.time() - t0 < 240 and q.poll() is None and not any('[R] DONE' in l for l in out): time.sleep(.3)
 open(p, 'w').write(old); q.stdin.write('stop\n'); q.stdin.flush(); q.wait(30)
 for l in out:
     if 'ERROR' in l or 'CRASH' in l: print(l[:220])
-ids = {}; W, H = 672, 752; A = np.zeros((H, W, 5), int); got = np.zeros((H, W), bool); mobs = collections.Counter()
+ids = {}; W, H = 1152, 752; A = np.zeros((H, W, 5), int); got = np.zeros((H, W), bool); mobs = collections.Counter()
 for l in out:
     m = re.search(r'\[R\] (ID|AT|MOB) (.*)', l)
     if not m: continue
@@ -35,9 +35,9 @@ C = np.where((wet > 0)[..., None] & ~lily[..., None], sea, C); C = np.where(((fa
 # against the design (data.js)
 print('in the water: kelp columns', int((g_ % 100 > 0).sum()), 'blocks', int((g_ % 100).sum()), 'tallest', int((g_ % 100).max()), '; seagrass columns', int((g_ % 1000 >= 100).sum()), '; lily pads', int((g_ >= 1000).sum()))
 src = open(f'{here}/builder/scripts/data.js').read(); g = lambda n: json.loads(re.search(rf'export const {n} = (.*);\n', src)[1]); wl = np.array([[ord(c) - 32 for c in r] for r in g('WET')]); wl = np.where(wl > 0, wl - 8 + 36, 0); run = np.array([[ord(c) != 48 for c in r] for r in g('RUN')]); own = np.array([[ord(c) - 48 for c in r] for r in g('OWN')]); hg = np.array([[ord(c) - 40 + 36 for c in r] for r in g('HGT')])
-B = A[16:16 + 720, 16:16 + 640]; still = (wl > 0) & ~run; built = np.zeros_like(run)
+B = A[16:16 + 720, 16:16 + 1120]; still = (wl > 0) & ~run; built = np.zeros_like(run)
 for o in g('OPS'):
-    if o[6] != 'air': built[max(o[2] + 2804, 0):o[5] + 2805, max(o[0] + 1248, 0):o[3] + 1249] = True
+    if o[6] != 'air': built[max(o[2] + 2804, 0):o[5] + 2805, max(o[0] + 1728, 0):o[3] + 1729] = True
 s2 = still & ~built; print('still water at the right height', round((B[..., 1][s2] == wl[s2]).mean()*100, 2), '%, wet', round((B[..., 2][s2] > 0).mean()*100, 2), '%, depth right', round((np.abs(B[..., 2] - (wl - hg))[s2] <= 1).mean()*100, 1), '%, deepest', B[..., 2][still].max())
 c = run & ~built; print('chutes wet', round((B[..., 2][c] > 0).mean()*100, 1), '%, running', round((B[..., 3][c] > 0).mean()*100, 1), '%'); land = (wl == 0) & (own >= 32) & ~built; print('water on dry land: columns', int(((B[..., 2] > 0) & land).sum()), 'of', int(land.sum()))
 plan = collections.Counter(w[4] for w in g('WEEDS')); print('planned', dict(plan))

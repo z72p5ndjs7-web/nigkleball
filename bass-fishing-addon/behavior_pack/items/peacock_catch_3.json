@@ -1,0 +1,1 @@
+{"format_version":"1.21.100","minecraft:item":{"description":{"identifier":"bass:peacock_catch_3","menu_category":{"category":"none"}},"components":{"minecraft:display_name":{"value":"item.bass:peacock_catch_3"},"minecraft:icon":"bass_peacock_catch","minecraft:max_stack_size":1,"minecraft:interact_button":"เมนูปลา"}}}

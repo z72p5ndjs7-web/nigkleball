@@ -1,0 +1,14 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:brown_trout","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/brown_trout"},"geometry":{"default":"geometry.brown_trout"},"animations":{"idle":
+"animation.brown_trout.idle","swim":
+"animation.brown_trout.swim","turn":
+"animation.brown_trout.turn","flop":
+"animation.brown_trout.flop","stalk":
+"animation.brown_trout.stalk","strike":
+"animation.brown_trout.strike","burst":
+"animation.brown_trout.burst","fight":
+"animation.brown_trout.fight","jump":
+"animation.brown_trout.jump","leap":
+"animation.brown_trout.leap","tilt":
+"animation.brown_trout.tilt","state":
+"controller.animation.brown_trout.state"},"scripts":{"scale":"(query.property('bass:cm') < 25 ? 0.2 : (query.property('bass:cm') < 45 ? 0.5 : 0.8)) / 3.0","initialize":["variable.turn = 0;","variable.pitch = 0;","variable.move = 0;"],"pre_animation":["variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.07);","variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);","variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.10);"],"animate":["state",{"turn":"query.is_in_water"},{"tilt":"query.is_in_water || (query.property('bass:state') == 5 || query.property('bass:state') == 6)"}]},"render_controllers":[
+"controller.render.bass"],"spawn_egg":{"base_color":"#8A6A34","overlay_color":"#E8C66A"}}}}

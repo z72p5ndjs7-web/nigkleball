@@ -2,11 +2,12 @@
 export const ROD = 'bass:rod', FEED = 'bass:feed', NET = 'bass:net', LURE = 'bass:lure', FAMILY = 'bass_fish', COLD = 'spawns_cold_variant_farm_animals';
 export const PER_SLOT = 5;                 // fish in one inventory slot
 
-// Every fish. The first four are the game fish; those marked `small` swim in schools (scripts/bait.js). In `sizes`, `blocks` is the drawn length, `from` the cm at which a growing fish steps up to it,
+// Every fish. Those marked `small` swim in schools (scripts/bait.js). In `sizes`, `blocks` is the drawn length, `from` the cm at which a growing fish steps up to it,
 // `wild` the cm range of new fish, `odds` how many of 100 wild fish are that size, and `dash` how fast it
 // swims away from people, in blocks per tick (a walking player covers .22).
 // `likes` lists the lures it goes for, best first. `promise` is how big a raised fish may get: usual, lucky, rare.
 // Optional: `adult` cm at which it breeds, `fry` cm of its young and `limit` how big those may get, `nibble` how much its largest size cares for full-size lures.
+// `other` is how much it cares for lures not on its list, `jumpy` how often it leaps on the hook (others: .45).
 // tools/gen_pack.py reads this list for the entities, items and models.
 export const SPECIES = {
   lb: { type: 'bass:largemouth', name: 'Largemouth Bass', model: 'largemouth_bass', moves: 'largemouth_bass', catch: 'bass:catch_', egg: 'bass:egg_', best: 'bass:best', heavy: 9.8e-6,
@@ -31,6 +32,35 @@ export const SPECIES = {
       { name: 'กลาง', blocks: .5, from: 25, wild: [28, 40], odds: 30, dash: .31 },
       { name: 'ใหญ่', blocks: .8, from: 44, wild: [47, 63], odds: 5, dash: .47 },
     ] },
+  bt: { type: 'bass:brown_trout', name: 'Brown Trout', model: 'brown_trout', moves: 'brown_trout', catch: 'bass:brown_catch_', egg: 'bass:brown_egg_', best: 'bass:best_bt', heavy: 6.8e-6,
+    likes: ['minnow', 'fly'], promise: [[29, 41], [40, 52], [50, 72]], pace: .08,
+    sizes: [
+      { name: 'เล็ก', blocks: .2, from: 0, wild: [15, 22], odds: 65, dash: .17 },
+      { name: 'กลาง', blocks: .5, from: 25, wild: [28, 41], odds: 30, dash: .30 },
+      { name: 'ใหญ่', blocks: .8, from: 45, wild: [48, 68], odds: 5, dash: .46 },
+    ] },
+  pb: { type: 'bass:peacock', name: 'Peacock Bass', model: 'peacock_bass', moves: 'peacock_bass', catch: 'bass:peacock_catch_', egg: 'bass:peacock_egg_', best: 'bass:best_pb', heavy: 1.1e-5,
+    likes: ['popper', 'minnow', 'spoon', 'grub'], other: .12, promise: [[36, 48], [50, 62], [62, 80]], pace: .055,
+    sizes: [
+      { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 62, dash: .19 },
+      { name: 'กลาง', blocks: .6, from: 33, wild: [36, 50], odds: 32, dash: .31 },
+      { name: 'ใหญ่', blocks: 1.0, from: 54, wild: [58, 78], odds: 6, dash: .50 },
+    ] },
+  gd: { type: 'bass:dorado', name: 'Golden Dorado', model: 'golden_dorado', moves: 'golden_dorado', catch: 'bass:dorado_catch_', egg: 'bass:dorado_egg_', best: 'bass:best_gd', heavy: 1e-5,
+    likes: ['spoon', 'minnow', 'popper'], jumpy: .92, promise: [[40, 54], [56, 72], [72, 94]], pace: .10,
+    sizes: [
+      { name: 'เล็ก', blocks: .3, from: 0, wild: [22, 32], odds: 62, dash: .20 },
+      { name: 'กลาง', blocks: .6, from: 36, wild: [40, 56], odds: 32, dash: .33 },
+      { name: 'ใหญ่', blocks: 1.0, from: 61, wild: [65, 90], odds: 6, dash: .52 },
+    ] },
+  gm: { type: 'bass:mahseer', name: 'Golden Mahseer', model: 'golden_mahseer', moves: 'golden_mahseer', catch: 'bass:mahseer_catch_', egg: 'bass:mahseer_egg_', best: 'bass:best_gm', heavy: 7.5e-6,
+    likes: ['spoon', 'popper', 'minnow', 'grub'], promise: [[38, 54], [58, 74], [78, 99]], pace: .09,
+    sizes: [
+      { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 56, dash: .20 },
+      { name: 'กลาง', blocks: .6, from: 34, wild: [38, 52], odds: 32, dash: .33 },
+      { name: 'ใหญ่', blocks: .9, from: 56, wild: [60, 74], odds: 10, dash: .46 },
+      { name: 'ยักษ์', blocks: 1.2, from: 77, wild: [80, 98], odds: 2, dash: .56 },
+    ] },
   bg: { type: 'bass:bluegill', name: 'Bluegill', model: 'bluegill', moves: 'bluegill', catch: 'bass:bluegill_catch_', egg: 'bass:bluegill_egg_', best: 'bass:best_bg', heavy: 1.5e-5,
     likes: ['jig', 'bug'], nibble: .07, promise: [[14, 19], [18, 23], [22, 29]], adult: 13, fry: [4, 6], limit: [13, 30], pace: .035,
     sizes: [
@@ -45,6 +75,8 @@ export const SPECIES = {
 };
 // How much a fish wants the first, second, third and fourth lure on its list, and any other lure.
 export const TASTE = [1.35, 1, .7, .42], DISLIKE = .02;
+// Every fish is this much slower to notice a lure and to take it than the figures below say. Lower is harder.
+export const WARY = .88;
 // Both bass: `cover` is how far they look for weeds, lily pads and posts, `weeds` how many plants within a 5 by 5
 // patch count as plenty, `loop` how far they stray before circling back (2.4 each way = 5 by 5), `rest` how long they hang still.
 export const HAUNT = { cover: 12, weeds: 4, loop: 2.4, rest: [120, 420], idle: [60, 220] };
@@ -53,7 +85,28 @@ export const HAUNT = { cover: 12, weeds: 4, loop: 2.4, rest: [120, 420], idle: [
 export const BLUEGILL = { pack: 6, deep: 5, stray: .3, rest: [240, 640], wild: [3, 6], most: 2, from: 16, to: 38 };
 // Game fish now and then run a smaller bluegill off: checked every second, `odds` for a hungry fish that sees one within `notice` blocks.
 // It must be `bigger` times as long. Only wild bluegill of the smallest size are ever eaten, `success` of the time.
-export const CHASE = { notice: 7, odds: .05, bigger: 2.2, success: .35, eaters: { lb: 1, sb: .7, rt: .3 } };
+export const CHASE = { notice: 7, odds: .05, bigger: 2.2, success: .35, eaters: { lb: 1, sb: .7, rt: .3, bt: .4, pb: 1, gd: 1, gm: .2 } };
+// How each kind lives. `roams`: never hangs still, always on the move, up the current where there is one. `level` is where it swims, from 0 at the surface to 1 at the
+// bottom, in the top `reach` blocks of the water. `depth` is the water it looks for: [at least, at most] blocks. `rock` and `wood` are how much it is drawn to stones and
+// to timber, `weeds` to plants and lily pads (0: not at all). `pack` is how many keep together at most, by size; `spread` how loosely, in blocks. `leaps`: jumps for the fun of it.
+export const HABIT = {
+  rt: { roams: true, level: [0, 1], reach: 2.8, depth: [0, 4], rock: .8, wood: 0, weeds: 0, leaps: true },
+  bt: { roams: true, level: [.45, 1], reach: 9, depth: [2, 9], rock: 1, wood: .8, weeds: 0, leaps: true },
+  gd: { roams: true, level: [.35, .95], reach: 12, depth: [2, 12], rock: 1.2, wood: .55, weeds: 0, pack: [7, 7, 7], spread: 1.9, leaps: true },
+  gm: { roams: true, level: [.82, 1], reach: 40, depth: [2.4, 3.6], rock: 1.2, wood: .4, weeds: 0, pack: [10, 10, 5, 5], spread: 1.1 },
+  pb: { level: [.1, 1], reach: 3.4, depth: [1.5, 5], rock: 0, wood: 1, weeds: .45, roots: 1.35, pack: [5, 5, 5], spread: 1.2 },
+};
+// Rocky places: at least `least` stone faces in the water within a 5 by 5 patch.
+export const ROCKS = { least: 5 };
+// Fish that the game's own rules cannot place well turn up in groups, `from` to `to` blocks from a player, every `every` ticks at the most and never more than `most` groups about.
+// `near`: tags of the country round the water, one is enough. `river`: only running or narrow water, or a river. `cliff`: only deep water under a wall of rock.
+export const STOCK = { every: 220, tries: 14, from: 14, to: 38, kinds: [
+  { kind: 'pb', near: ['jungle', 'mangrove_swamp', 'bamboo'], group: [2, 5], most: 2, deep: 1.8 },
+  { kind: 'gd', near: ['jungle', 'savanna', 'mangrove_swamp', 'swamp'], river: true, group: [3, 6], most: 1, deep: 1.4 },
+  { kind: 'gm', near: ['extreme_hills', 'mountain', 'mountains', 'jungle'], river: true, group: [3, 7], most: 1, deep: 1.4 },
+  { kind: 'bt', cliff: true, group: [1, 2], most: 3, deep: 5 },
+  { kind: 'rt', cliff: true, group: [1, 3], most: 3, deep: 3 },
+] };
 // Trout: water they like, in blocks deep; ticks between leaps; how high a leap goes; and how the small cold ponds are stocked.
 export const TROUT = { deep: 4, leap: [300, 1100], rise: .37, pond: { every: 300, tries: 90, from: 12, to: 42 } };
 // How close a person can come before fish bolt, in blocks. Fish after a lure or being fed do not mind.
@@ -64,8 +117,8 @@ export const FEAR = { ashore: 1, moving: 5, still: 2.5, sneaking: 1.5 };
 // Schools turn up `from` to `to` blocks from a player, at most `most` of them at once; `regrow`: ticks until a thinned wild school gains a fish.
 export const BAIT = { dash: .24, notice: 10, appetite: [500, 1500], success: .55, regrow: 1200, spawn: { every: 160, tries: 40, from: 14, to: 38, most: 4 },
   kinds: {
-    shiner: { school: [6, 9], deep: 1.8, most: 12, pace: .035, eaters: { lb: 1, sb: .6, rt: .4 } },
-    minnow: { school: [7, 10], deep: .8, most: 3, pace: .04, eaters: { lb: .5, sb: 1, rt: 1 } },
+    shiner: { school: [6, 9], deep: 1.8, most: 12, pace: .035, eaters: { lb: 1, sb: .6, rt: .4, bt: .6, pb: 1, gd: 1, gm: .3 } },
+    minnow: { school: [7, 10], deep: .8, most: 3, pace: .04, eaters: { lb: .5, sb: 1, rt: 1, bt: 1, pb: .8, gd: 1, gm: .3 } },
   } };
 // The boat, in blocks per tick (x 20 = per second) for each of its three speeds: drifting, slow, flat out.
 // `gain` is how fast it picks up speed, `turn` how many degrees it comes round per tick, crawling and flat out.
@@ -80,7 +133,7 @@ export const LURES = [
     speed: .15, day: .9, dim: 1.15, onPause: .055, onMove: .012, onFall: 0 },
   { id: 'bass:lure_minnow', key: 'minnow', name: '§bMinnow§r', radius: 12, tip: 'กดค้างให้ดำลงแล้วส่ายตัว ปล่อยให้ลอยนิ่งเป็นพัก ๆ',
     speed: .20, day: 1.05, dim: 1, onPause: .045, onMove: .022, onFall: 0 },
-  { id: 'bass:lure_grub', key: 'grub', name: '§aGrub§r', radius: 10, tip: 'ปล่อยให้จมถึงพื้น แล้วกดสั้น ๆ ให้กระโดดตามพื้น',
+  { id: 'bass:lure_grub', key: 'grub', name: '§aJig§r', radius: 10, tip: 'ปลายางหัวจิ๊ก ปล่อยให้จมถึงพื้น แล้วกดสั้น ๆ ให้กระโดดตามพื้น',
     speed: .14, day: 1, dim: 1, onPause: .030, onMove: .014, onFall: .060 },
   { id: 'bass:lure_spoon', key: 'spoon', name: '§6Gold Spoon§r', radius: 13, tip: 'กดค้างดึงยาว ๆ ให้พลิกวาบ แล้วปล่อยให้ร่วงเป็นพัก ๆ',
     speed: .19, day: 1.1, dim: .9, onPause: .018, onMove: .030, onFall: .045 },
@@ -99,6 +152,7 @@ export const CAST = { full: 20, min: .45, speed: 1.38, lift: .16, gravity: .045,
 // Carrying one also lands a hooked fish from `landing` blocks out instead of 2.6.
 export const SCOOP = { reach: 4.5, width: 1.1, wild: [1, .9, .6, .35], landing: 4 };
 export const BITE_WINDOW = 30;             // ticks to set the hook
+export const JUMPY = .45;                     // how often a run starts with a leap
 export const FIGHT = {
   reel: [.27, .13],                        // toward you while the fish rests: small fish, big fish
   run: [.10, .20],                         // away from you while it runs
@@ -115,7 +169,7 @@ export const strength = cm => clamp((cm - 22) / 43, 0, 1);                      
 export const sizeOf = (kind, cm) => SPECIES[kind].sizes.findLastIndex(s => cm >= s.from);
 export const blocksOf = (kind, cm) => SPECIES[kind].sizes[sizeOf(kind, cm)].blocks;
 /** How keen this fish is on a lure, by the order it likes them. */
-export const taste = (kind, lure, cm) => TASTE[SPECIES[kind].likes.indexOf(lure.as ?? lure.key)] ?? (kind === 'bg' || SPECIES[kind].small ? (kind === 'bg' && sizeOf(kind, cm) === SPECIES.bg.sizes.length - 1 ? SPECIES.bg.nibble : 0) : DISLIKE);
+export const taste = (kind, lure, cm) => TASTE[SPECIES[kind].likes.indexOf(lure.as ?? lure.key)] ?? (kind === 'bg' || SPECIES[kind].small ? (kind === 'bg' && sizeOf(kind, cm) === SPECIES.bg.sizes.length - 1 ? SPECIES.bg.nibble : 0) : SPECIES[kind].other ?? DISLIKE);
 export const kilos = (kind, cm) => SPECIES[kind].heavy * cm ** 3.12;
 export const weigh = f => { const kg = kilos(f.kind, f.cm); return kg < .1 ? `${Math.max(1, Math.round(kg * 1000))} กรัม` : `${kg.toFixed(2)} กก.`; };
 export const label = f => `${f.cm.toFixed(1)} ซม. · ${weigh(f)} ${f.sex ? '§d♀§r' : '§b♂§r'}`;
