@@ -1,0 +1,1 @@
+{"format_version":"1.21.100","minecraft:item":{"description":{"identifier":"bass:carp_catch_2_two","menu_category":{"category":"none"}},"components":{"minecraft:display_name":{"value":"item.bass:carp_catch_2_two"},"minecraft:icon":"bass_carp_catch","minecraft:max_stack_size":1,"minecraft:interact_button":"เมนูปลา"}}}

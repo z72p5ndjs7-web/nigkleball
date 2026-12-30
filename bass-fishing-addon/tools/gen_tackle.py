@@ -15,6 +15,9 @@ def shape(rx, top, bot, z0, power=1.):
         s, c = math.sin(phi), math.cos(phi)
         return np.array([float(rx(t))*s, (float(top(t)) if c > 0 else -float(bot(t)))*c, t + z0], float)
     return ring
+def strand(r, mid, z0):
+    """A round body of radius r(t) whose middle rises and falls along mid(t)."""
+    return lambda t, phi: np.array([float(r(t))*math.sin(phi), float(mid(t)) + float(r(t))*math.cos(phi), t + z0], float)
 def treble(P, c, size):
     """Treble hook seen side on: shank and two bends."""
     z, y = (P[...,2] - c[2]) / size, (P[...,1] - c[1]) / size
@@ -221,6 +224,47 @@ def fly():
     m.plate('lure', [0, -.45, -.25], [0,1,0], [1,0,0], 4.0, 1.5, hook, double=True, px=12)
     return m
 
+# ---------------------------------------------------------------- hooks to be baited: bare, with a lead, under a float
+def rig(kind):
+    """`drop` carries the hook and whatever is on it, straight below the float, or at the lead. `leader` is one block of line, stretched by the client."""
+    m = Model(128, 128, 9); m.bone('root', None, [0,0,0]); m.bone('heading', 'root', [0,0,0]); m.bone('lure', 'heading', [0,0,0]); m.bone('drop', 'heading', [0,0,0]); m.bone('hook', 'drop', [0,0,0]); m.bone('bread', 'hook', [0,-1.1,.7]); m.bone('worm', 'hook', [0,-1.2,.6]); m.bone('worm_a', 'worm', [0,-1.35,-.2]); m.bone('worm_b', 'worm', [0,-1.35,1.5])
+    m.bone('line', 'root', [0,0,0]); m.bone('leader', 'root', [0,0,0])
+    for bone, c, across, long in (('line', [0,0,-8], (([1,0,0],[0,1,0]), ([0,1,0],[1,0,0])), 0), ('leader', [0,-8,0], (([1,0,0],[0,1,0]), ([0,0,1],[0,1,0])), 1)):
+        for n, up in across: m.plate(bone, c, up, n, .30 if long else 16, 16 if long else .30, lambda P: rgba(solid(P.shape[:2], (228, 236, 226)), np.ones(P.shape[:2], bool)), px=.5, double=True)
+    m.atlas.begin()
+    def wire(P):                                     # eye, shank, round bend, barbed point
+        z, y = P[...,2], P[...,1]; w = .13; bend = (np.abs(np.hypot(z - .72, y + 1.35) - .72) < w) & (y < -1.33)
+        k = (np.abs(z) < w) & (y < -.2) & (y > -1.36) | bend | (np.abs(z - 1.44) < w*np.clip((y + .1)/-.5, .25, 1)) & (y > -1.36) & (y < -.42) | (np.abs(np.hypot(z, y) - .22) < .095) | (np.abs(z - 1.24 - (y + .78)*.5) < .07) & (y > -1.0) & (y < -.62)
+        return rgba(mix(solid(z.shape, (120, 126, 134)), (206, 212, 218), step(-.4, .4, np.sin(z*5 + y*3))), k)
+    m.plate('hook', [0, -.95, .7], [0,1,0], [1,0,0], 2.4, 2.6, wire, double=True, px=14)
+    blob = curve([(0,.25),(.25,.82),(.9,1.06),(1.6,.98),(2.1,.62),(2.35,.2)])
+    def crumb(P):                                    # a torn lump of bread, some of the crust left on
+        k = noise(P[...,2]*3.1 + 4, P[...,1]*3.1 + P[...,0]*2.3); holes = noise(P[...,2]*6 + 9, P[...,1]*6 + P[...,0]*5); col = mix(solid(k.shape, (250, 236, 200)), (232, 208, 156), k); col = np.where((holes > .80)[..., None], (206, 176, 120), col)
+        return rgba(mix(col, (178, 112, 48), step(-.95, -.62, P[...,1] + (k - .5)*.4)), np.ones(k.shape, bool))
+    m.tube('bread', strand(blob, lambda t: -1.35, -.45), [0, .25, .9, 1.6, 2.1, 2.35], half, crumb, mirror='bread', px=11)
+    along = lambda t: -1.35 + .42*np.sin(np.asarray(t)*1.9); r = lambda t: .30*np.clip(np.minimum(np.asarray(t, float) + .25, 6.45 - np.asarray(t, float)) / .5, .25, 1)
+    def skin(P):
+        t = P[...,2] + 2.4; c = solid(t.shape, (206, 118, 104)); c = np.where(((t*3.4) % 1 < .26)[..., None], (172, 88, 80), c); return rgba(mix(c, (228, 160, 138), (t > 1.7)*(t < 2.4)*.8), np.ones(t.shape, bool))
+    for bone, ts in (('worm_a', [0, .35, .8, 1.3, 1.75, 2.2]), ('worm', [2.2, 2.65, 3.1, 3.5, 3.9]), ('worm_b', [3.9, 4.35, 4.8, 5.3, 5.8, 6.2])): m.tube(bone, strand(r, along, -2.4), ts, half, skin, mirror=bone, px=11)
+    if kind == 'sinker':                             # an egg of lead on the line, a hand's breadth above the hook
+        e = curve([(0,.18),(.25,.62),(.9,.92),(1.6,.80),(2.2,.44),(2.45,.16)]); lead = lambda P: rgba(mix(mix(solid(P.shape[:2], (96, 100, 108)), (164, 170, 178), step(.2, .85, P[...,1])), (62, 66, 74), step(-.1, -.8, P[...,1])) * (1 + (noise(P[...,2]*4, P[...,1]*4 + P[...,0]*3) - .5)*.18)[..., None], np.ones(P.shape[:2], bool))
+        m.tube('lure', shape(e, e, lambda t: -e(t), -3.6), [0, .25, .9, 1.6, 2.2, 2.45], half, lead, mirror='lure', px=11)
+    if kind == 'float':                              # red over white, a black waist, a bright tip to watch
+        for bone in ('lure',):
+            prof = curve([(0,.16),(.35,.55),(1.1,1.02),(1.9,1.20),(2.7,1.02),(3.4,.55),(3.8,.22)]); N = 10
+            for i in range(N):
+                a0, a1 = i*2*math.pi/N, (i + 1)*2*math.pi/N; am = (a0 + a1)/2; n = np.array([math.cos(am), 0, math.sin(am)]); side = np.cross([0, 1., 0], n)
+                for y0, y1 in ((0, .35), (.35, 1.1), (1.1, 1.9), (1.9, 2.7), (2.7, 3.4), (3.4, 3.8)):
+                    r0, r1 = float(prof(y0))*math.cos(math.pi/N), float(prof(y1))*math.cos(math.pi/N); mid = n*(r0 + r1)/2 + [0, (y0 + y1)/2 - 1.75, 0]; up = unit(n*(r1 - r0) + np.array([0, y1 - y0, 0])); face = np.cross(side, up); face *= np.sign(face @ n)
+                    def paint(P, side=side, y0=y0, y1=y1):
+                        y = P[...,1] + 1.75; w = prof(np.clip(y, 0, 3.8))*math.tan(math.pi/N)*1.08; c = np.where((y > 1.95)[..., None], (222, 40, 32), solid(y.shape, (246, 246, 240))); c = np.where((np.abs(y - 1.9) < .13)[..., None], (24, 24, 26), c); c = mix(c, (255, 190, 170), (np.abs(y - 2.75) < .3)*(side[0] > .55)*.5); return rgba(c, np.abs(P @ side) < w + .05)
+                    m.plate(bone, mid, up, face, 2*max(r0, r1)*math.tan(math.pi/N)*1.2 + .1, math.hypot(r1 - r0, y1 - y0) + .06, paint, px=9)
+            stick = lambda P: rgba(np.where((P[...,1] > 3.6)[..., None], (255, 236, 60), np.where((P[...,1] > 2.9)[..., None], (30, 30, 32), solid(P.shape[:2], (232, 70, 36)))), np.abs(P[...,0] + P[...,2]) < .17)
+            for n in ([1,0,0], [0,0,1]): m.plate(bone, [0, 3.2, 0], [0,1,0], n, .5, 2.4, stick, double=True, px=12)
+            peg = lambda P: rgba(solid(P.shape[:2], (40, 40, 44)), np.abs(P[...,0] + P[...,2]) < .12)
+            for n in ([1,0,0], [0,0,1]): m.plate(bone, [0, -2.2, 0], [0,1,0], n, .4, 1.0, peg, double=True, px=12)
+    return m
+
 # ---------------------------------------------------------------- rod: grip at the origin, tip toward -Z
 TIP = 38.0
 def rod():
@@ -290,6 +334,10 @@ ANIMS = {
   'animation.bass_lure.jig': b(lure=[f'16 - {GO} * 22', f'{sin(1.8, 5)} * {GO}', 0], tail=[f'{sin(1.3, 9)}', f'{sin(2.2, 10)}', 0], tail2=[f'{sin(1.3, 14, 70)}', f'{sin(2.2, 16, 80)}', 0]),
   'animation.bass_lure.bug': b(lure={'rotation': [f'4 + {sin(.8, 4)} - {GO} * 12', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),
   'animation.bass_lure.fly': b(lure={'rotation': [f'6 + {sin(.8, 4)} - {GO} * 14', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),
+  # the bait lies still but for the worm; the float stands up in the water, leans over when pulled, and holds hook and bait `hang` blocks below
+  'animation.bass_lure.hook': b(leader={'scale': [0, 0, 0]}, drop={'rotation': [f'{GO} * -28', 0, f'{sin(.4, 6)}'], 'scale': [1.2, 1.2, 1.2]}, bread=[f'{sin(.5, 5)}', 0, f'{sin(.37, 7, 40)}'], worm_a=[f'{sin(.9, 24)}', f'{sin(.63, 30, 50)}', 0], worm_b=[f'{sin(.8, 26, 120)}', f'{sin(.71, 32, 10)}', 0]),
+  'animation.bass_lure.sinker': b(leader={'scale': [0, 0, 0]}, lure={'position': [0, .9, 0]}, drop={'rotation': [0, 0, f'{sin(.3, 4)}'], 'position': [0, 1.9, 0], 'scale': [1.2, 1.2, 1.2]}, bread=[0, 0, f'{sin(.37, 4, 40)}'], worm_a=[f'{sin(.9, 14)}', f'{sin(.63, 30, 50)}', 0], worm_b=[f'{sin(.8, 14, 120)}', f'{sin(.71, 32, 10)}', 0]),
+  'animation.bass_lure.float': b(leader={'scale': [1, 'variable.hang', 1]}, lure={'rotation': [f'{sin(.31, 4)} - {GO} * 42', 0, f'{sin(.43, 5, 30)}'], 'position': [0, f'.6 + {sin(.55, .35)}', 0], 'scale': [1.25, 1.25, 1.25]}, drop={'rotation': [0, f'{sin(.11, 60)}', f'{sin(.4, 7)}'], 'position': [0, 'variable.hang * -26.667', 0], 'scale': [1.2, 1.2, 1.2]}, bread=[f'{sin(.5, 5)}', 0, 0], worm_a=[f'{sin(.9, 24)}', f'{sin(.63, 30, 50)}', 0], worm_b=[f'{sin(.8, 26, 120)}', f'{sin(.71, 32, 10)}', 0]),
   'animation.bass_rod.hold_first_person': b(rod={'rotation': ROD_FP[0], 'position': ROD_FP[1]}),
   'animation.bass_rod.hold_third_person': b(rod={'rotation': ROD_TP[0], 'position': ROD_TP[1]}),
   'animation.bass_net.hold_first_person': b(net_hold={'rotation': NET_FP[0], 'position': NET_FP[1]}),
@@ -299,7 +347,7 @@ ANIMS = {
 }
 if __name__ == '__main__':
     geos = []
-    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', shad), ('spoon', spoon), ('fly', fly), ('deep', lambda: minnow(True)), ('jig', jig), ('bug', bug)):
+    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', shad), ('spoon', spoon), ('fly', fly), ('deep', lambda: minnow(True)), ('jig', jig), ('bug', bug), *((k, lambda k=k: rig(k)) for k in ('hook', 'sinker', 'float'))):
         m = f(); img, used = m.atlas.pack(); write_png(f'textures/entity/bass_lure_{nm}.png', img)
         geos.append(m.geometry(f'geometry.bass_lure_{nm}', bounds=(70, 40, [0, 0, 0]))); print(nm, 'pieces', m.pieces(), 'rows', used, '/', m.tex[1])
     write_geo('models/entity/bass_lures.geo.json', *geos)

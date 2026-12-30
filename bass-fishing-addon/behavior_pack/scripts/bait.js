@@ -1,7 +1,7 @@
 // Schools of small fish, one kind to a school, the big fish that hunt them, and the groups of bluegill they run off.
 import { world, system } from '@minecraft/server';
 import { BAIT, BLUEGILL, CHASE, COLD, SPECIES, clamp, lerp, sizeOf } from './config.js';
-import { add, alive, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, sound, steer, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
+import { add, alive, column, dist, flat, isWater, len, now, quietly, setVelocity, sound, splash, steer, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
 import { RUN, STALK, STRIKE, cmOf, dress, flee, greet, isBusy, isHooked, isLed, kindOf, lengthOf, letGo, mouthOf, near, setState, takeOver, wildFish } from './fish.js';
 import { appeal, coverNear } from './roam.js';
 
@@ -71,6 +71,7 @@ function startle(s, from, t, reach) {
     if (!alive(m.e) || t < m.flee || isBusy(m.e)) continue; const d = sub(add(m.e.location, { x: 0, y: .1, z: 0 }), from), n = len(d); if (n > reach) continue;
     const a = Math.atan2(d.z, d.x) + (Math.random() - .5) * 1.5; m.flee = t + 9 + Math.floor(8 * Math.random()); m.away = { x: Math.cos(a) * BAIT.dash, y: (Math.random() - .45) * .1, z: Math.sin(a) * BAIT.dash };
   }
+  let shown = 0; for (const m of s.fish.values()) if (shown < 5 && alive(m.e) && t < m.flee) { const p = m.e.location, top = surfaceY(s.dim, p); if (top - p.y < .9) { splash(s.dim, { ...p, y: top }, .16, shown++ ? 0 : .3); } }       // a school that scatters at the top patters like rain
   s.scare = Math.max(s.scare, t + 60);
 }
 function swim(s, m, t) {
@@ -115,7 +116,7 @@ function chase(s, j, t) {
     if (age === 3) startle(s, m, t, 4); if (j.lucky) { j.prey.flee = 0; if (dist(j.prey.e.location, m) < 1.5) setVelocity(j.prey.e, { x: 0, y: 0, z: 0 }); }
     const to = sub(add(j.prey.e.location, { x: 0, y: .08, z: 0 }), m), d = len(to); j.v = Math.min(.42, j.v + .09); steer(f, unit(to, Math.min(j.v, d + .05)), to, 30); if (d < 1.2) setState(f, STRIKE);
     if (d < .38) {
-      const top = surfaceY(s.dim, m); if (top - m.y < 1.6) { puff(s.dim, 'bass:splash', { ...m, y: top }); sound(s.dim, 'random.splash', m, .7, .8); }
+      const top = surfaceY(s.dim, m); if (top - m.y < 1.6) splash(s.dim, { ...m, y: top }, .4 + lengthOf(f) * .8, .8);
       if (j.lucky) { drop(j.prey.e.id); j.prey.e.remove(); sound(s.dim, 'random.eat', m, .5, .8); s.eaten = (s.eaten ?? 0) + 1; } startle(s, m, t, 3); j.mode = 'done'; j.at = t; return;
     }
     if (age > 28) { j.mode = 'done'; j.at = t; } return;
@@ -132,7 +133,7 @@ function pursue(j, t) {
   if (j.mode === 'charge') {
     if (age === 2 && !isBusy(prey)) for (const o of near(f.dimension, prey.location, 2.5)) if (kindOf(o) === 'bg' && !isBusy(o)) flee(o, f.location, 60);                                    // the whole group bolts
     j.v = Math.min(j.lucky ? .40 : .24, (j.v ?? 0) + .07); steer(f, unit(to, Math.min(j.v, d + .05)), to, 28);
-    if (d < .4 && !isHooked(prey)) { setState(f, STRIKE); if (j.lucky) { const top = surfaceY(f.dimension, m); if (top - m.y < 1.6) { puff(f.dimension, 'bass:splash', { ...m, y: top }); sound(f.dimension, 'random.splash', m, .7, .8); } sound(f.dimension, 'random.eat', m, .5, .8); letGo(prey); prey.remove(); } j.mode = 'done'; j.at = t; }
+    if (d < .4 && !isHooked(prey)) { setState(f, STRIKE); if (j.lucky) { const top = surfaceY(f.dimension, m); if (top - m.y < 1.6) splash(f.dimension, { ...m, y: top }, .4 + lengthOf(f) * .8, .8); sound(f.dimension, 'random.eat', m, .5, .8); letGo(prey); prey.remove(); } j.mode = 'done'; j.at = t; }
     else if (age > 30) { j.mode = 'done'; j.at = t; } return;
   }
   setState(f, 0); if (age > 10) stop();

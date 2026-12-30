@@ -97,11 +97,17 @@ def build(name, K):
         col = mix(solid(t.shape, np.array(K['fin'])*.94), K['tip'], step(.1, .9, s)); col = mix(col, K['ray'], step(.4, 1, np.abs((k % 1) - .5)*2)*.60)
         if not SHINER: col = mix(col, (34, 40, 48), (1 - step(.5, 1.7, np.hypot((t - 39.6)*.8, y - .1)))*.9)
         return rgba(mix(col, np.array(K['ray'])*.8, step(.80, 1, s)*.35), inside(t, y, CAUDAL))
+    def grown(paint, edge):                              # the skin runs out over the root of a fin instead of stopping at a line
+        def f(P):
+            img = paint(P); t, y = ty(P); q = P.copy(); q[...,2] = np.minimum(t, 43) + Z0; d = edge(t, y) + (noise(t*2.6, y*2.6) - .5)*.5; img[...,:3] = mix(img[...,:3], skin(q)[...,:3], 1 - step(-.9, .7, d)); return img
+        return f
+    mid39, half39 = (float(top(39)) + float(bot(39)))/2, (float(top(39)) - float(bot(39)))/2
+    tail_edge = lambda t, y: t - (41 + 2*np.clip(1 - ((y - mid39)/half39)**2, 0, 1) - 3.5*step(half39 - .5, half39 + .1, np.abs(y - mid39)))
     owner = lambda t: [s for s, a, b in zip(SEG, JOINTS, JOINTS[1:]) if a <= t < b][0]
     for nm, poly, root in (('dorsal', K['dorsal'], top), ('anal', K['anal'], bot)):
         xs, ys = zip(*poly); a, b = min(xs), max(xs); mid = (a + b)/2; r = float(root(mid)); M.bone(nm, owner(mid), at(mid, r))
-        M.upright(nm, a, b, min(ys), max(ys), fin(poly, root), Z0, Y0)
-    M.upright('tail', 38.2, 48.2, -7.8, 8.2, caudal, Z0, Y0)
+        M.upright(nm, a, b, min(ys), max(ys), grown(fin(poly, root), lambda t, y, root=root: np.abs(y - .1) - np.abs(root(t)) - .1), Z0, Y0)
+    M.upright('tail', 38.2, 48.2, -7.8, 8.2, grown(caudal, tail_edge), Z0, Y0)
     def paired(nm, root, d, w, length, width):
         d = unit(np.array(d, float)); w = np.array(w, float); w = unit(w - d*(w@d)); M.bone(nm + '_r', 'body', root); M.bone(nm + '_l', 'body', root*MIRROR)
         def f(P):

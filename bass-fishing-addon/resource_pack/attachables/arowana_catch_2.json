@@ -1,0 +1,5 @@
+{"format_version":"1.20.30","minecraft:attachable":{"description":{"identifier":"bass:arowana_catch_2","materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},"textures":{"default":"textures/entity/asian_arowana","enchanted":"textures/misc/enchanted_item_glint"},"geometry":{"default":"geometry.asian_arowana_held"},"animations":{"hold_first_person":
+"animation.asian_arowana.hold_first_person","hold_third_person":
+"animation.asian_arowana.hold_third_person","held":
+"animation.asian_arowana.held"},"scripts":{"pre_animation":["variable.length = 10.24;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
+"controller.render.bass"]}}}

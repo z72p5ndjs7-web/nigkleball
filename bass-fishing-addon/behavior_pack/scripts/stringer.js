@@ -2,7 +2,7 @@
 import { world, system, ItemStack } from '@minecraft/server';
 import { ActionFormData } from '@minecraft/server-ui';
 import { NET, PER_SLOT, SCOOP, SPECIES, TWO_HANDS, blocksOf, heldId, label, readId, sizeOf, weigh } from './config.js';
-import { actionBar, add, aim, alive, blockAt, isWater, now, puff, quietly, sound, sub, waterAhead } from './util.js';
+import { actionBar, add, aim, alive, blockAt, isWater, now, quietly, sound, splash, sub, waterAhead } from './util.js';
 import { flee, forgetFish, isBusy, isFish, isHooked, near, readFish, smallNear, spawnFish } from './fish.js';
 
 const bagOf = p => p.getComponent('minecraft:inventory')?.container;
@@ -38,6 +38,15 @@ export function unstow(player) {
   for (const i of [player.selectedSlotIndex, ...Array(bag.size).keys()]) { const [f, ...rest] = readSlot(bag.getItem(i)); if (f) { bag.setItem(i, itemFor(rest)); return f; } }
   return undefined;
 }
+/** How many fish of this kind and size hang on the player's stringers, and one of them. */
+export function strung(player, kind, size) {
+  const bag = bagOf(player); let n = 0, one; for (let i = 0; bag && i < bag.size; i++) for (const f of readSlot(bag.getItem(i))) if (f.kind === kind && sizeOf(kind, f.cm) === size) { n++; one ??= f; } return { n, one };
+}
+/** Takes such a fish off the stringer for good. */
+export function unhang(player, kind, size) {
+  const bag = bagOf(player); for (let i = 0; bag && i < bag.size; i++) { const fish = readSlot(bag.getItem(i)), k = fish.findIndex(f => f.kind === kind && sizeOf(kind, f.cm) === size); if (k >= 0) { fish.splice(k, 1); bag.setItem(i, itemFor(fish)); return true; } }
+  return false;
+}
 export function showCatch(player, fish) {
   const kind = SPECIES[fish.kind], best = Number(player.getDynamicProperty(kind.best) ?? 0), record = fish.cm > best;
   if (record) player.setDynamicProperty(kind.best, fish.cm);
@@ -62,7 +71,7 @@ export function release(player, count) {
     n++; if (wet) flee(e, player.location, 1200);
   }
   if (!n) return; bag.setItem(slot, itemFor(fish.slice(n))); picked.set(player.id, now());
-  if (wet) { sound(player.dimension, 'random.splash', p, .7, 1.1); puff(player.dimension, 'bass:splash', add(p, { x: 0, y: .6, z: 0 })); } else sound(player.dimension, 'mob.fish.flop', p, 1);
+  if (wet) splash(player.dimension, add(p, { x: 0, y: .6, z: 0 }), .3 + .6 * blocksOf(out[0].kind, out[0].cm), .7); else sound(player.dimension, 'mob.fish.flop', p, 1);
   actionBar(player, n > 1 ? `§aปล่อยปลา${wet ? 'คืนน้ำ' : 'ลงบนพื้น'} ${n} ตัว` : `§aปล่อยปลา ${size} ${wet ? 'คืนน้ำแล้ว' : 'ลงบนพื้นแล้ว'}`);
 }
 
@@ -104,7 +113,7 @@ export function scoop(player, struck) {
   const dim = player.dimension, seen = struck ? [{ f: struck }] : [...near(dim, player.getHeadLocation(), SCOOP.reach + 1), ...smallNear(dim, player.getHeadLocation(), SCOOP.reach + 1)]
     .map(f => ({ f, ...offAim(player, f) })).filter(o => o.along > 0 && o.along < SCOOP.reach && o.side < SCOOP.width).sort((a, b) => a.side - b.side);
   const f = seen.find(o => !isHooked(o.f))?.f, spot = f?.location ?? aim(player)?.p;
-  sound(dim, f && !f.isInWater ? 'random.pop' : 'random.splash', spot ?? player.location, .7, 1.2); if (spot && isWater(dim, spot)) puff(dim, 'bass:splash', add(spot, { x: 0, y: .3, z: 0 }));
+  sound(dim, f && !f.isInWater ? 'random.pop' : 'random.splash', spot ?? player.location, .7, 1.2); if (spot && isWater(dim, spot)) splash(dim, add(spot, { x: 0, y: .3, z: 0 }), .45);
   if (!f) return actionBar(player, '§7ไม่มีปลาในกระชอน เล็งให้ตรงตัวปลาแล้วตักใหม่');
   if (f.isInWater && !f.getDynamicProperty('bass:kept') && Math.random() > holds(f)) { flee(f, player.location, 400); return actionBar(player, '§eปลาดิ้นหลุดจากกระชอน'); }
   collect(player, f, 'ตัก');

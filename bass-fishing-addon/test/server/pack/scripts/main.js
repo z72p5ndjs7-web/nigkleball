@@ -5,7 +5,7 @@ import { SUITE } from './suite.js';
 
 const LASTS = 34;                             // seconds a fish lives on land
 const say = (...a) => console.warn('[T]', ...a), wait = t => new Promise(r => system.runTimeout(r, t));
-const FISH = 'bass:largemouth', SB = 'bass:smallmouth', RT = 'bass:trout', BG = 'bass:bluegill', BT = 'bass:brown_trout', PB = 'bass:peacock', GD = 'bass:dorado', GM = 'bass:mahseer', ANY = { families: ['bass_fish'] }, LURE = 'bass:lure', Y = 120;
+const FISH = 'bass:largemouth', SB = 'bass:smallmouth', RT = 'bass:trout', BG = 'bass:bluegill', BT = 'bass:brown_trout', PB = 'bass:peacock', GD = 'bass:dorado', GM = 'bass:mahseer', AR = 'bass:arowana', BM = 'bass:barramundi', CP = 'bass:carp', ANY = { families: ['bass_fish'] }, LURE = 'bass:lure', Y = 120;
 const results = {}; const pass = (k, ok, note = '') => { results[k] = ok; say(ok ? 'PASS' : 'FAIL', k, note); };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 let dim;
@@ -27,7 +27,7 @@ async function angler(name, p, items) {
 }
 const lureOf = p => dim.getEntities({ type: LURE }).find(l => Math.abs(l.location.z - p.z) < 6);
 const fishIn = p => [...dim.getEntities(ANY), ...(p.small ? dim.getEntities({ families: ['bass_bait'] }) : [])].filter(f => Math.abs(f.location.z - p.z) < 6);
-const catches = s => { const c = s.getComponent('minecraft:inventory').container, out = []; for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (/^bass:(smallmouth_|trout_|brown_|peacock_|dorado_|mahseer_|bluegill_|shiner_|minnow_)?catch_/.test(it?.typeId)) out.push({ slot: i, id: it.typeId, n: it.getLore().length, name: it.nameTag, item: it }); } return out; };
+const catches = s => { const c = s.getComponent('minecraft:inventory').container, out = []; for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (/^bass:(smallmouth_|trout_|brown_|peacock_|dorado_|mahseer_|arowana_|barramundi_|carp_|bluegill_|shiner_|minnow_)?catch_/.test(it?.typeId)) out.push({ slot: i, id: it.typeId, n: it.getLore().length, name: it.nameTag, item: it }); } return out; };
 async function cast(s, hold = 18) { s.useItemInSlot(0); await wait(hold); s.stopUsingItem(); await wait(4); }
 
 // ------------------------------------------------------------------ the bass boat, on a lake 60 by 40 and 5 deep
@@ -362,8 +362,8 @@ async function run() {
       pass('a fish that jumps ashore is landed', r.landed && r.fight < 80, `fight ${r.fight} ticks`);
     },
   };
-  if (SUITE.startsWith('fresh')) { cmd(`tickingarea add 0 ${Y} 116 47 ${Y} 255 fresh true`); for (let i = 0; i < 60; i++) { try { if ([0, 24, 47].every(x => [116, 150, 200, 255].every(z => !!dim.getBlock({ x, y: Y, z })))) break; } catch { } await wait(10); } for (const f of dim.getEntities(ANY)) if (f.location.z > 112) f.remove(); }
-  if (/^(habits|wood|gill|taste|fresh)/.test(SUITE)) { const s = spawnSimulatedPlayer({ dimension: dim, x: 38, y: Y + 12, z: 50 }, 'Onlooker', GameMode.Spectator); await wait(10); s.fly(); }          // fish only stir where there are players
+  if (/^(fresh|newcomers)/.test(SUITE)) { cmd(`tickingarea add 0 ${Y} 116 47 ${Y} 255 fresh true`); for (let i = 0; i < 60; i++) { try { if ([0, 24, 47].every(x => [116, 150, 200, 255].every(z => !!dim.getBlock({ x, y: Y, z })))) break; } catch { } await wait(10); } for (const f of dim.getEntities(ANY)) if (f.location.z > 112) f.remove(); }
+  if (/^(habits|wood|gill|taste|fresh|newcomers)/.test(SUITE)) { const s = spawnSimulatedPlayer({ dimension: dim, x: 38, y: Y + 12, z: 50 }, 'Onlooker', GameMode.Spectator); await wait(10); s.fly(); }          // fish only stir where there are players
   const near = (f, x, z) => Math.hypot(f.location.x - x, f.location.z - z), avg = a => a.reduce((n, x) => n + x, 0) / a.length;
   /** Watches fish for a while: how much of the time each hangs still, and whatever else `look` reports. */
   async function watch(fish, ticks, look) {
@@ -454,13 +454,47 @@ async function run() {
   const hook = (i, name, lure, style, type, cm, item, more) => async () => { const p = P[i]; for (const x of [12, 15, 18, 21]) stock(p, x, cm, type); const s = await angler(name, p, ['bass:rod', 'bass:lure_' + lure]); let leaps = 0, up = false; const id = system.runInterval(() => { const on = fishIn(p).some(f => f.getProperty('bass:state') === 5); if (on && !up) leaps++; up = on; });
     const r = await fishFor(s, p, style, 1500, name); system.clearRun(id); pass(`${name} takes a ${lure}`, r.landed && catches(s)[0]?.id === item, `bite ${r.bite} fight ${r.fight} ticks, leapt ${leaps} times, ${catches(s)[0]?.id} "${catches(s)[0]?.name}"`); if (!r.landed) say(name, 'trace', r.line.join(' ')); if (more) more(leaps, r); };
   const hooks = {
-    pb: hook(0, 'peacock', 'popper', POP, PB, 44, 'bass:peacock_catch_2'), gd: hook(1, "dorado", "spoon", t => t % 50 < 32, GD, 72, "bass:dorado_catch_3_two", n => pass('a dorado leaps a lot', n >= 3, `${n} times`)), gm: hook(2, 'mahseer', 'spoon', t => t % 50 < 32, GM, 85, 'bass:mahseer_catch_4'),
+    pb: hook(0, 'peacock', 'popper', POP, PB, 44, 'bass:peacock_catch_2'), gd: hook(1, "dorado", "spoon", t => t % 50 < 32, GD, 72, "bass:dorado_catch_3_two", n => pass('a dorado leaps a lot', n >= 3, `${n} times`)), gm: hook(2, 'mahseer', 'spoon', t => t % 50 < 32, GM, 85, 'bass:mahseer_catch_4_two'),
     bt: hook(3, 'brown trout', 'minnow', TWITCH, BT, 34, 'bass:brown_catch_2'), jig: hook(4, 'jigged peacock', 'grub', HOP, PB, 44, 'bass:peacock_catch_2'),
     async eggs() {
       const p = P[5], want = [['brown_egg_1', BT, 15, 22], ['brown_egg_3', BT, 48, 68], ['peacock_egg_2', PB, 36, 50], ['peacock_egg_3', PB, 58, 78], ['dorado_egg_1', GD, 22, 32], ['dorado_egg_3', GD, 65, 90], ['mahseer_egg_2', GM, 38, 52], ['mahseer_egg_4', GM, 80, 98]], s = await angler('Eggs', p, want.map(w => 'bass:' + w[0])), got = []; s.lookAtLocation({ x: 10, y: Y + 4.5, z: p.z }); await wait(8);
       for (let i = 0; i < want.length; i++) { const had = new Set(fishIn(p).map(f => f.id)); s.selectedSlotIndex = i; await wait(3); s.useItemInSlot(i); await wait(2); s.stopUsingItem(); await wait(6); got.push(...fishIn(p).filter(f => !had.has(f.id)).map(f => [f.typeId, f.getProperty('bass:cm')])); }
       pass('eggs of the new fish', got.length === want.length && got.every(([t, cm], i) => t === want[i][1] && cm >= want[i][2] - .1 && cm <= want[i][3] + .1), got.map(g => `${g[0].slice(5)} ${g[1].toFixed(0)}`).join(', '));
     },
+  };
+  // hooks baited with bread, worms and small fish
+  const bagged = (s, id) => { const c = s.getComponent('minecraft:inventory').container; let n = 0; for (let i = 0; i < c.size; i++) if (c.getItem(i)?.typeId === id) n += c.getItem(i).amount; return n; }, still = () => false;
+  const baited = (s, key, deep = 3) => s.runCommand(`scriptevent bass:bait ${key} ${deep}`), hooked = p => dim.getEntities({ families: ['bass_hooked'] }).filter(e => Math.abs(e.location.z - p.z) < 6);
+  const rigTest = (i, name, rig, food, key, type, cm, want) => async () => {
+    const p = P[i]; for (const x of [12, 15, 18, 21]) stock(p, x, cm, type); const s = await angler(name, p, ['bass:rod', 'bass:lure_' + rig, food]); baited(s, key); const had = bagged(s, food), seen = []; const id = system.runInterval(() => { const l = lureOf(p); if (l) seen.push([l.location.y - Y, l.getProperty('bass:hang')]); }, 20);
+    const r = await fishFor(s, p, still, 1700, name); system.clearRun(id); pass(`${name}: ${key} on a ${rig}`, r.landed && catches(s)[0]?.id === want, `bite ${r.bite} fight ${r.fight} casts ${r.casts}, ${catches(s)[0]?.id}, ${food} ${had} to ${bagged(s, food)}, y/hang ${seen.slice(2, 9).map(q => q.map(v => v.toFixed(1)).join('/')).join(' ')}`); if (!r.landed) say(name, 'trace', r.line.join(' '));
+    await wait(10); pass(`${name}: the bait is used up`, bagged(s, food) === had - 1 && !hooked(p).length, `${had} to ${bagged(s, food)}`);
+  };
+  const rigs = {
+    a: rigTest(0, 'float carp', 'float', 'minecraft:bread', 'bread', CP, 44, 'bass:carp_catch_2'), b: rigTest(1, 'lead carp', 'sinker', 'bass:worm', 'worm', CP, 44, 'bass:carp_catch_2'), c: rigTest(2, 'worm trout', 'hook', 'bass:worm', 'worm', RT, 34, 'bass:trout_catch_2'),
+    // a big bluegill on the hook: only the big bass can take it
+    async big() {
+      const p = P[3], small = [11, 13, 15, 17, 19].map(x => stock(p, x, 26)), large = [16, 21].map(x => stock(p, x, 62)); const s = await angler('Big bait', p, ['bass:rod', 'bass:lure_hook']); s.setGameMode(GameMode.Creative); await wait(3); baited(s, 'bg2'); let gap = 0, seen = 0; const id = system.runInterval(() => { const h = hooked(p)[0], l = lureOf(p); if (h && l && l.isInWater) { seen++; gap = Math.max(gap, dist(h.location, l.location)); } }, 5);
+      const r = await fishFor(s, p, still, 1700, 'bluegill bait'); system.clearRun(id); const c = catches(s)[0]; pass('a bluegill on the hook brings only big bass', r.landed && c?.id === 'bass:largemouth_catch_4_two' || r.landed && /_two$/.test(c?.id), `bite ${r.bite} fight ${r.fight}, ${c?.id} "${c?.name}"`); pass('the bait fish stays on the hook', seen > 5 && gap < 1.4, `seen ${seen}, at most ${gap.toFixed(2)} away`); await wait(10); pass('no bait fish is left behind', !hooked(p).length);
+    },
+    // a minnow caught with the net, then used as bait from the stringer
+    async live() {
+      const p = { ...P[4], small: true }, s = await angler('Live bait', p, ['bass:net']); for (let n = 0; n < 25 && !catches(s).length; n++) { let f = fishIn(p)[0] ?? dim.spawnEntity('bass:minnow', { x: 7.5, y: Y + 4.3, z: p.z }); f.triggerEvent('bass:keep'); if (n % 4 === 0) f.teleport({ x: 7.5, y: Y + 4.3, z: p.z }); await wait(1); s.lookAtLocation(f.location); await wait(3); s.useItemInSlot(0); await wait(3); s.stopUsingItem(); await wait(9); }
+      const got = catches(s)[0]?.id; for (const f of fishIn(p)) f.remove(); const c = s.getComponent('minecraft:inventory').container; c.setItem(0, new ItemStack('bass:rod')); c.setItem(8, new ItemStack('bass:lure_float', 1)); s.selectedSlotIndex = 0; s.lookAtLocation({ x: 24, y: Y + 5, z: p.z }); for (const x of [12, 15, 18, 21]) stock(p, x, 44, BM); await wait(10); baited(s, 'minnow', 1);
+      const r = await fishFor(s, P[4], still, 900, 'live minnow'), all = catches(s); pass('a netted minnow catches a barramundi', got === 'bass:minnow_catch_1' && r.bite && all.length === 1 && all[0].id === 'bass:barramundi_catch_2', `bite ${r.bite} fight ${r.fight}, ${all.map(x => x.id).join()}`);
+    },
+    // nothing to put on: no cast; earth gives worms
+    async bare() {
+      const p = P[5], s = await angler('Bare', p, ['bass:rod', 'bass:lure_sinker']); await cast(s); await wait(10); pass('an empty hook is not cast', !lureOf(p)); const eggs = [['arowana_egg_1', AR, 23, 32], ['arowana_egg_3', AR, 54, 70], ['barramundi_egg_2', BM, 36, 52], ['barramundi_egg_3', BM, 66, 90], ['carp_egg_1', CP, 20, 35], ['carp_egg_3', CP, 61, 85]], c = s.getComponent('minecraft:inventory').container, got = []; eggs.forEach((e, i) => c.setItem(i, new ItemStack('bass:' + e[0], 2))); s.lookAtLocation({ x: 10, y: Y + 4.5, z: p.z }); await wait(8);
+      for (let i = 0; i < eggs.length; i++) { const was = new Set(fishIn(p).map(f => f.id)); s.selectedSlotIndex = i; await wait(3); s.useItemInSlot(i); await wait(2); s.stopUsingItem(); await wait(6); got.push(...fishIn(p).filter(f => !was.has(f.id)).map(f => [f.typeId, f.getProperty('bass:cm')])); } pass('eggs of the three', got.length === eggs.length && got.every((g, i) => g[0] === eggs[i][1]), got.map(g => `${g[0].slice(5)} ${g[1].toFixed(0)}`).join(', '));
+      let dug = 0; for (let i = 0; i < 60; i++) { cmd(`setblock 3 ${Y + 6} ${Math.floor(p.z)} dirt`); await wait(1); s.selectedSlotIndex = 8; s.breakBlock({ x: 3, y: Y + 6, z: Math.floor(p.z) }); for (let k = 0; k < 30; k++) { await wait(1); if (dim.getBlock({ x: 3, y: Y + 6, z: Math.floor(p.z) })?.isAir) { dug++; break; } } } await wait(20); const loose = dim.getEntities({ type: 'minecraft:item' }).filter(e => e.getComponent('minecraft:item').itemStack.typeId === 'bass:worm').length; pass('digging turns up worms', bagged(s, 'bass:worm') + loose > 0, `${bagged(s, 'bass:worm')} worms from ${dug} blocks`);
+    },
+  };
+  const newcomers = {
+    // carp nose along the bottom; arowana never rest and keep near the top; barramundi hang by the roots
+    async carp() { const p = await pool(120, 16, 5), fish = [0, 1, 2, 3].map(i => drop(CP, 12 + i, Y - 2, p.z + i, 50)); await wait(300); let feed = 0, n = 0, low = 0; for (let i = 0; i < 120; i++) { await wait(10); for (const f of fish) { n++; if (f.getProperty('bass:state') === 7) { feed++; if (f.location.y < Y - 3) low++; } } } pass('carp feed on the bottom', feed / n > .1 && feed / n < .8 && low / feed > .85, `${pct(feed / n)} of the time, ${pct(low / feed)} of it near the floor at ${Y - 4}, y ${fish.map(f => (f.location.y - Y).toFixed(1)).join(' ')}`); for (const f of fish) f.remove(); },
+    async arowana() { const p = await pool(145, 18, 5), fish = [0, 1, 2].map(i => drop(AR, 12 + i * 3, Y - 1, p.z + i, 55)); await wait(150); const log = await speeds(fish, 600), all = log.flat(), slow = part(all, q => q.v < .012), top = avg(fish.map(f => Y + .9 - f.location.y)); pass('arowana never stop swimming', slow < .03, `${pct(slow)} of ticks slow, mean ${avg(all.map(q => q.v * 20)).toFixed(2)} blocks/s`); pass('and stay near the top', top < 2.6, top.toFixed(1)); for (const f of fish) f.remove(); },
+    async barramundi() { const p = await pool(170, 16, 4), z = Math.floor(p.z); for (const [x, k] of [[32, -2], [34, 1], [36, -1], [33, 3], [37, 2]]) cmd(`fill ${x} ${Y - 3} ${z + k} ${x} ${Y + 1} ${z + k} mangrove_roots`); const fish = [0, 1, 2, 3].map(i => drop(BM, 20 + i, Y - 2, p.z + i % 3, 44)); await wait(500); const w = await watch(fish, 600, f => ({ x: f.location.x })); pass('barramundi live among mangrove roots', part(w.all, r => r.x > 28.5 && r.x < 41) > .7, pct(part(w.all, r => r.x > 28.5 && r.x < 41))); for (const f of fish) f.remove(); },
   };
   const kinds = {
     async trout() {
@@ -470,7 +504,7 @@ async function run() {
       const q = await fishFor(s, p, TWITCH, 1300, 'second kind'); const all = catches(s); pass('each kind has a slot of its own', q.landed && all.length === 2 && all.every(x => x.n === 1), all.map(x => `${x.id} x${x.n} in ${x.slot}`).join(', '));
     },
     async spoon() { const p = P[1]; for (const x of [12, 15, 18, 21]) stock(p, x, 50, RT); const s = await angler('Spoon', p, ['bass:rod', 'bass:lure_spoon']); const r = await fishFor(s, p, t => t % 50 < 32, 1300, 'spoon'); pass('a spoon lands a big trout', r.landed, `bite ${r.bite} fight ${r.fight} ticks, ${catches(s)[0]?.id}`); if (!r.landed) say('spoon trace', r.line.join(' ')); },
-    async smallmouth() { const p = P[2]; for (const x of [12, 15, 18, 21]) stock(p, x, 46, SB); const s = await angler('Grub', p, ['bass:rod', 'bass:lure_grub']); const r = await fishFor(s, p, HOP, 1300, 'grub'); pass('a grub lands a big smallmouth', r.landed && catches(s)[0]?.id === 'bass:smallmouth_catch_3', `bite ${r.bite} fight ${r.fight} ticks, ${catches(s)[0]?.id}`); if (!r.landed) say('grub trace', r.line.join(' ')); },
+    async smallmouth() { const p = P[2]; for (const x of [12, 15, 18, 21]) stock(p, x, 46, SB); const s = await angler('Grub', p, ['bass:rod', 'bass:lure_grub']); const r = await fishFor(s, p, HOP, 1300, 'grub'); pass('a grub lands a big smallmouth', r.landed && catches(s)[0]?.id === 'bass:smallmouth_catch_3_two', `bite ${r.bite} fight ${r.fight} ticks, ${catches(s)[0]?.id}`); if (!r.landed) say('grub trace', r.line.join(' ')); },
     // a lure that is not on the list: hardly ever a bite
     async dislike() { const p = P[3]; for (const x of [12, 15, 18, 21]) stock(p, x, 34, RT); const s = await angler('Wrong', p, ['bass:rod', 'bass:lure_popper']); const r = await fishFor(s, p, POP, 700, 'wrong lure'); say('note: trout on a popper for 35 s:', r.bite ? `bite after ${r.bite}` : 'no bite'); },
     async eggs() {
@@ -484,7 +518,7 @@ async function run() {
       pass('trout can be bred', fry.filter(f => f.typeId === RT).length >= 2, `${fry.map(f => f.typeId.slice(5)).join(', ')} after ${system.currentTick - t0} ticks`);
     },
   };
-  await Promise.all(Object.entries({ fishing: tests, keeping: more, land, habits, kinds, fresh, hooks, schools, wood, gill, small, taste }[SUITE.split('/')[0]]).filter(([k]) => !SUITE.includes('/') || SUITE.endsWith('/' + k)).map(([k, f]) => f().catch(e => pass(k, false, e + ' ' + e.stack))));
+  await Promise.all(Object.entries({ fishing: tests, keeping: more, land, habits, kinds, fresh, hooks, rigs, newcomers, schools, wood, gill, small, taste }[SUITE.split('/')[0]]).filter(([k]) => !SUITE.includes('/') || SUITE.endsWith('/' + k)).map(([k, f]) => f().catch(e => pass(k, false, e + ' ' + e.stack))));
   say('DONE', JSON.stringify(Object.fromEntries(Object.entries(results).filter(([, v]) => typeof v === 'boolean'))));
 }
 /** Waits in real places, warm and cold, for fish to turn up. run.py finds the places with /locate. */

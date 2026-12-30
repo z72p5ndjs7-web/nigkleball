@@ -1,6 +1,6 @@
 // Fish that the game's own spawn rules cannot place: groups of peacock bass, dorado and mahseer in the right country, and trout under cliffs.
 import { world, system, ScriptEventSource, BlockVolume } from '@minecraft/server';
-import { SPECIES, STOCK, HABIT, clamp, lerp, sizeOf } from './config.js';
+import { COLD, SPECIES, STOCK, HABIT, clamp, lerp, sizeOf } from './config.js';
 import { add, column, dist, isWater, quietly, surfaceY } from './util.js';
 import { dress, kindOf, near, wildFish } from './fish.js';
 
@@ -24,15 +24,15 @@ const underCliff = (dim, c) => stones(dim, c, -2, 0, 18) && stones(dim, c, 3, 6,
 
 // A map can say which fish belong in a stretch of its water, whatever the country: [[x0, z0, x1, z1, ['pb', ...]], ...]. The lake map does, once, when it is built.
 const KEY = 'bass:waters'; let waters;
-const belongs = (c, kind) => { waters ??= quietly(() => JSON.parse(String(world.getDynamicProperty(KEY) ?? '[]'))) ?? []; return waters.some(([x0, z0, x1, z1, kinds]) => c.x >= x0 && c.x <= x1 && c.z >= z0 && c.z <= z1 && kinds.includes(kind)); };
+const belongs = (c, S) => { waters ??= quietly(() => JSON.parse(String(world.getDynamicProperty(KEY) ?? '[]'))) ?? []; return waters.some(([x0, z0, x1, z1, kinds]) => c.x >= x0 && c.x <= x1 && c.z >= z0 && c.z <= z1 && kinds.some(k => k === S.kind || S.also?.includes(k))); };
 system.afterEvents.scriptEventReceive.subscribe(({ id, message, sourceType }) => { if (id === KEY && sourceType === ScriptEventSource.Server) { world.setDynamicProperty(KEY, message); waters = undefined; } }, { namespaces: ['bass'] });
 
 function settle(dim, p, S) {
-  const mates = near(dim, p, STOCK.to + 18).filter(f => kindOf(f) === S.kind); if (mates.length > S.group[1] * (S.most - (belongs(p, S.kind) ? 0 : 1))) return;
+  const mates = near(dim, p, STOCK.to + 18).filter(f => kindOf(f) === S.kind); if (mates.length > S.group[1] * (S.most - (belongs(p, S) ? 0 : 1))) return;
   for (let i = 0; i < STOCK.tries; i++) {
     const a = Math.random() * 6.283, r = between([STOCK.from, STOCK.to]), c = topWater(dim, Math.floor(p.x + Math.cos(a) * r), Math.floor(p.z + Math.sin(a) * r)); if (!c || mates.some(f => dist(f.location, c) < 14)) continue;
     const at = { x: c.x + .5, y: c.y + .5, z: c.z + .5 }, depth = column(dim, at)?.depth ?? 0; if (depth < S.deep) continue; const biome = biomeAt(dim, c); if (!biome || biome.hasTags(['ocean'])) continue;
-    const here = belongs(c, S.kind); if (S.cliff && (biome.hasTags(['spawns_warm_variant_farm_animals']) || !underCliff(dim, c)) || S.near && !here && !country(dim, c, S.near)) continue; const wide = width(dim, at); if (wide < 3 || S.river && !here && !biome.hasTags(['river']) && wide > 11) continue;
+    const here = belongs(c, S); if (S.mild && biome.hasTags([COLD]) || S.cliff && (biome.hasTags(['spawns_warm_variant_farm_animals']) || !underCliff(dim, c)) || S.near && !here && !country(dim, c, S.near)) continue; const wide = width(dim, at); if (wide < (S.wide ?? 3) || S.river && !here && !biome.hasTags(['river']) && wide > 11) continue;
     const h = HABIT[S.kind], low = lerp(h.level[0], h.level[1], .5) * clamp(depth - .6, 0, h.reach), first = wildFish(S.kind), class_ = h.pack?.[sizeOf(S.kind, first.cm)];
     for (let k = Math.min(Math.round(between(S.group)), class_ ?? 99), n = 0; k > 0; k--, n++) {
       let d = n ? wildFish(S.kind) : first; for (let j = 0; j < 12 && h.pack?.[sizeOf(S.kind, d.cm)] !== class_; j++) d = wildFish(S.kind);                     // a school is of fish that keep together

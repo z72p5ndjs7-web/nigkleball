@@ -1,4 +1,4 @@
-import { system } from '@minecraft/server';
+import { system, MolangVariableMap } from '@minecraft/server';
 
 export const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
@@ -6,6 +6,7 @@ export const len = v => Math.hypot(v.x, v.y, v.z);
 export const flat = v => Math.hypot(v.x, v.z);
 export const dist = (a, b) => len(sub(a, b));
 export const unit = (v, k = 1) => { const n = len(v) || 1; return { x: v.x / n * k, y: v.y / n * k, z: v.z / n * k }; };
+export const clamp3 = (v, most) => { const n = len(v); return n > most ? unit(v, most) : v; };
 const DEG = 180 / Math.PI;
 export const yawOf = v => Math.atan2(-v.x, v.z) * DEG;
 export const pitchOf = v => Math.atan2(-v.y, flat(v)) * DEG;
@@ -69,4 +70,10 @@ export function steer(e, v, face = v, turn = 16) {
 }
 export const sound = (dim, id, p, volume = 1, pitch = 1) => quietly(() => dim.playSound(id, p, { volume, pitch }));
 export const puff = (dim, id, p) => quietly(() => dim.spawnParticle(id, p));
+/** Water thrown up at the surface: drops and a spreading ring, `size` from .1 (a sip) to about 1.3 (a big fish crashing down). `loud`: how loud, 0 for silent. */
+export function splash(dim, p, size = .5, loud = 0) {
+  quietly(() => { const v = new MolangVariableMap(); v.setFloat('variable.size', size); dim.spawnParticle('bass:splash', p, v); dim.spawnParticle('bass:ring', { ...p, y: p.y + .04 }, v); });
+  if (loud) sound(dim, 'random.splash', p, loud, 1.45 - .5 * Math.min(1, size));
+}
+export const ripple = (dim, p, size = .3) => quietly(() => { const v = new MolangVariableMap(); v.setFloat('variable.size', size); dim.spawnParticle('bass:ring', { ...p, y: p.y + .04 }, v); });
 export const actionBar = (player, text) => quietly(() => player.onScreenDisplay.setActionBar(text));

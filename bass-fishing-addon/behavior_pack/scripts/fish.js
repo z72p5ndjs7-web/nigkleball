@@ -1,9 +1,9 @@
 // The living fish: size, noticing a lure, stalking, striking, growing and breeding.
 import { world, system } from '@minecraft/server';
 import { FAMILY, FEAR, GROW, SPECIES, WARY, blocksOf, clamp, kindOfType, lerp, sizeOf, strength, taste } from './config.js';
-import { add, alive, dist, isWater, len, now, puff, quietly, sound, steer, sub, unit, waterBetween } from './util.js';
+import { add, alive, dist, isWater, len, now, puff, quietly, ripple, sound, splash, steer, sub, surfaceY, unit, waterBetween } from './util.js';
 
-export const ROAM = 0, STALK = 1, STRIKE = 2, RUN = 3, FIGHT = 4, JUMP = 5, LEAP = 6;
+export const ROAM = 0, STALK = 1, STRIKE = 2, RUN = 3, FIGHT = 4, JUMP = 5, LEAP = 6, GRAZING = 7;
 const busy = new Map();       // fish id -> what the script is doing with it
 const wary = new Map();       // fish id -> tick when it will look at lures again
 
@@ -13,7 +13,7 @@ export const isFish = e => !!quietly(() => kindOfType[e.typeId]);
 export const kindOf = f => kindOfType[f.typeId];
 export const isLed = f => (led.get(f.id) ?? 0) > now();
 export const cmOf = f => f.getProperty('bass:cm');
-export const setState = (f, s) => { if (f.getProperty('bass:state') !== s) f.setProperty('bass:state', s); };
+export const setState = (f, s) => { if (f.getProperty('bass:state') === s) return; f.setProperty('bass:state', s); if (s === STRIKE || s === RUN || s === JUMP) stir(f, 1); };
 export const isBusy = f => busy.has(f.id);
 export const isHooked = f => busy.get(f.id)?.mode === 'hooked';
 export const lengthOf = f => blocksOf(kindOf(f), cmOf(f));
@@ -21,6 +21,14 @@ export const mouthOf = f => {
   const r = f.getRotation().y * Math.PI / 180, n = lengthOf(f), l = n * .42, p = f.location;
   return { x: p.x - Math.sin(r) * l, y: p.y + .03 + n * .15, z: p.z + Math.cos(r) * l };
 };
+
+/** Whatever a fish does close under the surface shows on top: a strike or a bolt throws up water, swimming on leaves a wake. `force` 1 for a sudden move. */
+export function stir(f, force) {
+  const dim = f.dimension, p = f.location; if (!isWater(dim, add(p, { x: 0, y: .15, z: 0 }))) return;
+  const n = lengthOf(f), under = surfaceY(dim, p) - p.y; if (under > .55 + n * (force === 1 ? 1.1 : .6)) return;
+  const at = { ...mouthOf(f), y: p.y + under + .03 }; if (force === 1) splash(dim, at, .15 + n * .75, .25 + n * .5); else if (force > .3) splash(dim, at, .1 + n * .35); else ripple(dim, at, .15 + n * .5);
+}
+system.runInterval(() => { for (const { f } of busy.values()) if (alive(f)) { const s = f.getProperty('bass:state'); if (s === RUN || s === FIGHT || s === STRIKE) stir(f, .5); else if (s === STALK && Math.random() < .3) stir(f, .2); } }, 5);
 
 // ------------------------------------------------------------------ birth
 const born = (kind, gp, cm) => ({ kind, cm, gp, sex: Math.random() < .5 ? 0 : 1 });
@@ -134,8 +142,8 @@ export function hunt(lure) {
       const n = lengthOf(f), gap = Math.min(.5, .15 + n) + n * .9, goal = Math.max(0, d - gap), v = unit({ x: to.x, y: to.y - .25, z: to.z }, Math.min(.26, .03 + goal * .10));
       steer(f, goal > .1 ? v : unit(to, .015), to, 14); setState(f, STALK);
       const still = t - lure.pulledAt, falling = lure.falling && still > 2;
-      const p = (falling ? kind.onFall : 0) + (still > 3 && still < 26 ? kind.onPause : still <= 3 ? kind.onMove : .003);
-      j.bored += still > 50 ? 1 : -.5; j.bored = Math.max(0, j.bored);
+      const p = kind.bait ? kind.bite : (falling ? kind.onFall : 0) + (still > 3 && still < 26 ? kind.onPause : still <= 3 ? kind.onMove : .003);
+      j.bored += still > 50 && !kind.bait ? 1 : -.5; j.bored = Math.max(0, j.bored);
       if (d < gap + .7 && age > 14 + big * 22 && Math.random() < p * mood(dim, kind, f) && !mine.some(o => o.mode === 'strike')) { j.mode = 'strike'; j.at = t; setState(f, STRIKE); }
       else if (j.bored > 110 || age > (taste(kindOf(f), kind, cmOf(f)) < .1 ? 130 : 620)) letGo(f, taste(kindOf(f), kind, cmOf(f)) < .1 ? 900 : 240);        // not its thing: a look, then off
     } else if (j.mode === 'strike') {
@@ -146,6 +154,8 @@ export function hunt(lure) {
   }
   return undefined;
 }
+/** True while some fish has come up to have a look at this lure. */
+export const watched = lure => [...busy.values()].some(j => j.lure === lure && j.mode !== 'notice');
 export function forget(lure) { for (const j of [...busy.values()]) if (j.lure === lure) letGo(j.f, 40); }
 
 // ------------------------------------------------------------------ feeding, growing, breeding

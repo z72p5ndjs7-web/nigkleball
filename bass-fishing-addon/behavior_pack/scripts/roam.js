@@ -1,8 +1,8 @@
 // What the fish do when nobody is fishing: bass hang around cover, trout, dorado and mahseer keep swimming, into the current where there is one.
 import { world, system, BlockTypes, BlockVolume } from '@minecraft/server';
-import { BLUEGILL, COLD, FAMILY, HABIT, HAUNT, ROCKS, SPECIES, TROUT, clamp, lerp, sizeOf } from './config.js';
-import { add, alive, blockAt, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, sound, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
-import { LEAP, cmOf, isBusy, isLed, kindOf, letGo, near, setState, takeOver, wildFish, dress } from './fish.js';
+import { BLUEGILL, COLD, FAMILY, GRAZE, HABIT, HAUNT, ROCKS, SPECIES, TROUT, clamp, lerp, sizeOf } from './config.js';
+import { add, alive, blockAt, column, dist, flat, isWater, len, now, puff, quietly, setVelocity, splash, sub, surfaceY, unit, waterBetween, wrap, yawOf } from './util.js';
+import { GRAZING, LEAP, ROAM, cmOf, isBusy, isLed, kindOf, lengthOf, letGo, near, setState, stir, takeOver, wildFish, dress } from './fish.js';
 
 const minds = new Map();      // fish id -> what it is up to
 /** @param {number[]} range */
@@ -258,13 +258,31 @@ function plan(m, t) {
   if (t > m.look && m.stay === undefined) { const c = currentNear(m); if (c) { m.steep = true; m.look = t + 160 + 200 * Math.random(); return go(m, t, c); } }
   // a while about some rocks or timber it likes, then a tour, and back to that place or another
   if (m.home && t > m.stay) { m.home = undefined; m.stay = undefined; m.look = t + 120 + 160 * Math.random(); m.seek = m.look; }
-  if (!m.home && t > (m.seek ?? 0) && HABIT[m.kind].rock) {
+  if (!m.home && t > (m.seek ?? 0) && (HABIT[m.kind].rock || HABIT[m.kind].wood)) {
     const { stay } = m; m.stay = 0; if (!chooseHome(m, t)) { m.stay = stay; m.seek = t + 8; } else if (m.home) { m.stay = t + 800 + 800 * Math.random(); if (m.goals.length) return; } else { m.stay = undefined; m.seek = t + 160; }
   }
   if (m.home) { const q = Math.random() < .6 ? perch(m) : undefined, far = dist(m.home, p) > 7; if (q && dist(q, p) > 1.6 && waterBetween(dim, mid(m.f), add(q, { x: 0, y: .2, z: 0 }))) return go(m, t, q); const s = somewhere(m, far ? p : m.home, far ? 6 : 4.5); if (s) return go(m, t, s); }
   go(m, t, somewhere(m, p, 9) ?? somewhere(m, p, 2.5));
 }
+/** Head down on the bottom, sucking up mud and blowing it out again. True while it is at that. */
+function graze(m, t) {
+  const f = m.f, dim = f.dimension, p = f.location;
+  if (!m.meal) {
+    m.grazeAt ??= t + 60 + 240 * Math.random(); if (t < m.grazeAt) return false; const c = column(dim, mid(f)); if (!c || c.depth < 1.2) { m.grazeAt = t + 60; return false; }
+    m.meal = { floor: c.floor, late: t + 260, at: 0, last: GRAZE.round * Math.round(between(GRAZE.rounds)) }; m.goals = [];
+  }
+  const g = m.meal, done = () => { setState(f, ROAM); m.meal = undefined; m.v = 0; m.grazeAt = t + between(GRAZE.every); return false; };
+  if (!g.at) {                                                                 // down to the bottom, gliding on a little
+    if (t > g.late) return done(); if (t % 10 === m.beat) g.floor = column(dim, mid(f))?.floor ?? g.floor;
+    if (p.y - g.floor < .06) { g.at = t; setState(f, GRAZING); } else { const a = f.getRotation().y * Math.PI / 180, ahead = isWater(dim, { x: p.x - Math.sin(a) * .8, y: p.y + .2, z: p.z + Math.cos(a) * .8 }) ? .02 : 0; setVelocity(f, { x: -Math.sin(a) * ahead, y: clamp((g.floor - p.y) * .12, -.06, -.02), z: Math.cos(a) * ahead }); }
+    return true;
+  }
+  const age = t - g.at; setVelocity(f, { x: 0, y: -.02, z: 0 }); if (age > g.last) return done();
+  if (GRAZE.sips.includes(age % GRAZE.round)) { const a = f.getRotation().y * Math.PI / 180, n = lengthOf(f) * .28; puff(dim, 'bass:silt', { x: p.x - Math.sin(a) * n, y: g.floor + .08, z: p.z + Math.cos(a) * n }); }
+  return true;
+}
 function cruise(m, t) {
+  if (HABIT[m.kind].grazes && graze(m, t)) return;
   if (HABIT[m.kind].leaps && t >= m.leapAt && leap(m, t)) return;
   const head = HABIT[m.kind].pack && (t % 10 === m.beat ? m.head = headOf(m, t) : m.head); if (head && !alive(head.f)) m.head = undefined;
   if (head && alive(head.f) && !isBusy(head.f)) { if (t % 4 === m.beat % 4 || !m.goals.length) keepUp(m, head, t); m.home = head.home; }
@@ -280,7 +298,7 @@ function leap(m, t) {
   while (free < 2.2 && isWater(dim, { x: p.x + dir.x * (free + .5), y: top - .4, z: p.z + dir.z * (free + .5) }) && blockAt(dim, { x: p.x + dir.x * (free + .5), y: Math.floor(top) + 1, z: p.z + dir.z * (free + .5) })?.isAir) free += .4;
   const ahead = Math.max(0, free - .5) / 28, high = TROUT.rise * (.8 + .35 * Math.random()); let up = high, out = false, n = 0;
   takeOver(f, { mode: 'leap' }); setState(f, LEAP);
-  const wash = () => { const q = { ...f.location, y: top + .1 }; puff(dim, 'bass:splash', q); sound(dim, 'random.splash', q, .45, 1.25); };
+  const wash = () => { const q = { ...f.location, y: top + .1 }; splash(dim, q, .25 + .8 * lengthOf(f), .5); };
   const id = system.runInterval(() => {
     if (!alive(f)) return system.clearRun(id);
     const wet = isWater(dim, mid(f)); if (!wet && !out) { out = true; wash(); }
@@ -306,8 +324,9 @@ system.runInterval(() => {
   }
   for (const m of minds.values()) {
     if (!alive(m.f)) { minds.delete(m.f.id); continue; }
-    if (isBusy(m.f) || isLed(m.f)) { m.goals.length = 0; m.until = 0; m.v = HABIT[m.kind]?.roams ? SPECIES[m.kind].pace * .6 : 0; m.spin = 0; m.block = 0; m.drop = false; continue; }
+    if (isBusy(m.f) || isLed(m.f)) { if (m.meal) { m.meal = undefined; m.grazeAt = t + 200; if (!isBusy(m.f)) setState(m.f, ROAM); } m.goals.length = 0; m.until = 0; m.v = HABIT[m.kind]?.roams ? SPECIES[m.kind].pace * .6 : 0; m.spin = 0; m.block = 0; m.drop = false; continue; }
     if (t % 10 === m.beat) { m.wet = m.f.isInWater; m.big = sizeOf(m.kind, cmOf(m.f)) / (SPECIES[m.kind].sizes.length - 1); }
+    if (m.wet && t % 20 === m.beat * 2 && Math.random() < .4) stir(m.f, .2);         // a ring where one swims just under the top
     if (m.wet) (HABIT[m.kind]?.roams ? cruise : hang)(m, t);
   }
 });

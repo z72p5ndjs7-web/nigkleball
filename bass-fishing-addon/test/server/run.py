@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock Dedicated Server with simulated players.
-usage: run.py <unpacked server folder> fishing|kinds|keeping|land|habits|natural|warm|boat|boat/fish|schools|wood [seconds]
+usage: run.py <unpacked server folder> fishing|kinds|rigs|newcomers|keeping|land|habits|natural|warm|boat|boat/fish|schools|wood [seconds]
        run.py <server> lake|lake/river|lake/east [seconds] --map <file.mcworld>     (server must match the game version; get it from minecraft.net)"""
 import json, os, re, shutil, struct, subprocess, sys, threading, time, zipfile
 MAP = os.path.abspath(sys.argv.pop(sys.argv.index('--map') + 1)) if '--map' in sys.argv else None

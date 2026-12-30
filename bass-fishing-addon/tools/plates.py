@@ -204,10 +204,10 @@ def glove(M, GRIP):
     g([0, -.6, 4.2], 3.8, 4.2, 4.6, paint=BLACK); g([0, -.6, 8.0], 3.4, 3.8, 3.2, paint=GREY); g([0, -.6, 20.4], 4.5, 4.8, 22, paint=NAVY)
     g([0, 1.35, .9], 1.5, 1.1, 3.8, paint=BLACK); g([0, .5, -.9], 1.4, 1.9, 1.0, paint=GREY)                      # thumb over the lip
     for x in (-1.35, -.45, .45, 1.35): g([x, -2.15, .8], .82, 1.2, 3.4, paint=BLACK)                                # fingers under the chin
-def cradle(M, name, spot, half, reach):
-    """A gloved hand under a fish held level across the front, seen in first person only: palm up, thumb on the near side (+X),
+def cradle(M, name, spot, half, reach, parent):
+    """A gloved hand under the belly of a fish held out by the lip, seen in first person only: palm up, thumb on the near side (+X),
     fingers over the far side, the forearm running down and back toward the viewer. `half` is half the fish's breadth there."""
-    spot = np.array(spot, float); M.bone(name, None, spot)
+    spot = np.array(spot, float); M.bone(name, parent, spot)
     def cloth(rgb, seam=None):
         def f(P):
             q = P - spot; k = noise(q[...,2]*3 + q[...,0]*4, q[...,1]*4 + q[...,2]); col = solid(k.shape, rgb) * (1 + (k - .5)*.22)[..., None]

@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shapeless":{"description":{"identifier":"bass:worm"},"tags":["crafting_table"],"unlock":[{"item":"minecraft:dirt"}],"ingredients":[{"item":"minecraft:dirt"},{"item":"minecraft:dirt"},{"item":"minecraft:bone_meal"}],"result":{"item":"bass:worm","count":4}}}

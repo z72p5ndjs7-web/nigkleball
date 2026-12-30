@@ -1,0 +1,14 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:arowana","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/asian_arowana"},"geometry":{"default":"geometry.asian_arowana"},"animations":{"idle":
+"animation.asian_arowana.idle","swim":
+"animation.asian_arowana.swim","turn":
+"animation.asian_arowana.turn","flop":
+"animation.asian_arowana.flop","stalk":
+"animation.asian_arowana.stalk","strike":
+"animation.asian_arowana.strike","burst":
+"animation.asian_arowana.burst","fight":
+"animation.asian_arowana.fight","jump":
+"animation.asian_arowana.jump","leap":
+"animation.asian_arowana.leap","tilt":
+"animation.asian_arowana.tilt","state":
+"controller.animation.asian_arowana.state"},"scripts":{"scale":"(query.property('bass:cm') < 32 ? 0.3 : (query.property('bass:cm') < 54 ? 0.6 : 1)) / 3.0","initialize":["variable.turn = 0;","variable.pitch = 0;","variable.move = 0;"],"pre_animation":["variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.07);","variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);","variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.10);"],"animate":["state",{"turn":"query.is_in_water"},{"tilt":"query.is_in_water || (query.property('bass:state') == 5 || query.property('bass:state') == 6)"}]},"render_controllers":[
+"controller.render.bass"],"spawn_egg":{"base_color":"#3A1E1A","overlay_color":"#D8A63A"}}}}

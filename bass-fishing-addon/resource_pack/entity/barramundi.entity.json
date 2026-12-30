@@ -1,0 +1,13 @@
+{"format_version":"1.10.0","minecraft:client_entity":{"description":{"identifier":"bass:barramundi","materials":{"default":"entity_alphatest"},"textures":{"default":"textures/entity/barramundi"},"geometry":{"default":"geometry.barramundi"},"animations":{"idle":
+"animation.barramundi.idle","swim":
+"animation.barramundi.swim","turn":
+"animation.barramundi.turn","flop":
+"animation.barramundi.flop","stalk":
+"animation.barramundi.stalk","strike":
+"animation.barramundi.strike","burst":
+"animation.barramundi.burst","fight":
+"animation.barramundi.fight","jump":
+"animation.barramundi.jump","tilt":
+"animation.barramundi.tilt","state":
+"controller.animation.barramundi.state"},"scripts":{"scale":"(query.property('bass:cm') < 36 ? 0.3 : (query.property('bass:cm') < 66 ? 0.7 : 1.2)) / 3.0","initialize":["variable.turn = 0;","variable.pitch = 0;","variable.move = 0;"],"pre_animation":["variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.10);","variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);","variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.7, 0, 1), 0.10);"],"animate":["state",{"turn":"query.is_in_water"},{"tilt":"query.is_in_water || (query.property('bass:state') == 5 || query.property('bass:state') == 6)"}]},"render_controllers":[
+"controller.render.bass"],"spawn_egg":{"base_color":"#7C868A","overlay_color":"#E8ECEC"}}}}

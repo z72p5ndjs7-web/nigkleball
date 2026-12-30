@@ -8,7 +8,7 @@ code_of = lambda f: open(os.path.join(BP, 'scripts', f)).read()
 def need(ok, *msg):
     if not ok: bad.append(' '.join(map(str, msg)))
 
-SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout', 'bluegill', 'golden_shiner', 'baitfish_minnow', 'brown_trout', 'peacock_bass', 'golden_dorado', 'golden_mahseer', 'asian_arowana', 'barramundi', 'common_carp') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_well': 'bass_well', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('bass_boat',)}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug')}}
+SKIN = {**{f'geometry.{k}{h}': k for k in ('largemouth_bass', 'smallmouth_bass', 'rainbow_trout', 'bluegill', 'golden_shiner', 'baitfish_minnow', 'brown_trout', 'peacock_bass', 'golden_dorado', 'golden_mahseer', 'asian_arowana', 'barramundi', 'common_carp') for h in ('', '_held')}, 'geometry.bass_rod': 'bass_rod', 'geometry.bass_net': 'bass_net', 'geometry.bass_well': 'bass_well', 'geometry.bass_nothing': None, **{f'geometry.{k}': k for k in ('bass_boat',)}, **{f'geometry.bass_lure_{k}': f'bass_lure_{k}' for k in ('popper', 'minnow', 'grub', 'spoon', 'fly', 'deep', 'jig', 'bug', 'hook', 'sinker', 'float')}}
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; cubes = 0
 for n, g in geos.items():
     if not SKIN[n]: continue
@@ -47,7 +47,7 @@ for p in every(RP, 'entity/*.json') + every(RP, 'attachables/*.json'):
         need(k in geos, who, k)
         if 'attachables' in p: clash = {b['name'] for b in geos[k]['bones'] if b['name'].lower() in PLAYER}; need(not clash, who, 'bones named like the player\'s:', clash)
     for k in D['textures'].values(): need('misc/' in k or os.path.exists(f'{RP}/{k}.png'), who, k)
-    for k in D['render_controllers']: need(k in rend, who, k)
+    for k in D['render_controllers']: k = k if isinstance(k, str) else next(iter(k)); need(k in rend, who, k)
     walk(S, lambda s: molang(s, who, known))
     names = [n if isinstance(n, str) else next(iter(n)) for n in S.get('animate', [])]; need(set(names) <= set(D.get('animations', {})), who, 'animate', names); short = D.get('animations', {}); play = set()
     for n in names:
@@ -59,7 +59,8 @@ for p in every(RP, 'entity/*.json') + every(RP, 'attachables/*.json'):
         else: play.add(full)
     for a in play:
         need(a in anims, who, a); used.add(a)
-        for k in D['geometry'].values():
+        own = D['geometry'].get(a.split('.')[-1]) if a.startswith('animation.bass_lure.') else None         # every lure has its own motion
+        for k in [own] if own else D['geometry'].values():
             miss = set(anims[a]['bones']) - {b['name'] for b in geos[k]['bones']}; need(not miss, who, a, 'no bone', miss, 'in', k)
         walk(anims[a], lambda s: molang(s, f'{who} {a}', known))
 print('unused animations:', sorted(set(anims) - used - {'animation.largemouth_bass.player_lift'}) or 'none')
