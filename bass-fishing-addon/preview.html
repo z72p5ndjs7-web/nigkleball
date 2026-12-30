@@ -120,11 +120,11 @@ const FISH={
   bt:{key:'brown_trout',move:'brown_trout',tab:'Brown trout',title:'Brown trout',
     notes:{swim:'ลำตัวกับครีบใช้ของ rainbow trout หัวปั้นใหม่: ยาวและหนากว่า ปากลากเลยตา คางยื่นนิด ๆ ลายจุดดำขอบครีม จุดแดงข้างตัว'}},
   pb:{key:'peacock_bass',move:'peacock_bass',tab:'Peacock bass',title:'Peacock bass (temensis)',
-    notes:{swim:'ไหล่โหนก ปากใหญ่คางยื่น แถบดำ 3 แถบ รอยดำหลังตา ครีบล่างส้มแดง และจุดตาขอบทองที่โคนหาง'}},
+    notes:{swim:'ลำตัวยาว หัวราว 1 ใน 4 ของตัว ท้องเรียบเป็นแนวตรงจากครีบท้องถึงครีบก้น ปากใหญ่คางยื่น แถบดำ 3 แถบ รอยดำหลังตา ครีบล่างส้มแดง และจุดตาขอบทองที่โคนหาง'}},
   gd:{key:'golden_dorado',move:'golden_dorado',tab:'Golden dorado',title:'Golden dorado',
-    notes:{swim:'หัวใหญ่กรามหนา มีฟันจริง เกล็ดสีทองมีขีดดำเรียงเป็นเส้นยาว หางส้มมีแถบดำพาดกลาง'}},
+    notes:{swim:'กรามหนามีฟันจริง แก้มส้มบนหัวสีทอง ขีดดำละเอียดเรียงเป็นเส้นยาว หางส้มปลายแดง แถบดำเริ่มจากโคนหางแล้วบานออกถึงก้านกลาง'}},
   gm:{key:'golden_mahseer',move:'golden_mahseer',tab:'Golden mahseer',title:'Golden mahseer',
-    notes:{swim:'เกล็ดใหญ่สีทองซ้อนกันชัด ปากหนาอยู่ต่ำ มีหนวด 2 คู่ ครีบหลังมีก้านแข็ง หางแฉกลึก'}}};
+    notes:{swim:'ตัวยาวเพรียว ท้องราบ หัวเล็ก เกล็ดใหญ่หลังเทาเงิน กลางตัวถึงท้องเหลืองส้ม ครีบและหางเหลือง ปากหนาอยู่ต่ำ มีหนวด 2 คู่'}}};
 const LINEUP={lb:[25,-34,1],sb:[6,-34,.9],rt:[-8,-34,.8],bg:[-18,-34,.5],pb:[25,30,1],gd:[6,30,1],gm:[-11,30,1],bt:[-25,30,.8]};      // height, place along the row, size
 const TABS={lb:'Largemouth',sb:'Smallmouth',rt:'Rainbow trout',bt:'Brown trout',bg:'Bluegill',pb:'Peacock bass',gd:'Golden dorado',gm:'Golden mahseer',all:'เทียบทุกชนิด',bait:'ปลาเล็ก',boat:'เรือ',well:'ช่องเก็บปลา',gear:'เหยื่อและอุปกรณ์'};
 const BASS_ACTS=['idle','swim','turn','burst','stalk','strike','fight','jump','flop','held'],MENU={lb:BASS_ACTS,sb:BASS_ACTS,bg:BASS_ACTS,rt:['swim','leap',...BASS_ACTS.slice(2)],bt:['swim','leap',...BASS_ACTS.slice(2)],pb:BASS_ACTS,gd:['swim','leap',...BASS_ACTS.slice(2)],gm:BASS_ACTS,all:['swim','turn','burst','fight'],bait:['school2','school',...BAIT],boat:BOAT,well:WELL,gear:GEAR};
