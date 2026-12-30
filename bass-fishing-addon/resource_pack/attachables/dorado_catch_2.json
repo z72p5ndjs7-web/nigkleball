@@ -1,5 +1,5 @@
 {"format_version":"1.20.30","minecraft:attachable":{"description":{"identifier":"bass:dorado_catch_2","materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},"textures":{"default":"textures/entity/golden_dorado","enchanted":"textures/misc/enchanted_item_glint"},"geometry":{"default":"geometry.golden_dorado_held"},"animations":{"hold_first_person":
 "animation.golden_dorado.hold_first_person","hold_third_person":
 "animation.golden_dorado.hold_third_person","held":
-"animation.golden_dorado.held"},"scripts":{"pre_animation":["variable.length = 12.80;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
+"animation.golden_dorado.held"},"scripts":{"pre_animation":["variable.length = 11.95;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
 "controller.render.bass"]}}}

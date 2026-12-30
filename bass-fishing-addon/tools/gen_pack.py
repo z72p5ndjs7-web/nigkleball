@@ -3,7 +3,7 @@
 import json, os, subprocess, uuid
 from plates import ROOT, RP, write_json
 BP = os.path.join(ROOT, 'behavior_pack')
-VERSION, ENGINE = [1, 6, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 7, 0], [1, 26, 70]
 uid = lambda k: str(uuid.uuid5(uuid.NAMESPACE_URL, 'bass-fishing-addon/' + k))
 bp = lambda path, data: write_json(path, data, BP)
 
@@ -238,10 +238,10 @@ attachable('net', 'textures/entity/bass_net', 'geometry.bass_net', {**hold('bass
     ['variable.dip = math.lerp(variable.dip ?? 0, query.main_hand_item_use_duration > 0 ? 1 : 0, 0.22);'], views + ['scoop'])
 for K, F in FISH.items():
     for i, blocks in enumerate(HANDS[K], 1):
-        attachable(short(F['catch']) + str(i), f"textures/entity/{F['model']}", f"geometry.{F['model']}_held", {**hold('baitfish' if F.get('small') else F['moves']), 'held': f"animation.{F['moves']}.held"}, [f"variable.length = {blocks*F.get('held', 1)*16/.9375:.2f};"], views + ['held'])
+        attachable(short(F['catch']) + str(i), f"textures/entity/{F['model']}", f"geometry.{F['model']}_held", {**hold('baitfish' if F.get('small') else F['moves']), 'held': f"animation.{F['moves']}.held"}, [f"variable.length = {blocks*16/.9375:.2f};"], views + ['held'])
         if i in CRADLED[K]:
             attachable(f"{short(F['catch'])}{i}_two", f"textures/entity/{F['model']}", f"geometry.{F['model']}_held", {**{f'hold_{v}': f"animation.{F['moves']}.cradle_{v}" for v in ('first_person', 'third_person')}, 'held': f"animation.{F['moves']}.cradled"},
-                [f"variable.length = {blocks*F.get('held', 1)*16/.9375:.2f};"], views + ['held'])
+                [f"variable.length = {blocks*16/.9375:.2f};"], views + ['held'])
 ICONS = ['bass_boat', 'bass_rod', 'bass_net', 'bass_feed', 'bass_worm'] + [f'bass_lure_{k}' for k in KINDS] + ['bass_' + short(F['catch'])[:-1] for F in FISH.values()] + [f"bass_{short(F['egg'])}{i}" for F in FISH.values() for i in eggs(F)]
 write_json('textures/item_texture.json', {'resource_pack_name': 'bass', 'texture_name': 'atlas.items', 'texture_data': {k: {'textures': f'textures/items/{k}'} for k in ICONS}})
 

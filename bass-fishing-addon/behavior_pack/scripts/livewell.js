@@ -61,24 +61,31 @@ function words(l) {
   const n = l.shown.length, one = !l.all && l.shown[l.i], kilos = l.shown.reduce((k, s) => k + WELL.kilos(s.f), 0);
   const bar = Array.from({ length: WELL.room }, (_, i) => i >= n ? '§8■' : one && i === l.i ? '§6■' : '§b■').join('');
   const text = !n ? 'ยังไม่มีปลา' : one ? `${name(one.f)}\n§b${one.f.cm.toFixed(1)} ซม.  ${weigh(one.f)}  ${one.f.sex ? 'เมีย' : 'ผู้'}` : `ทั้งหมด ${n} ตัว\n§bน้ำหนักรวม ${kilos < .1 ? `${Math.round(kilos * 1000)} กรัม` : `${kilos.toFixed(2)} กก.`}`;
-  const carried = countCatch(l.player), many = one && n > 1;
+  const carried = countCatch(l.player), many = one && n > 1, whole = l.all && n;
   return { title: `ช่องเก็บปลา ${n}/${WELL.room}  ${bar}`, text: l.note ? `${text}\n§e${l.note}` : text,
-    buttons: [many ? '<' : OFF, many ? '>' : OFF, one ? 'หยิบขึ้นมา' : OFF, one ? 'ปล่อยลงน้ำ' : OFF, carried && n < WELL.room ? `ใส่ปลา (${carried})` : OFF, n > 1 ? l.all ? 'ดูทีละตัว' : 'ดูทั้งช่อง' : OFF, 'ปิดฝา'] };
+    buttons: [many ? '<' : OFF, many ? '>' : OFF, one ? 'หยิบขึ้นมา' : whole ? 'หยิบทั้งหมด' : OFF, one ? 'ปล่อยลงน้ำ' : whole ? l.sure ? 'ยืนยันปล่อย' : 'ปล่อยทั้งหมด' : OFF, carried && n < WELL.room ? `ใส่ปลา (${carried})` : OFF, n ? l.all ? 'ดูทีละตัว' : 'ดูทั้งช่อง' : OFF, 'ปิดฝา'] };
 }
 /** What a button does. Returns false when it shuts the lid. */
 function press(l, button) {
   if (button === SHUT) return false;
-  const n = l.shown.length, one = l.shown[l.i]; l.note = '';
-  if (button === 0 && n) l.i = (l.i + n - 1) % n; else if (button === 1 && n) l.i = (l.i + 1) % n;
+  const n = l.shown.length, one = l.shown[l.i], { sure } = l; l.note = ''; l.sure = false;
+  if (l.all && n && button === 2) {                                            // as many as there is room for in the bag
+    let got = 0; while (l.shown.length && stow(l.player, l.shown[0].f) >= 0) { leave(l, 0, true); got++; }
+    l.note = !l.shown.length ? `หยิบขึ้นมาทั้งหมด ${got} ตัวแล้ว` : got ? `หยิบได้ ${got} ตัว ช่องเก็บของเต็ม` : 'ช่องเก็บของเต็ม'; if (got) splash(l.boat);
+  } else if (l.all && n && button === 3) {                                     // cannot be undone, so it takes a second press
+    if (!sure) { l.sure = true; l.note = `ปล่อยทั้ง ${n} ตัวลงน้ำ? กดอีกครั้งเพื่อยืนยัน`; return true; }
+    let gone = 0; while (l.shown.length && setFree(l, l.shown[0].f, gone)) { leave(l, 0, true); gone++; } l.note = gone ? `ปล่อย ${gone} ตัวลงน้ำแล้ว` : 'ไม่มีน้ำข้างเรือให้ปล่อย';
+  } else if (button === 0 && n) l.i = (l.i + n - 1) % n; else if (button === 1 && n) l.i = (l.i + 1) % n;
   else if (button === 2 && one) { if (stow(l.player, one.f) < 0) l.note = 'ช่องเก็บของเต็ม'; else { leave(l, l.i, true); l.note = `หยิบ ${name(one.f)} ขึ้นมาแล้ว`; splash(l.boat); } }
   else if (button === 3 && one) { if (setFree(l, one.f)) { leave(l, l.i, true); l.note = `ปล่อย ${name(one.f)} ลงน้ำแล้ว`; } else l.note = 'ไม่มีน้ำข้างเรือให้ปล่อย'; }
   else if (button === 4 && n < WELL.room) { const f = unstow(l.player); if (f) { show(l, f, true); l.i = l.shown.length - 1; save(l.boat, l.shown.map(q => plain(q.f))); l.note = `ใส่ ${name(f)} แล้ว`; splash(l.boat); } }
   else if (button === 5) l.all = !l.all;
   return true;
 }
-function setFree(l, f) {
-  const p = l.boat.location, a = l.boat.getRotation().y * Math.PI / 180, spot = [-1.9, 1.9, -2.6, 2.6].map(r => ({ x: p.x - Math.cos(a) * r, y: p.y - .6, z: p.z - Math.sin(a) * r })).find(q => isWater(l.boat.dimension, q));
-  const e = spot && quietly(() => spawnFish(l.boat.dimension, spot, f)); if (!e) return false; flee(e, p, 1200); sound(l.boat.dimension, 'random.splash', p, .7, 1.1); puff(l.boat.dimension, 'bass:splash', add(spot, { x: 0, y: .6, z: 0 })); return true;
+/** Over the side. `turn`: how many went before it just now; they go in on both sides, and only the first few splash. */
+function setFree(l, f, turn = 0) {
+  const p = l.boat.location, a = l.boat.getRotation().y * Math.PI / 180, spots = [-1.9, 1.9, -2.6, 2.6].map(r => ({ x: p.x - Math.cos(a) * r, y: p.y - .6, z: p.z - Math.sin(a) * r })).filter(q => isWater(l.boat.dimension, q)), spot = spots[turn % (spots.length || 1)];
+  const e = spot && quietly(() => spawnFish(l.boat.dimension, spot, f)); if (!e) return false; flee(e, p, 1200); if (turn < 4) sound(l.boat.dimension, 'random.splash', p, .7, 1.1); if (turn < 4) puff(l.boat.dimension, 'bass:splash', add(spot, { x: 0, y: .6, z: 0 })); return true;
 }
 const splash = boat => sound(boat.dimension, 'random.splash', boat.location, .4, 1.5);
 
@@ -93,9 +100,10 @@ export function tapWell(player, boat, plainForm = player.isSneaking) {
     const f = unstow(player); if (!f) return; save(boat, [...fish, plain(f)]); splash(boat); return actionBar(player, `§aใส่ ${name(f)} ${f.cm.toFixed(1)} ซม. แล้ว  §f${fish.length + 1}/${WELL.room}`);
   }
   const at = { ...boat.location, y: Math.min(boat.location.y + WELL.up, boat.dimension.heightRange.max - 8) };
-  /** @type {any} */ const l = { player, boat, dim: boat.dimension, at, plainForm, i: 0, all: false, note: '', shown: [], from: player.location }; looks.set(player.id, l);
+  /** @type {any} */ const l = { player, boat, dim: boat.dimension, at, plainForm, i: 0, all: true, sure: false, note: '', shown: [], from: player.location }; looks.set(player.id, l);
   sound(l.dim, 'open.barrel', boat.location, .8, 1.2); quietly(() => player.setDynamicProperty('bass:peek', true));
   quietly(() => player.camera.fade({ fadeColor: { red: 0, green: 0, blue: 0 }, fadeTime: { fadeInTime: .15, holdTime: .45, fadeOutTime: .3 } }));
+  for (const e of quietly(() => l.dim.getEntities({ families: ['bass_show'], location: at, maxDistance: 3 })) ?? []) e.remove();                                                                  // an older tank, left standing here
   l.tank = quietly(() => l.dim.spawnEntity(/** @type {any} */ (TANK), at, { initialRotation: 0 })); for (const f of load(boat)) show(l, f, false);
   system.runTimeout(() => { if (looks.get(player.id) === l) { arrange(l); ask(l); } }, 5);
 }
@@ -121,9 +129,10 @@ function shut(l) {
 }
 /** Shuts the well of this boat, if anyone has it open. */
 export function shutWell(boat) { for (const l of [...looks.values()]) if (l.boat.id === boat.id) shut(l); }
+let rounds = 0;
 system.runInterval(() => {                    // lost its boat or its player, or the player is no longer beside it
   for (const l of [...looks.values()]) if (!l.player.isValid || !alive(l.boat) || l.player.dimension.id !== l.dim.id || dist(l.player.location, l.boat.location) > 5) shut(l);
-  if (now() % 100) return; const mine = new Set([...looks.values()].flatMap(l => [l.tank, ...l.shown.map(s => s.e)].filter(alive).map(e => e.id)));          // left standing when the world was closed
+  if (rounds++ % 10) return; const mine = new Set([...looks.values()].flatMap(l => [l.tank, ...l.shown.map(s => s.e)].filter(alive).map(e => e.id)));          // left standing when the world was closed
   for (const dim of new Map(world.getAllPlayers().map(p => [p.dimension.id, p.dimension])).values()) for (const e of quietly(() => dim.getEntities({ families: ['bass_show'] })) ?? []) if (!mine.has(e.id) && ![...looks.values()].some(l => dist(l.at, e.location) < 1)) e.remove();
 }, 10);
 world.afterEvents.entityHurt.subscribe(({ hurtEntity }) => { const l = looks.get(hurtEntity.id); if (l) shut(l); }, { entityTypes: ['minecraft:player'] });

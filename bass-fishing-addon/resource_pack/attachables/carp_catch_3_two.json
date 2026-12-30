@@ -1,5 +1,5 @@
 {"format_version":"1.20.30","minecraft:attachable":{"description":{"identifier":"bass:carp_catch_3_two","materials":{"default":"entity_alphatest","enchanted":"entity_alphatest_glint"},"textures":{"default":"textures/entity/common_carp","enchanted":"textures/misc/enchanted_item_glint"},"geometry":{"default":"geometry.common_carp_held"},"animations":{"hold_first_person":
 "animation.common_carp.cradle_first_person","hold_third_person":
 "animation.common_carp.cradle_third_person","held":
-"animation.common_carp.cradled"},"scripts":{"pre_animation":["variable.length = 18.77;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
+"animation.common_carp.cradled"},"scripts":{"pre_animation":["variable.length = 23.89;"],"animate":[{"hold_first_person":"context.is_first_person == 1.0"},{"hold_third_person":"context.is_first_person == 0.0"},"held"]},"render_controllers":[
 "controller.render.bass"]}}}

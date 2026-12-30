@@ -10,7 +10,7 @@ export const TWO_HANDS = 45;               // cm from which a fish is held level
 // Optional: `adult` cm at which it breeds, `fry` cm of its young and `limit` how big those may get, `nibble` how much its largest size cares for full-size lures.
 // `other` is how much it cares for lures not on its list, `jumpy` how often it leaps on the hook (others: .45).
 // `live` is how much it cares for live bait where that differs from LIVE below.
-// `held` draws the fish that much longer in the hand than in the water.
+// A fish is as long in the hand as it is in the water.
 // tools/gen_pack.py reads this list for the entities, items and models.
 export const SPECIES = {
   lb: { type: 'bass:largemouth', name: 'Largemouth Bass', model: 'largemouth_bass', moves: 'largemouth_bass', catch: 'bass:catch_', egg: 'bass:egg_', best: 'bass:best', heavy: 9.8e-6,
@@ -36,33 +36,33 @@ export const SPECIES = {
       { name: 'ใหญ่', blocks: .8, from: 44, wild: [47, 63], odds: 5, dash: .47 },
     ] },
   bt: { type: 'bass:brown_trout', name: 'Brown Trout', model: 'brown_trout', moves: 'brown_trout', catch: 'bass:brown_catch_', egg: 'bass:brown_egg_', best: 'bass:best_bt', heavy: 6.8e-6,
-    likes: ['minnow', 'fly'], live: { worm: 1.1 }, promise: [[29, 41], [40, 52], [50, 72]], pace: .08,
+    likes: ['minnow', 'fly'], live: { worm: 1.1 }, promise: [[29, 41], [40, 52], [52, 78]], pace: .08,
     sizes: [
       { name: 'เล็ก', blocks: .2, from: 0, wild: [15, 22], odds: 65, dash: .17 },
       { name: 'กลาง', blocks: .5, from: 25, wild: [28, 41], odds: 30, dash: .30 },
-      { name: 'ใหญ่', blocks: .8, from: 45, wild: [48, 68], odds: 5, dash: .46 },
+      { name: 'ใหญ่', blocks: .8, from: 45, wild: [50, 74], odds: 5, dash: .50 },
     ] },
   pb: { type: 'bass:peacock', name: 'Peacock Bass', model: 'peacock_bass', moves: 'peacock_bass', catch: 'bass:peacock_catch_', egg: 'bass:peacock_egg_', best: 'bass:best_pb', heavy: 1.1e-5,
     likes: ['popper', 'minnow', 'spoon', 'grub'], live: { shiner: 1.45, bluegill: 1.45 }, other: .12, promise: [[36, 48], [50, 62], [62, 80]], pace: .055,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 62, dash: .19 },
       { name: 'กลาง', blocks: .6, from: 33, wild: [36, 50], odds: 32, dash: .31 },
-      { name: 'ใหญ่', blocks: 1.0, from: 54, wild: [58, 78], odds: 6, dash: .50 },
+      { name: 'ใหญ่', blocks: 1.1, from: 54, wild: [58, 80], odds: 6, dash: .52 },
     ] },
   gd: { type: 'bass:dorado', name: 'Golden Dorado', model: 'golden_dorado', moves: 'golden_dorado', catch: 'bass:dorado_catch_', egg: 'bass:dorado_egg_', best: 'bass:best_gd', heavy: 1e-5,
-    likes: ['spoon', 'minnow', 'popper'], live: { shiner: 1.45 }, held: 1.25, jumpy: .92, promise: [[40, 54], [56, 72], [72, 94]], pace: .10,
+    likes: ['spoon', 'minnow', 'popper'], live: { shiner: 1.45 }, jumpy: .92, promise: [[40, 54], [56, 72], [72, 94]], pace: .10,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [22, 32], odds: 62, dash: .20 },
-      { name: 'กลาง', blocks: .6, from: 36, wild: [40, 56], odds: 32, dash: .33 },
-      { name: 'ใหญ่', blocks: 1.0, from: 61, wild: [65, 90], odds: 6, dash: .52 },
+      { name: 'กลาง', blocks: .7, from: 36, wild: [40, 56], odds: 32, dash: .34 },
+      { name: 'ใหญ่', blocks: 1.1, from: 61, wild: [65, 90], odds: 6, dash: .54 },
     ] },
   gm: { type: 'bass:mahseer', name: 'Golden Mahseer', model: 'golden_mahseer', moves: 'golden_mahseer', catch: 'bass:mahseer_catch_', egg: 'bass:mahseer_egg_', best: 'bass:best_gm', heavy: 7.5e-6,
-    likes: ['spoon', 'popper', 'minnow', 'grub'], held: 1.25, promise: [[38, 54], [58, 74], [78, 99]], pace: .09,
+    likes: ['spoon', 'popper', 'minnow', 'grub'], promise: [[38, 54], [58, 74], [78, 99]], pace: .09,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 56, dash: .20 },
-      { name: 'กลาง', blocks: .6, from: 34, wild: [38, 52], odds: 32, dash: .33 },
+      { name: 'กลาง', blocks: .7, from: 34, wild: [38, 52], odds: 32, dash: .34 },
       { name: 'ใหญ่', blocks: .9, from: 56, wild: [60, 74], odds: 10, dash: .46 },
-      { name: 'ยักษ์', blocks: 1.2, from: 77, wild: [80, 98], odds: 2, dash: .56 },
+      { name: 'ยักษ์', blocks: 1.3, from: 77, wild: [82, 99], odds: 2, dash: .58 },
     ] },
   ar: { type: 'bass:arowana', name: 'Asian Arowana RTG', model: 'asian_arowana', moves: 'asian_arowana', catch: 'bass:arowana_catch_', egg: 'bass:arowana_egg_', best: 'bass:best_ar', heavy: 7e-6,
     likes: ['popper', 'minnow', 'spoon', 'fly'], jumpy: .7, promise: [[34, 48], [48, 62], [62, 84]], pace: .07,
@@ -79,11 +79,11 @@ export const SPECIES = {
       { name: 'ใหญ่', blocks: 1.2, from: 66, wild: [74, 99], odds: 6, dash: .54 },
     ] },
   cp: { type: 'bass:carp', name: 'Common Carp', model: 'common_carp', moves: 'common_carp', catch: 'bass:carp_catch_', egg: 'bass:carp_egg_', best: 'bass:best_cp', heavy: 1.15e-5,
-    likes: [], live: { bread: 1.45, worm: 1.2, minnow: .35 }, other: 0, jumpy: .08, promise: [[40, 56], [56, 72], [72, 96]], pace: .05,
+    likes: [], live: { bread: 1.45, worm: 1.2, minnow: .35 }, other: 0, jumpy: .08, promise: [[40, 56], [56, 72], [74, 99]], pace: .05,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 56, dash: .18 },
       { name: 'กลาง', blocks: .7, from: 35, wild: [40, 56], odds: 36, dash: .30 },
-      { name: 'ใหญ่', blocks: 1.1, from: 61, wild: [66, 92], odds: 8, dash: .44 },
+      { name: 'ใหญ่', blocks: 1.4, from: 62, wild: [70, 99], odds: 8, dash: .48 },
     ] },
   bg: { type: 'bass:bluegill', name: 'Bluegill', model: 'bluegill', moves: 'bluegill', catch: 'bass:bluegill_catch_', egg: 'bass:bluegill_egg_', best: 'bass:best_bg', heavy: 1.5e-5,
     likes: ['jig', 'bug'], live: { worm: 1.45, bread: 1 }, nibble: .07, promise: [[14, 19], [18, 23], [22, 29]], adult: 13, fry: [4, 6], limit: [13, 30], pace: .035,
@@ -129,16 +129,17 @@ export const BLUEGILL = { pack: 6, deep: 5, stray: .3, rest: [240, 640], wild: [
 // It must be `bigger` times as long. Only wild bluegill of the smallest size are ever eaten, `success` of the time.
 export const CHASE = { notice: 7, odds: .05, bigger: 2.2, success: .35, eaters: { lb: 1, sb: .7, rt: .3, bt: .4, pb: 1, gd: 1, gm: .2, bm: 1, ar: .4 } };
 // How each kind lives. `roams`: never hangs still, always on the move, up the current where there is one. `level` is where it swims, from 0 at the surface to 1 at the
-// bottom, in the top `reach` blocks of the water. `depth` is the water it looks for: [at least, at most] blocks. `rock` and `wood` are how much it is drawn to stones and
-// to timber, `weeds` to plants and lily pads (0: not at all). `pack` is how many keep together at most, by size; `spread` how loosely, in blocks. `leaps`: jumps for the fun of it.
+// bottom, in the top `reach` blocks of the water; `hugs` instead keeps it within that many blocks of the bottom. `depth` is the water it looks for: [at least, at most] blocks. `rock` and `wood` are how much it is drawn to stones and
+// to timber (`roots` times that for mangrove roots, and with `high` only to wood that comes up to the surface), `weeds` to plants, `pads` to lily pads where that differs
+// (0: not at all). `alone`: keeps that many blocks between its place and that of the next of its kind. `pack` is how many keep together at most, by size; `spread` how loosely, in blocks. `leaps`: jumps for the fun of it.
 export const HABIT = {
   rt: { roams: true, level: [0, 1], reach: 2.8, depth: [0, 4], rock: .8, wood: 0, weeds: 0, leaps: true },
   bt: { roams: true, level: [.45, 1], reach: 9, depth: [2, 9], rock: 1, wood: .8, weeds: 0, leaps: true },
   gd: { roams: true, level: [.35, .95], reach: 12, depth: [2, 12], rock: 1.2, wood: .55, weeds: 0, pack: [7, 7, 7], spread: 1.9, leaps: true },
   gm: { roams: true, level: [.82, 1], reach: 40, depth: [2.4, 3.6], rock: 1.2, wood: .4, weeds: 0, pack: [10, 10, 5, 5], spread: 1.1 },
-  ar: { roams: true, level: [0, .45], reach: 1.6, depth: [1.2, 5], rock: 0, wood: .5, weeds: .5, roots: 1.4, pack: [3, 3, 2], spread: 1.7, leaps: true },
-  bm: { level: [.25, 1], reach: 5, depth: [1.5, 7], rock: .2, wood: 1, weeds: .3, roots: 1.5, pack: [4, 3, 2], spread: 1.4 },
-  cp: { roams: true, grazes: true, level: [.85, 1], reach: 40, depth: [1.6, 7], rock: .2, wood: .35, weeds: .6, pack: [5, 5, 3], spread: 1.7 },
+  ar: { roams: true, level: [0, .45], reach: 1.6, depth: [1.2, 5], rock: 0, wood: 1, high: true, weeds: .15, pads: 1.8, roots: 1.4, alone: 14, leaps: true },
+  bm: { level: [.25, 1], reach: 5, depth: [1.5, 7], rock: .95, wood: .7, weeds: 1.2, roots: 1.9, pack: [8, 8, 4], spread: 1.5 },
+  cp: { roams: true, grazes: true, hugs: 1, depth: [1.6, 40], rock: 0, wood: 0, weeds: 0, pack: [5, 5, 5], spread: 1.7 },
   pb: { level: [.1, 1], reach: 3.4, depth: [1.5, 5], rock: 0, wood: 1, weeds: .45, roots: 1.35, pack: [5, 5, 5], spread: 1.2 },
 };
 // Rocky places: at least `least` stone faces in the water within a 5 by 5 patch.
@@ -150,9 +151,9 @@ export const ROCKS = { least: 5 };
 // `also`: where a map says that one of these belongs (see scripts/stock.js), this one does too.
 export const STOCK = { every: 220, tries: 20, from: 14, to: 38, kinds: [
   { kind: 'pb', near: ['jungle', 'mangrove_swamp', 'bamboo'], group: [2, 5], most: 2, deep: 1.4 },
-  { kind: 'ar', near: ['jungle', 'mangrove_swamp'], also: ['pb'], group: [1, 3], most: 1, deep: 1.2 },
-  { kind: 'bm', near: ['jungle', 'mangrove_swamp'], also: ['pb', 'gd'], group: [1, 3], most: 2, deep: 1.4 },
-  { kind: 'cp', mild: true, wide: 13, group: [2, 5], most: 1, deep: 1.8 },
+  { kind: 'ar', near: ['jungle', 'mangrove_swamp'], also: ['pb'], group: [1, 1], most: 3, deep: 1.2 },
+  { kind: 'bm', near: ['jungle', 'mangrove_swamp'], also: ['pb', 'gd'], group: [4, 8], most: 1, deep: 1.4 },
+  { kind: 'cp', mild: true, wide: 13, group: [5, 5], most: 2, deep: 1.8 },
   { kind: 'gd', near: ['jungle', 'savanna', 'mangrove_swamp'], river: true, group: [3, 6], most: 1, deep: 1.4 },
   { kind: 'gm', near: ['extreme_hills', 'mountain', 'mountains', 'jungle'], river: true, group: [3, 7], most: 1, deep: 1.4 },
   { kind: 'bt', cliff: true, group: [1, 2], most: 3, deep: 5 },

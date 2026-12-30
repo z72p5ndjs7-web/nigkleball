@@ -787,7 +787,7 @@ if CARP:
     barbel('barbel1', 'head', ring(1.5, phi_at(1.5, float(mouth(1.5)) + .55)), (.50, -.72, .48), 1.3, .55, (236, 172, 110), (196, 126, 70))
     barbel('barbel2', 'head', ring(2.75, phi_at(2.75, float(mouth(2.75)) + .15)), (.42, -.76, .50), 2.7, .66, (236, 172, 110), (190, 118, 64))
 
-FINS = {}; PIECE = {}
+FINS = {}
 TAIL0 = 40.9                                         # the skin runs out over the tail fin in a rounded edge, so that the two grow together
 def grown(paint, edge):
     """A fin that takes on the skin where it leaves the body: edge(t, y) is above 0 on the fin, below on the body."""
@@ -802,7 +802,7 @@ def fin(prefix, paint, a, b, ylo, yhi, anchor):
     for i, (p, q) in enumerate(zip(cuts, cuts[1:]), 1):
         owner = ([s for s, j0, j1 in zip(SEG, JOINTS, JOINTS[1:]) if j0 <= (p+q)/2 < j1] or [SEG[-1]])[0]
         lo, hi = ylo(p, q), yhi(p, q); nm = f'{prefix}{i}'
-        M.bone(nm, owner, at((p+q)/2, lo if anchor == 'low' else hi)); M.upright(nm, p - LAP*(i > 1), q + LAP*(i < len(cuts) - 1), lo, hi, grown(paint, back_edge if anchor == 'low' else belly_edge), Z0, Y0); FINS[prefix].append(nm); PIECE[nm] = (p, q, hi if anchor == 'low' else lo, i > 1, i < len(cuts) - 1)
+        M.bone(nm, owner, at((p+q)/2, lo if anchor == 'low' else hi)); M.upright(nm, p - LAP*(i > 1), q + LAP*(i < len(cuts) - 1), lo, hi, grown(paint, back_edge if anchor == 'low' else belly_edge), Z0, Y0); FINS[prefix].append(nm)
 low = lambda p, q: float(min(top(p), top(q))) - .8
 if TROUT:
     FINS['dorsal'] = []
@@ -880,9 +880,9 @@ elif ARO:                                            # sickle wings: out to the 
 elif BARRA:
     paired('pectoral', at(13.0, -1.6, 4.75), (.42, .10, 1), (.10, 1, -.2), 6.2, 4.8, (148, 138, 98), (206, 200, 170), [(0,.16),(.28,.40),(.62,.50),(.90,.36),(1,.08),(.95,-.20),(.74,-.42),(.40,-.42),(.14,-.24),(0,-.14)])
     traced('pelvic', 1.9, 1.3, .35, (196, 190, 160), (120, 114, 90), [(14.0,-5.8),(15.2,-7.6),(17.2,-9.2),(19.4,-10.1),(20.4,-9.6),(20.2,-8.2),(18.8,-6.8),(16.4,-5.8)])
-elif CARP:                                           # broad paddles, held out
-    wing('pectoral', 3.0, 5.8, (140, 102, 60), (190, 128, 66), [(10.1,-5.2),(10.6,-7),(11.6,-9),(13,-10.7),(14.2,-11.9),(15,-11.95),(15.3,-10.5),(15.6,-8.7),(15.2,-7),(14.3,-6.0),(12.2,-5.2)])
-    wing('pelvic', 1.7, 3.0, (170, 120, 62), (210, 124, 46), [(18.2,-7.4),(19,-10),(20.3,-11.3),(21.5,-12.25),(23,-12.75),(24.1,-12.65),(24.15,-12),(23.6,-10.6),(22.8,-8.8),(22.2,-7.6)])
+elif CARP:                                           # broad flat paddles, held out
+    traced('pectoral', 3.3, 4.6, None, (140, 102, 60), (190, 128, 66), [(10.1,-5.2),(10.6,-7),(11.6,-9),(13,-10.7),(14.2,-11.9),(15,-11.95),(15.3,-10.5),(15.6,-8.7),(15.2,-7),(14.3,-6.0),(12.2,-5.2)])
+    traced('pelvic', 1.9, 2.4, None, (170, 120, 62), (210, 124, 46), [(18.2,-7.4),(19,-10),(20.3,-11.3),(21.5,-12.25),(23,-12.75),(24.1,-12.65),(24.15,-12),(23.6,-10.6),(22.8,-8.8),(22.2,-7.6)])
 elif TROUT:
     paired('pectoral', at(11.9, -3.3, 2.35), (.44, -.14, 1), (.35, 1, 0), 5.4, 2.5, (150, 118, 62), (198, 168, 104), [(0,.14),(.45,.40),(.96,.46),(1,.30),(.86,-.12),(.62,-.46),(.24,-.40),(0,-.16)])
     paired('pelvic', at(22.4, -4.2, 1.1), (.28, -.52, 1), (.5, .8, .6), 5.6, 4.1, (212, 168, 76), (238, 220, 160), [(0,.16),(.52,.48),(.80,.10),(1,-.30),(.94,-.44),(.60,-.42),(.24,-.30),(0,-.14)])
@@ -1015,20 +1015,11 @@ for b, k, ph in zip(SPINE, [.8, 1, 1.2, 1.4, 1.6, 2.4, 3], [0, 12, 24, 36, 48, 6
 gape(a, (3.5, .7, 0, GAPE), (6, .7, 100, 9))
 a['root'] = {'rotation': [S(1.6, .27), S(3, .21, 50), f'math.sin(query.anim_time * 980 - 40) * 4 * {gate}']}
 pair(a, 'pectoral', y=S(9, .7, 60, 20)); pair(a, 'pelvic', y=10); fins(a, .8, .95, .95); A['held'] = (a, None)
-# held out by the lip with a hand under the belly: the body sags between the two, folds over the hand, and the tail hangs and wobbles like the soft thing it is
+# held level: lip in the right hand, the root of the tail in the left. The body stays as straight as it is in the water; mouth and gills work, the tail fin waves, now and then a shudder
 gate = 'math.clamp(math.sin(query.anim_time * 61) * 6 - 4.9, 0.03, 1)'
-SAG = [6, 8, -11, -17, -18, -22, 0]                  # spine1..5, tail, tail_tip: up toward the hand, then down; the fin itself stays in one sheet
-a = thrash([-3, 2, 3, 4, 5, 5, 9, 12], [0, 12, 30, 50, 72, 96, 125, 155], 860, gate); gape(a, (2.5, .55, 0, GAPE*.8), (6, .55, 90, 9))
-for i, (b, k) in enumerate(zip(SPINE, SAG)):
-    a[b]['rotation'][0] = f'{k} + math.sin(query.anim_time * 205 - {i*38}) * {.7 + .45*i:.2f} + math.sin(query.anim_time * 860 - {i*30}) * {.6*i:.1f} * {gate}' if i < 6 else 0
-    a[b]['rotation'][1] += f' + math.sin(query.anim_time * 74 - {i*24}) * {.5 + .55*i:.2f}'
-pair(a, 'pectoral', y=S(6, .5, 60, 14)); pair(a, 'pelvic', y=S(4, .57, 40, 10)); fins(a, .7, .9, .92)
-def spread(out, name):
-    """Bending down opens the back like a fan: each piece of a fin reaches over to its neighbour, as the skin between the rays would."""
-    p, q, edge, front, back = PIECE[name]; up = edge > 0; h = abs(edge - .4) * (out.setdefault(name, {'scale': [1, 1, 1]})['scale'][1] if up else 1)
-    def gap(t): i = min(range(1, 6), key=lambda i: abs(JOINTS[i] - t)); k = -SAG[i - 1] if up else SAG[i - 1]; return h * math.tan(math.radians(max(0, k) + 4)) * .56
-    a_, b_ = gap(p)*front, gap(q)*back; out[name]['scale'][2] = round((q - p + a_ + b_) / (q - p), 3); out[name]['position'] = [0, 0, round((b_ - a_) / 2, 2)]
-for b in PIECE: spread(a, b)
+a = thrash([-1.5, 1, 1.6, 2, 1.8, 1.4, 7, 9], [0, 12, 30, 50, 72, 96, 125, 155], 860, gate); gape(a, (2.5, .55, 0, GAPE*.8), (6, .55, 90, 9))
+for b, k in (('tail', 3), ('tail_tip', 4)): a[b]['rotation'][1] += f' + math.sin(query.anim_time * 74) * {k}'
+pair(a, 'pectoral', y=S(6, .5, 60, 14)); pair(a, 'pelvic', y=S(4, .57, 40, 10)); fins(a, .7, .9, .95)
 A['cradled'] = (a, None)
 if CARP:                                             # rooting: tips nose down on the bed, sucks up mud in quick puffs with the mouth pushed out, then levels off and chews
     END = 9.6; M_AT = at(.6, float(mouth(.6))) - at(20); PITCH = {0:9, .5:24, 1.1:41, 2.0:45, 3.2:42, 4.4:46, 5.0:43, 5.8:27, 6.6:14, 7.6:11, 8.8:10, END:9}; HIGH = {0:5.4, .5:3.2, 1.1:.5, 2.0:.1, 3.2:.6, 4.4:.1, 5.0:.4, 5.8:3.0, 6.6:5.2, 7.6:5.8, 8.8:5.7, END:5.4}
@@ -1059,21 +1050,33 @@ def by_length(where, *a):
     lo, hi = (hold(*a, where(n)) for n in (10., 20.)); out = {'rotation': lo[0], 'position': [], 'scale': [f'{LEN} / 48'] * 3}
     for p, q in zip(lo[1], hi[1]): out['position'].append(f'{p - (q - p):.2f} + {LEN} * {(q - p) / 10:.3f}')
     return out
-LIP = lambda n: [2.6 + n*.11, EYE_Y - .3 + n*.42, -7.5 - n*.70]
+LIP = lambda n: [2.6 + n*.11, EYE_Y - .3 + n*.42, -5.6 - n*.49]
 FP = by_length(LIP, *FIRST_PERSON, UPRIGHT)
 ARM_FP = by_length(LIP, *FIRST_PERSON, facing([-.80, .50, -.33], [.2, 1, .35])); ARM_FP['scale'] = [f'0.24 + {LEN} * 0.022'] * 2 + [f'0.4 + {LEN} * 0.024']     # a smaller hand keeps small fish in sight
 TP_ARM = [-78, -14, 0]
 PALM = np.array([5., 22, 0]) + matrix(TP_ARM) @ np.array([1., -10.2, -.6])       # end of the raised arm
 TP = by_length(lambda n: PALM, TP_ARM, [0, 0, 0], np.eye(3), facing([0, 1, 0], [.5, 0, -.86]))
-# the long ones take both hands: the right holds the lip, off to the right, the left is under the belly. Fish of 45 cm and over.
+# the long ones take both hands: the right holds the lip, the left the root of the tail, the fish level across the front. Fish of 45 cm and over.
 TWO = not GILL
+def two_arms(n):
+    """File angles of both arms that put the palms as far apart as lip and tail root of a fish `n` pixels long, and the right palm."""
+    lo, hi = -40., 80.
+    palm = lambda yaw: np.array([5., 22, 0]) + matrix([ARM_PITCH, yaw, 0]) @ np.array([1., -10.2, -.6])
+    for _ in range(40): mid = (lo + hi) / 2; lo, hi = (mid, hi) if palm(mid)[0] < n*.40 else (lo, mid)
+    return [ARM_PITCH, round(lo, 1), 0], palm(lo)
+ARM_PITCH = -66
 if TWO:
-    LIP2 = lambda n: [1.2 + n*.40, EYE_Y - .6 + n*.02, -7.5 - n*.52]
-    CRADLE_FP = by_length(LIP2, *FIRST_PERSON, facing([1, .52, .12], [-.52, 1, -.16]))
-    CRADLE_ARM = by_length(lambda n: [LIP2(n)[0] - (0 if CARP or MAH else .035*n + .25), *LIP2(n)[1:]], *FIRST_PERSON, facing([-.86, .36, -.36], [.2, 1, .35])); CRADLE_ARM['scale'] = ARM_FP['scale']
-    ARM_R, ARM_L = [-74, 16, 0], [-55, 42, 0]
-    PALM2 = np.array([5., 22, 0]) + matrix(ARM_R) @ np.array([1., -10.2, -.6])
-    CRADLE_TP = by_length(lambda n: PALM2, ARM_R, [0, 0, 0], np.eye(3), facing([1, .50, .10], [-.50, 1, 0]))
+    WRIST = float(min(np.arange(33, 39.6, .25), key=lambda t: float(top(t) - bot(t))))                              # where the tail root is thinnest
+    drop = lambda y: math.degrees(math.asin(np.clip((at(WRIST)[1] - GRIP[1] - y) / (at(WRIST)[2] - GRIP[2]), -1, 1)))         # tips the fish so that lip and tail root are level
+    def level(tilt, turn=0.): t = math.radians(tilt); return facing([math.cos(t), math.sin(t), turn], [-math.sin(t), math.cos(t), -.20 if turn else 0.])
+    LIP2 = lambda n: [.3 + n*.42, EYE_Y - 1.7 - n*.10, -4.0 - n*.35]
+    CRADLE_FP = by_length(LIP2, *FIRST_PERSON, level(drop(0), .06))
+    CRADLE_ARM = by_length(LIP2, *FIRST_PERSON, facing([-.80, .44, -.40], [.3, 1, .35])); CRADLE_ARM['scale'] = ARM_FP['scale']
+    # third person: the arms open wider for longer fish, so the pose is a curve through every length rather than a line
+    N = np.arange(8, 25.); poses = [hold(two_arms(n)[0], [0, 0, 0], np.eye(3), level(drop(.6 * 48 / 17)), two_arms(n)[1]) for n in N]
+    def curve2(ys):
+        ys = np.unwrap(np.array(ys), period=360); c = np.polyfit(N, ys, 3); assert np.abs(np.polyval(c, N) - ys).max() < .6, (KIND, ys); return f'{c[3]:.3f} + {LEN} * ({c[2]:.4f} + {LEN} * ({c[1]:.5f} + {LEN} * {c[0]:.6f}))'
+    CRADLE_TP = {'rotation': [curve2([p[0][i] for p in poses]) for i in range(3)], 'position': [curve2([p[1][i] for p in poses]) for i in range(3)], 'scale': [f'{LEN} / 48'] * 3}
     HAND = {'scale': [f'(0.35 + {LEN} * 0.018) * 48 / {LEN}'] * 3}; NONE = {'scale': [0, 0, 0]}
 ANIMS = {}
 for nm, (b, length) in A.items():
@@ -1087,12 +1090,13 @@ if TWO:
 if KIND == 'largemouth_bass': ANIMS['animation.largemouth_bass.player_lift'] = {'loop': True, 'bones': {
     'rightarm': rot(*[f'variable.is_first_person ? 0 : {v}' for v in (TP_ARM[0] + 18, TP_ARM[1], 0)])}}
 
-if KIND == 'largemouth_bass': ANIMS['animation.largemouth_bass.player_cradle'] = {'loop': True, 'bones': {        # both arms held still, whatever the walk would do with them
-    b: rot(*[f'variable.is_first_person ? 0 : {v} - this' for v in arm]) for b, arm in (('rightarm', ARM_R), ('leftarm', ARM_L))}}
+if KIND == 'largemouth_bass':                        # both arms held still, whatever the walk would do with them; one pose for each length of fish, in pixels
+    for n in range(8, 25):
+        (px, yaw, _), _p = two_arms(n); ANIMS[f'animation.largemouth_bass.player_cradle_{n}'] = {'loop': True, 'bones': {b: rot(*[f'variable.is_first_person ? 0 : {v} - this' for v in (px, yaw*k, 0)]) for b, k in (('rightarm', 1), ('leftarm', -1))}}
 
 glove(M, GRIP)
 if TWO:
-    t = 25.; cradle(M, 'cradle', at(t, float(bot(t)) + .7), float(wid(t))*.72/1.75, .34, next(b for b in reversed(['body'] + SPINE) if M.bones[b]['pivot'][2] <= Z0 + t))
+    cradle(M, 'cradle', at(WRIST, float(bot(WRIST)) + .5), float(wid(WRIST))*.72/1.75, .30, next(b for b in reversed(['body'] + SPINE) if M.bones[b]['pivot'][2] <= Z0 + WRIST))
 
 if __name__ == '__main__':
     img, used = M.atlas.pack()

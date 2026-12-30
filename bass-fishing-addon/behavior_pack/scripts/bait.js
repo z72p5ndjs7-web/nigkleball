@@ -65,11 +65,12 @@ function lead(s, t) {
   const to = sub(s.goal, s.at), d = len(to); if (d < .5) { s.goal = undefined; if (s.home ? !s.out : Math.random() < .45) s.rest = t + (s.home ? 100 + 200 * Math.random() : 40 + 120 * Math.random()); return; }
   s.dir = Math.atan2(to.z, to.x); const step = add(s.at, unit(to, Math.min(d, t < s.scare ? .13 : BAIT.kinds[s.kind].pace))); if (isWater(s.dim, step)) s.at = step; else s.goal = undefined;
 }
-/** Away from `from`, each fish its own way. */
+/** Away from `from` and from the middle of the school, so that it bursts apart rather than moving off in one piece. */
 function startle(s, from, t, reach) {
+  const all = [...s.fish.values()].filter(m => alive(m.e)).map(m => m.e.location), mid = all.reduce((o, p) => ({ x: o.x + p.x / all.length, y: 0, z: o.z + p.z / all.length }), { x: 0, y: 0, z: 0 });
   for (const m of s.fish.values()) {
     if (!alive(m.e) || t < m.flee || isBusy(m.e)) continue; const d = sub(add(m.e.location, { x: 0, y: .1, z: 0 }), from), n = len(d); if (n > reach) continue;
-    const a = Math.atan2(d.z, d.x) + (Math.random() - .5) * 1.5; m.flee = t + 9 + Math.floor(8 * Math.random()); m.away = { x: Math.cos(a) * BAIT.dash, y: (Math.random() - .45) * .1, z: Math.sin(a) * BAIT.dash };
+    const q = m.e.location, out = unit({ x: q.x - mid.x, y: 0, z: q.z - mid.z }), off = unit({ x: d.x, y: 0, z: d.z }), a = Math.atan2(off.z + 1.3 * out.z, off.x + 1.3 * out.x) + (Math.random() - .5) * 1.5; m.flee = t + 9 + Math.floor(8 * Math.random()); m.away = { x: Math.cos(a) * BAIT.dash, y: (Math.random() - .45) * .1, z: Math.sin(a) * BAIT.dash };
   }
   let shown = 0; for (const m of s.fish.values()) if (shown < 5 && alive(m.e) && t < m.flee) { const p = m.e.location, top = surfaceY(s.dim, p); if (top - p.y < .9) { splash(s.dim, { ...p, y: top }, .16, shown++ ? 0 : .3); } }       // a school that scatters at the top patters like rain
   s.scare = Math.max(s.scare, t + 60);

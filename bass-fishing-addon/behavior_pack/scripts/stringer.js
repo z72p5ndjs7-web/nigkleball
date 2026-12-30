@@ -1,7 +1,7 @@
 // Caught fish: up to five live in one inventory slot, and the one on top is lifted by the lip.
 import { world, system, ItemStack } from '@minecraft/server';
 import { ActionFormData } from '@minecraft/server-ui';
-import { NET, PER_SLOT, SCOOP, SPECIES, TWO_HANDS, blocksOf, heldId, label, readId, sizeOf, weigh } from './config.js';
+import { NET, PER_SLOT, SCOOP, SPECIES, TWO_HANDS, blocksOf, clamp, heldId, label, readId, sizeOf, weigh } from './config.js';
 import { actionBar, add, aim, alive, blockAt, isWater, now, quietly, sound, splash, sub, waterAhead } from './util.js';
 import { flee, forgetFish, isBusy, isFish, isHooked, near, readFish, smallNear, spawnFish } from './fish.js';
 
@@ -140,8 +140,9 @@ const quoted = ids => ids.map(id => `'${id}'`).join(', ');
 const inOne = quoted(Object.entries(SPECIES).flatMap(([k, s]) => Array.from({ length: k === 'lb' ? 6 : s.sizes.length }, (_, i) => `${s.catch}${i + 1}`)));
 const inTwo = quoted(Object.values(SPECIES).flatMap(s => s.sizes.flatMap((z, i) => (s.sizes[i + 1]?.from ?? 999) > TWO_HANDS && s.promise[2][1] >= TWO_HANDS ? [`${s.catch}${i + 1}_two`] : [])));
 export function lift(player) {
-  const two = bagOf(player)?.getItem(player.selectedSlotIndex)?.typeId.endsWith('_two');
-  quietly(() => player.playAnimation(`animation.largemouth_bass.player_${two ? 'cradle' : 'lift'}`, { controller: 'bass_lift', blendOutTime: .2, stopExpression: `!query.is_item_name_any('slot.weapon.mainhand', 0, ${two ? inTwo : inOne})` }));
+  const item = bagOf(player)?.getItem(player.selectedSlotIndex), two = item?.typeId.endsWith('_two'), [f] = two ? readSlot(item) : [];
+  const pose = f ? `cradle_${clamp(Math.round(blocksOf(f.kind, f.cm) * 16 / .9375), 8, 24)}` : 'lift';          // the longer the fish, the wider the arms
+  quietly(() => player.playAnimation(`animation.largemouth_bass.player_${pose}`, { controller: 'bass_lift', blendOutTime: .2, stopExpression: `!query.is_item_name_any('slot.weapon.mainhand', 0, ${f ? inTwo : inOne})` }));
 }
 /** Fish caught with an older version may sit in another item than they would now: move them over. */
 function refit(player) {

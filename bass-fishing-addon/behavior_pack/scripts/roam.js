@@ -34,6 +34,7 @@ function level(kind, c, pads = false, trip = false) {
   if (kind === 'lb') y = pads ? c.top - .7 - .5 * x : c.floor + .12 + room * .75 * x;
   else if (kind === 'sb') y = c.floor + .12 + room * (trip && Math.random() < .05 ? x : .35 * x * x);                                         // hugs the bottom, all but one trip in twenty, and always where it rests
   else if (kind === 'bg') y = pads ? c.top - .6 - .5 * x : c.top - .6 - (.2 + .8 * x) * Math.min(room, BLUEGILL.deep);
+  else if (HABIT[kind].hugs) y = c.floor + .12 + x * HABIT[kind].hugs * (c.depth < 2.6 ? .4 : 1);                                                   // in two blocks of water it keeps to the lower one
   else { const h = HABIT[kind]; y = c.top - .55 - lerp(h.level[0], h.level[1], x) * Math.min(room, h.reach); }
   return clamp(y, c.floor + .08, Math.max(c.floor + .08, c.top - .5));
 }
@@ -86,14 +87,15 @@ function* lookOver(dim, c, entry) {
     if (near >= HAUNT.weeds) spot(i, cell[i] === 3 ? -.5 : .5, cell[i] === 3, Math.min(3, 1.4 + near / 7)); if (++n % 20 === 0) yield;
   }
   // Wood of any kind and shape: water right beside it, or in its shade under a pier or a fallen trunk. The more of it, the better.
-  const box = new BlockVolume({ x: x0, y: y0, z: z0 }, { x: x0 + W - 1, y: y0 + H - 1, z: z0 + W - 1 }), logs = quietly(() => dim.getBlocks(box, { includeTypes: wooden() }, true)), wood = [], taken = new Set(), per = new Map(); n = 0;
+  const box = new BlockVolume({ x: x0, y: y0, z: z0 }, { x: x0 + W - 1, y: y0 + H - 1, z: z0 + W - 1 }), logs = quietly(() => dim.getBlocks(box, { includeTypes: wooden() }, true)), wood = [], taken = new Set(), per = new Map(), tall = new Map(); n = 0;
   const roots = new Set(); for (const b of quietly(() => dim.getBlocks(box, { includeTypes: ['minecraft:mangrove_roots', 'minecraft:muddy_mangrove_roots'] }, true))?.getBlockLocationIterator() ?? []) roots.add(b.x - x0 + W * (b.z - z0) + UP * (b.y - y0));
   yield; for (const b of logs?.getBlockLocationIterator() ?? []) { const i = b.x - x0 + W * (b.z - z0) + UP * (b.y - y0); wood.push(i); const k = Math.floor(i % W / 5) + 9 * Math.floor(i % UP / W / 5); per.set(k, (per.get(k) ?? 0) + 1); if (++n % 60 === 0) yield; if (n > 2400) break; }
   for (const i of wood) {
     const x = i % W, z = Math.floor(i % UP / W), good = 3.4 + Math.min(1.6, .1 * (per.get(Math.floor(x / 5) + 9 * Math.floor(z / 5)) ?? 0)); if (++n % 40 === 0) yield;
-    const put = (j, up) => { if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); Object.assign(spots[spots.length - 1], { share: .6, wood: true, roots: roots.has(i) }); } };
+    const put = (j, up) => { if (j >= 0) tall.set(j % UP, Math.max(tall.get(j % UP) ?? 0, Math.floor(i / UP))); if (j >= 0 && j < cell.length && cell[j] === 1 && !taken.has(j % UP)) { taken.add(j % UP); spot(j, up, false, good); Object.assign(spots[spots.length - 1], { share: .6, wood: true, roots: roots.has(i) }); } };
     if (x > 0) put(i - 1, .5); if (x < W - 1) put(i + 1, .5); if (z > 0) put(i - W, .5); if (z < W - 1) put(i + W, .5); put(i - UP, .4); if (i >= UP && !cell[i - UP]) put(i - 2 * UP, .4);
   }
+  for (const s of spots) if (s.wood) { const k = Math.floor(s.x) - x0 + W * (Math.floor(s.z) - z0); let y = H - 1; while (y > 0 && !wet(k + UP * y)) y--; s.high = (tall.get(k) ?? 0) >= y; }                  // comes up to the surface
   yield* stones(dim, cell, [x0, y0, z0, W, H, UP], spots);
   // Anything that stands in the water: up to nine blocks across with water all round it, two high or reaching the surface.
   const NEXT = [1, -1, W, -W], seen = new Uint8Array(cell.length), post = [], stands = new Uint8Array(cell.length);
@@ -126,14 +128,14 @@ function* stones(dim, cell, [x0, y0, z0, W, H, UP], spots) {
 /** How much this kind of fish thinks of a spot. Largemouth, bluegill and the small fish like timber, weeds and lily pads about equally;
  *  smallmouth go for timber, the deeper down the better. */
 export function appeal(kind, s, sea) {
-  const h = HABIT[kind]; if (h) return s.good * (s.rock ? h.rock : s.wood ? h.wood * (s.roots ? h.roots ?? 1 : 1) : h.weeds);
+  const h = HABIT[kind]; if (h) return s.good * (s.rock ? h.rock : s.wood ? h.wood * (s.roots ? h.roots ?? 1 : 1) * (h.high && !s.high ? .15 : 1) : s.pads ? h.pads ?? h.weeds : h.weeds);
   if (s.rock) return 0; if (kind !== 'sb') return s.wood ? 2.7 + (s.good - 3.4) * .3 : s.good;
   return (s.wood ? s.good * 1.5 : s.good * .4) * clamp(.8 + (sea - s.y) * .10, .7, 2.2);
 }
 function chooseHome(m, t) {
   const spots = coverNear(m.f.dimension, m.f.location, t); if (!spots) return false;
-  m.look = t + (spots.length ? 600 : 150) + 200 * Math.random(); const p = m.f.location, others = [...minds.values()].filter(o => o !== m && o.home && o.f.isValid && o.f.dimension.id === m.f.dimension.id).map(o => o.home);
-  const sea = surfaceY(m.f.dimension, mid(m.f)), worth = s => appeal(m.kind, s, sea) * (.7 + .6 * Math.random()) / (1 + dist(s, p) * .12) / (1 + (s.share ?? 1.5) * others.filter(o => dist(o, s) < 1.6).length);                 // wood is worth sharing
+  m.look = t + (spots.length ? 600 : 150) + 200 * Math.random(); const p = m.f.location, others = [...minds.values()].filter(o => o !== m && o.home && o.f.isValid && o.f.dimension.id === m.f.dimension.id).map(o => ({ ...o.home, kind: o.kind })), { alone } = HABIT[m.kind] ?? {}, rivals = alone ? others.filter(o => o.kind === m.kind) : [];
+  const sea = surfaceY(m.f.dimension, mid(m.f)), worth = s => appeal(m.kind, s, sea) * (.7 + .6 * Math.random()) / (1 + dist(s, p) * .12) / (1 + (s.share ?? 1.5) * others.filter(o => dist(o, s) < 1.6).length) * (rivals.some(o => dist(o, s) < alone) ? .03 : 1);                 // wood is worth sharing
   const best = spots.map(s => ({ s, w: worth(s) })).filter(o => o.w > 0).sort((a, b) => b.w - a.w).map(o => o.s);
   // first whatever it can see from here, then ways round a corner
   for (const [some, straight] of /** @type {[typeof best, boolean][]} */ ([[best.slice(0, 24), true], [best.slice(0, 4), false]])) for (const s of some) {
@@ -243,7 +245,7 @@ function keepUp(m, head, t) {
   const h = head.f, a = h.getRotation().y * Math.PI / 180, q = h.location, wide = HABIT[m.kind].spread, dim = m.f.dimension, from = mid(m.f);
   if (!m.slot || t > m.slot.until) m.slot = { a: -(.6 + 2.2 * Math.random()) * wide, b: (Math.random() < .5 ? -1 : 1) * (.35 + .9 * Math.random()) * wide, up: (Math.random() - .5) * .9, until: t + 300 + 400 * Math.random() };
   const lead = 1.6 + m.slot.a, seat = { x: q.x - Math.sin(a) * lead - Math.cos(a) * m.slot.b, y: q.y + m.slot.up, z: q.z + Math.cos(a) * lead - Math.sin(a) * m.slot.b };
-  const c = column(dim, seat); if (c) seat.y = clamp(seat.y, c.floor + .1, Math.max(c.floor + .1, c.top - .5)); m.goals = [c && waterBetween(dim, from, add(seat, { x: 0, y: .2, z: 0 })) ? seat : { ...q }]; m.late = t + 60;
+  const c = column(dim, seat); if (c) seat.y = clamp(seat.y, c.floor + .1, Math.max(c.floor + .1, Math.min(c.top - .5, HABIT[m.kind].hugs ? c.floor + HABIT[m.kind].hugs * (c.depth < 2.6 ? .5 : 1.1) : 1e9))); m.goals = [c && waterBetween(dim, from, add(seat, { x: 0, y: .2, z: 0 })) ? seat : { ...q }]; m.late = t + 60;
   const back = sub(q, m.f.location), behind = -Math.sin(a) * back.x + Math.cos(a) * back.z + m.slot.a; m.hurry = clamp(1 + behind * .16, .72, 1.7);
 }
 function plan(m, t) {
@@ -281,8 +283,14 @@ function graze(m, t) {
   if (GRAZE.sips.includes(age % GRAZE.round)) { const a = f.getRotation().y * Math.PI / 180, n = lengthOf(f) * .28; puff(dim, 'bass:silt', { x: p.x - Math.sin(a) * n, y: g.floor + .08, z: p.z + Math.cos(a) * n }); }
   return true;
 }
+/** A school feeds together: the others go down when the first does, close by it, and come away when it does. */
+function atTable(m, t) {
+  const head = m.head && alive(m.head.f) && m.head !== m ? m.head : undefined; if (!head) return;
+  if (!m.meal) m.grazeAt = head.meal && dist(head.f.location, m.f.location) < 4.5 ? Math.min(m.grazeAt ?? 1e9, t + 40 * Math.random()) : Math.max(m.grazeAt ?? 0, t + 60);
+  else if (!head.meal && m.meal.at) m.meal.last = Math.min(m.meal.last, Math.ceil((t - m.meal.at) / GRAZE.round * 2) * GRAZE.round / 2);
+}
 function cruise(m, t) {
-  if (HABIT[m.kind].grazes && graze(m, t)) return;
+  if (HABIT[m.kind].grazes) { if (t % 10 === m.beat) atTable(m, t); if (graze(m, t)) return; }
   if (HABIT[m.kind].leaps && t >= m.leapAt && leap(m, t)) return;
   const head = HABIT[m.kind].pack && (t % 10 === m.beat ? m.head = headOf(m, t) : m.head); if (head && !alive(head.f)) m.head = undefined;
   if (head && alive(head.f) && !isBusy(head.f)) { if (t % 4 === m.beat % 4 || !m.goals.length) keepUp(m, head, t); m.home = head.home; }
