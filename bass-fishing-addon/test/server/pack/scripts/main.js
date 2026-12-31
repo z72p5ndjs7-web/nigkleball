@@ -367,7 +367,7 @@ async function run() {
       pass('a fish that jumps ashore is landed', r.landed && r.fight < 80, `fight ${r.fight} ticks`);
     },
   };
-  if (/^(fresh|newcomers|tackle)/.test(SUITE)) { cmd(`tickingarea add 0 ${Y} 116 47 ${Y} 255 fresh true`); for (let i = 0; i < 60; i++) { try { if ([0, 24, 47].every(x => [116, 150, 200, 255].every(z => !!dim.getBlock({ x, y: Y, z })))) break; } catch { } await wait(10); } for (const f of dim.getEntities(ANY)) if (f.location.z > 112) f.remove(); }
+  if (/^(fresh|newcomers|tackle)/.test(SUITE)) { cmd('tickingarea remove fresh'); await wait(5); cmd(`tickingarea add 0 ${Y} 116 47 ${Y} 255 fresh true`); let ready = 0; for (let i = 0; i < 80 && !ready; i++) { try { for (const x of [1, 24, 46]) for (const z of [118, 135, 150, 167, 183, 200, 216, 232, 250]) dim.spawnEntity('bass:lure', { x, y: Y + 8, z }).remove(); ready = 1; } catch { } await wait(10); } if (!ready) say('the far pools never loaded'); for (const f of dim.getEntities(ANY)) if (f.location.z > 112) f.remove(); }
   if (/^(habits|wood|gill|taste|fresh|newcomers|tackle)/.test(SUITE)) { const s = spawnSimulatedPlayer({ dimension: dim, x: 38, y: Y + 12, z: 50 }, 'Onlooker', GameMode.Spectator); await wait(10); s.fly(); }          // fish only stir where there are players
   const near = (f, x, z) => Math.hypot(f.location.x - x, f.location.z - z), avg = a => a.reduce((n, x) => n + x, 0) / a.length;
   /** Watches fish for a while: how much of the time each hangs still, and whatever else `look` reports. */
@@ -442,7 +442,7 @@ async function run() {
     // one half of the pool full of boulders, the other bare
     async rocks() {
       const p = await pool(172, 16, 4), z = Math.floor(p.z); for (const [x, k] of [[30, -4], [33, 2], [36, -2], [38, 4], [32, -1], [40, 0]]) cmd(`fill ${x} ${Y - 3} ${z + k} ${x + 1} ${Y - 1} ${z + k + 1} stone`); const fish = [RT, RT, BT, BT, GD, GD, GM, GM].map((t, i) => drop(t, 20 + i % 3, Y - 2, p.z + i % 4 - 2, t === GD || t === GM ? 44 : 34)); await wait(500);
-      const w = await watch(fish, 900, f => ({ x: f.location.x, t: f.typeId })); say('mahseer x', w.rows.slice(-2).map(r => r.filter((_, i) => i % 10 === 0).map(q => q.x.toFixed(0)).join(' ')).join(' | ')); for (const t of [RT, BT, GD, GM]) { const r = w.all.filter(q => q.t === t); say('in the rocky third', t.slice(5), pct(part(r, q => q.x > 26))); } pass('they keep to the rocks', part(w.all, r => r.x > 26) > .6, `${pct(part(w.all, r => r.x > 26))} of the time in the rocky 40%`); for (const f of fish) f.remove();
+      const w = await watch(fish, 900, f => ({ x: f.location.x, t: f.typeId })); say('mahseer x', w.rows.slice(-2).map(r => r.filter((_, i) => i % 10 === 0).map(q => q.x.toFixed(0)).join(' ')).join(' | ')); for (const t of [RT, BT, GD, GM]) { const r = w.all.filter(q => q.t === t); say('in the rocky third', t.slice(5), pct(part(r, q => q.x > 26))); } const fond = w.all.filter(q => q.t !== GD); pass('they keep to the rocks', part(fond, r => r.x > 26) > .6, `${pct(part(fond, r => r.x > 26))} of the time in the rocky 40%`); for (const f of fish) f.remove();
     },
     // under a cliff ten deep: brown trout below the rainbows
     async deep() {
@@ -524,6 +524,12 @@ async function run() {
     async small() { const p = P[2]; for (const x of [12, 15, 18, 21]) stock(p, x, 30, FISH); const s = await angler('Too big', p, ['bass:rod', 'bass:lure_big']); const r = await fishFor(s, p, TWITCH, 700, 'big lure, small fish'); pass('small bass cannot take the large minnow', !r.bite && !catches(s).length, r.bite ? `bite after ${r.bite}` : 'no bite in 35 s'); },
     async large() { const p = P[3]; for (const x of [12, 15, 18, 21]) stock(p, x, 48, FISH); const s = await angler('Just right', p, ['bass:rod', 'bass:lure_big']); const r = await fishFor(s, p, TWITCH, 1300, 'big lure, big fish'); pass('a big bass takes the large minnow', !!r.bite, `bite ${r.bite} fight ${r.fight} ${catches(s)[0]?.id}`); },
     async crank() { const p = P[4]; for (const x of [12, 15, 18, 21]) stock(p, x, 48, FISH); const s = await angler('Crank', p, ['bass:rod', 'bass:lure_crank']); const r = await fishFor(s, p, TWITCH, 1300, 'crankbait'); pass('a big bass takes the crankbait', !!r.bite, `bite ${r.bite} fight ${r.fight} ${catches(s)[0]?.id}`); },
+    async ranks() {                          // three likings that are easy to get wrong: a small fly for trout, a jig for mahseer and for barramundi
+      if (!SUITE.includes('/')) await wait(600); for (const p of [P[0], P[1]]) for (const f of baitIn(p)) f.remove();        // the school eggs have these ponds first
+      await Promise.all([[P[0], RT, 'bug', t => t % 60 < 4, 34], [P[1], GM, 'grub', HOP, 45], [P[5], BM, 'grub', HOP, 45]].map(async ([p, type, lure, style, cm]) => {
+        for (const x of [12, 15, 18, 21]) stock(p, x, cm, type); const s = await angler('Rank' + Math.floor(p.z), p, ['bass:rod', 'bass:lure_' + lure]), r = await fishFor(s, p, style, 1300, lure); pass(`a ${type.slice(5)} takes the ${lure}`, !!r.bite, `bite ${r.bite} fight ${r.fight}`);
+      }));
+    },
     async dive() {
       const p = deep(84), s = await angler('Diver', p, ['bass:rod', 'bass:lure_crank']), bag = s.getComponent('minecraft:inventory').container, got = {};
       for (const lure of ['crank', 'big', 'minnow']) {

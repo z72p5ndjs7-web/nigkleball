@@ -6,7 +6,7 @@ export const TWO_HANDS = 45;               // cm from which a fish is held level
 // Every fish. Those marked `small` swim in schools (scripts/bait.js). In `sizes`, `blocks` is the drawn length, `from` the cm at which a growing fish steps up to it,
 // `wild` the cm range of new fish, `odds` how many of 100 wild fish are that size, and `dash` how fast it
 // swims away from people, in blocks per tick (a walking player covers .22).
-// `likes` lists the lures it goes for, best first. `promise` is how big a raised fish may get: usual, lucky, rare.
+// `likes` ranks the lures it goes for, 1 (best) to 4; lures may share a rank. `promise` is how big a raised fish may get: usual, lucky, rare.
 // Optional: `adult` cm at which it breeds, `fry` cm of its young and `limit` how big those may get, `nibble` how much its largest size cares for full-size lures.
 // `other` is how much it cares for lures not on its list, `jumpy` how often it leaps on the hook (others: .45).
 // `live` is how much it cares for live bait where that differs from LIVE below.
@@ -14,7 +14,7 @@ export const TWO_HANDS = 45;               // cm from which a fish is held level
 // tools/gen_pack.py reads this list for the entities, items and models.
 export const SPECIES = {
   lb: { type: 'bass:largemouth', name: 'Largemouth Bass', model: 'largemouth_bass', moves: 'largemouth_bass', catch: 'bass:catch_', egg: 'bass:egg_', best: 'bass:best', heavy: 9.8e-6,
-    likes: ['minnow', 'popper', 'grub', 'spoon'], live: { shiner: 1.45, bluegill: 1.45 }, promise: [[28, 37], [39, 52], [54, 68]], pace: .055,
+    likes: { minnow: 1, popper: 1, grub: 1, spoon: 3 }, live: { shiner: 1.45, bluegill: 1.45 }, promise: [[28, 37], [39, 52], [54, 68]], pace: .055,
     sizes: [
       { name: 'เล็ก', blocks: .2, from: 0, wild: [15, 22], odds: 62, dash: .15 },
       { name: 'กลาง', blocks: .4, from: 24, wild: [26, 36], odds: 30, dash: .24 },
@@ -22,42 +22,42 @@ export const SPECIES = {
       { name: 'ยักษ์', blocks: 1.0, from: 54, wild: [56, 68], odds: 1, dash: .50 },
     ] },
   sb: { type: 'bass:smallmouth', name: 'Smallmouth Bass', model: 'smallmouth_bass', moves: 'largemouth_bass', catch: 'bass:smallmouth_catch_', egg: 'bass:smallmouth_egg_', best: 'bass:best_sb', heavy: 9.2e-6,
-    likes: ['grub', 'minnow', 'spoon', 'popper'], live: { shiner: 1.45 }, promise: [[28, 38], [36, 44], [43, 56]], pace: .06,
+    likes: { grub: 1, minnow: 2, spoon: 2, popper: 4 }, live: { shiner: 1.45 }, promise: [[28, 38], [36, 44], [43, 56]], pace: .06,
     sizes: [
       { name: 'เล็ก', blocks: .2, from: 0, wild: [15, 22], odds: 65, dash: .16 },
       { name: 'กลาง', blocks: .6, from: 25, wild: [28, 38], odds: 30, dash: .30 },
       { name: 'ใหญ่', blocks: .9, from: 41, wild: [43, 54], odds: 5, dash: .46 },
     ] },
   rt: { type: 'bass:trout', name: 'Rainbow Trout', model: 'rainbow_trout', moves: 'rainbow_trout', catch: 'bass:trout_catch_', egg: 'bass:trout_egg_', best: 'bass:best_rt', heavy: 6.2e-6,
-    likes: ['fly', 'spoon', 'minnow'], live: { worm: 1.1 }, promise: [[29, 40], [38, 48], [47, 66]], pace: .09,
+    likes: { fly: 1, spoon: 1, bug: 2, minnow: 3 }, live: { worm: 1.1 }, promise: [[29, 40], [38, 48], [47, 66]], pace: .09,
     sizes: [
       { name: 'เล็ก', blocks: .2, from: 0, wild: [15, 22], odds: 65, dash: .17 },
       { name: 'กลาง', blocks: .5, from: 25, wild: [28, 40], odds: 30, dash: .31 },
       { name: 'ใหญ่', blocks: .8, from: 44, wild: [47, 63], odds: 5, dash: .47 },
     ] },
   bt: { type: 'bass:brown_trout', name: 'Brown Trout', model: 'brown_trout', moves: 'brown_trout', catch: 'bass:brown_catch_', egg: 'bass:brown_egg_', best: 'bass:best_bt', heavy: 6.8e-6,
-    likes: ['minnow', 'fly'], live: { worm: 1.1 }, promise: [[29, 41], [40, 52], [52, 78]], pace: .08,
+    likes: { minnow: 1, fly: 1, spoon: 2, grub: 3 }, live: { worm: 1.1 }, promise: [[29, 41], [40, 52], [52, 78]], pace: .08,
     sizes: [
       { name: 'เล็ก', blocks: .2, from: 0, wild: [15, 22], odds: 65, dash: .17 },
       { name: 'กลาง', blocks: .5, from: 25, wild: [28, 41], odds: 30, dash: .30 },
       { name: 'ใหญ่', blocks: .8, from: 45, wild: [50, 74], odds: 5, dash: .50 },
     ] },
   pb: { type: 'bass:peacock', name: 'Peacock Bass', model: 'peacock_bass', moves: 'peacock_bass', catch: 'bass:peacock_catch_', egg: 'bass:peacock_egg_', best: 'bass:best_pb', heavy: 1.1e-5,
-    likes: ['popper', 'minnow', 'spoon', 'grub'], live: { shiner: 1.45, bluegill: 1.45 }, other: .12, promise: [[36, 48], [50, 62], [62, 80]], pace: .055,
+    likes: { popper: 1, minnow: 2, grub: 2, spoon: 2, fly: 3 }, live: { shiner: 1.45, bluegill: 1.45 }, other: .12, promise: [[36, 48], [50, 62], [62, 80]], pace: .055,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 62, dash: .19 },
       { name: 'กลาง', blocks: .6, from: 33, wild: [36, 50], odds: 32, dash: .31 },
       { name: 'ใหญ่', blocks: 1.1, from: 54, wild: [58, 80], odds: 6, dash: .52 },
     ] },
   gd: { type: 'bass:dorado', name: 'Golden Dorado', model: 'golden_dorado', moves: 'golden_dorado', catch: 'bass:dorado_catch_', egg: 'bass:dorado_egg_', best: 'bass:best_gd', heavy: 1e-5,
-    likes: ['spoon', 'minnow', 'popper'], live: { shiner: 1.45 }, jumpy: .92, promise: [[40, 54], [56, 72], [72, 94]], pace: .10,
+    likes: { spoon: 1, popper: 1, minnow: 2, grub: 4 }, live: { shiner: 1.45 }, jumpy: .92, promise: [[40, 54], [56, 72], [72, 94]], pace: .10,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [22, 32], odds: 62, dash: .20 },
       { name: 'กลาง', blocks: .7, from: 36, wild: [40, 56], odds: 32, dash: .34 },
       { name: 'ใหญ่', blocks: 1.1, from: 61, wild: [65, 90], odds: 6, dash: .54 },
     ] },
   gm: { type: 'bass:mahseer', name: 'Golden Mahseer', model: 'golden_mahseer', moves: 'golden_mahseer', catch: 'bass:mahseer_catch_', egg: 'bass:mahseer_egg_', best: 'bass:best_gm', heavy: 7.5e-6,
-    likes: ['spoon', 'popper', 'minnow', 'grub'], promise: [[38, 54], [58, 74], [78, 99]], pace: .09,
+    likes: { spoon: 1, grub: 1, popper: 2, minnow: 3 }, promise: [[38, 54], [58, 74], [78, 99]], pace: .09,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 56, dash: .20 },
       { name: 'กลาง', blocks: .7, from: 34, wild: [38, 52], odds: 32, dash: .34 },
@@ -65,39 +65,39 @@ export const SPECIES = {
       { name: 'ยักษ์', blocks: 1.3, from: 77, wild: [82, 99], odds: 2, dash: .58 },
     ] },
   ar: { type: 'bass:arowana', name: 'Asian Arowana RTG', model: 'asian_arowana', moves: 'asian_arowana', catch: 'bass:arowana_catch_', egg: 'bass:arowana_egg_', best: 'bass:best_ar', heavy: 7e-6,
-    likes: ['popper', 'minnow', 'spoon', 'fly'], jumpy: .7, promise: [[34, 48], [48, 62], [62, 84]], pace: .07,
+    likes: { popper: 1, minnow: 2, spoon: 2, fly: 2 }, jumpy: .7, promise: [[34, 48], [48, 62], [62, 84]], pace: .07,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [18, 28], odds: 62, dash: .20 },
       { name: 'กลาง', blocks: .6, from: 32, wild: [36, 50], odds: 32, dash: .32 },
       { name: 'ใหญ่', blocks: 1.0, from: 54, wild: [58, 80], odds: 6, dash: .50 },
     ] },
   bm: { type: 'bass:barramundi', name: 'Barramundi', model: 'barramundi', moves: 'barramundi', catch: 'bass:barramundi_catch_', egg: 'bass:barramundi_egg_', best: 'bass:best_bm', heavy: 7.8e-6,
-    likes: ['minnow', 'popper', 'spoon', 'grub'], live: { shiner: 1.45, bluegill: 1.45 }, jumpy: .75, promise: [[42, 60], [60, 78], [78, 100]], pace: .055,
+    likes: { minnow: 1, grub: 1, popper: 2, spoon: 2 }, live: { shiner: 1.45, bluegill: 1.45 }, jumpy: .75, promise: [[42, 60], [60, 78], [78, 100]], pace: .055,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 32], odds: 60, dash: .20 },
       { name: 'กลาง', blocks: .7, from: 36, wild: [42, 60], odds: 34, dash: .34 },
       { name: 'ใหญ่', blocks: 1.2, from: 66, wild: [74, 99], odds: 6, dash: .54 },
     ] },
   cp: { type: 'bass:carp', name: 'Common Carp', model: 'common_carp', moves: 'common_carp', catch: 'bass:carp_catch_', egg: 'bass:carp_egg_', best: 'bass:best_cp', heavy: 1.15e-5,
-    likes: [], live: { bread: 1.45, worm: 1.2, minnow: .35 }, other: 0, jumpy: .08, promise: [[40, 56], [56, 72], [74, 99]], pace: .05,
+    likes: {}, live: { bread: 1.45, worm: 1.2, minnow: .35 }, other: 0, jumpy: .08, promise: [[40, 56], [56, 72], [74, 99]], pace: .05,
     sizes: [
       { name: 'เล็ก', blocks: .3, from: 0, wild: [20, 30], odds: 56, dash: .18 },
       { name: 'กลาง', blocks: .7, from: 35, wild: [40, 56], odds: 36, dash: .30 },
       { name: 'ใหญ่', blocks: 1.4, from: 62, wild: [70, 99], odds: 8, dash: .48 },
     ] },
   bg: { type: 'bass:bluegill', name: 'Bluegill', model: 'bluegill', moves: 'bluegill', catch: 'bass:bluegill_catch_', egg: 'bass:bluegill_egg_', best: 'bass:best_bg', heavy: 1.5e-5,
-    likes: ['jig', 'bug'], live: { worm: 1.45, bread: 1 }, nibble: .07, promise: [[14, 19], [18, 23], [22, 29]], adult: 13, fry: [4, 6], limit: [13, 30], pace: .035,
+    likes: { jig: 1, bug: 2 }, live: { worm: 1.45, bread: 1 }, nibble: .07, promise: [[14, 19], [18, 23], [22, 29]], adult: 13, fry: [4, 6], limit: [13, 30], pace: .035,
     sizes: [
       { name: 'เล็ก', blocks: .2, from: 0, wild: [8, 12], odds: 60, dash: .17 },
       { name: 'กลาง', blocks: .35, from: 13, wild: [14, 19], odds: 32, dash: .22 },
       { name: 'ใหญ่', blocks: .5, from: 20.5, wild: [21, 28], odds: 8, dash: .28 },
     ] },
   shiner: { type: 'bass:shiner', name: 'Golden Shiner', model: 'golden_shiner', moves: 'baitfish', catch: 'bass:shiner_catch_', egg: 'bass:shiner_egg', best: 'bass:best_shiner', heavy: 8e-6, small: true,
-    likes: ['jig', 'bug'], promise: [[9, 13], [9, 13], [9, 13]], pace: .035, sizes: [{ name: 'ปลาเล็ก', blocks: .17, from: 0, wild: [8, 13], odds: 1, dash: .24 }] },
+    likes: { jig: 1, bug: 2 }, promise: [[9, 13], [9, 13], [9, 13]], pace: .035, sizes: [{ name: 'ปลาเล็ก', blocks: .17, from: 0, wild: [8, 13], odds: 1, dash: .24 }] },
   minnow: { type: 'bass:minnow', name: 'Minnow', model: 'baitfish_minnow', moves: 'baitfish', catch: 'bass:minnow_catch_', egg: 'bass:minnow_egg', best: 'bass:best_minnow', heavy: 8e-6, small: true,
-    likes: ['jig', 'bug'], promise: [[6, 9], [6, 9], [6, 9]], pace: .04, sizes: [{ name: 'ปลาเล็ก', blocks: .15, from: 0, wild: [5, 9], odds: 1, dash: .24 }] },
+    likes: { jig: 1, bug: 2 }, promise: [[6, 9], [6, 9], [6, 9]], pace: .04, sizes: [{ name: 'ปลาเล็ก', blocks: .15, from: 0, wild: [5, 9], odds: 1, dash: .24 }] },
 };
-// How much a fish wants the first, second, third and fourth lure on its list, and any other lure.
+// How much a fish wants a lure of the first, second, third and fourth rank, and any other lure.
 export const TASTE = [1.35, 1, .7, .42], DISLIKE = .02;
 // The same for live bait on a hook, unless the fish's own `live` says otherwise: what it likes, it likes a shade better than the best lure.
 export const LIVE = { minnow: 1.45, worm: .8, shiner: .15, bluegill: .1, bread: .04 };
@@ -234,8 +234,8 @@ export const sizeOf = (kind, cm) => SPECIES[kind].sizes.findLastIndex(s => cm >=
 /** The held-fish item for a fish: one for each size, and another of the same size for fish that take two hands. */
 export const heldId = (kind, cm) => `${SPECIES[kind].catch}${sizeOf(kind, cm) + 1}${cm >= TWO_HANDS ? '_two' : ''}`;
 export const blocksOf = (kind, cm) => SPECIES[kind].sizes[sizeOf(kind, cm)].blocks;
-/** How keen this fish is on a lure, by the order it likes them. */
-export const taste = (kind, lure, cm) => cm < (lure.min ?? 0) ? 0 : lure.bait ? (lure.bait.cm && cm < lure.bait.cm * GULP ? 0 : SPECIES[kind].live?.[lure.bait.food] ?? LIVE[lure.bait.food]) : TASTE[SPECIES[kind].likes.indexOf(lure.as ?? lure.key)] ?? (kind === 'bg' || SPECIES[kind].small ? (kind === 'bg' && sizeOf(kind, cm) === SPECIES.bg.sizes.length - 1 ? SPECIES.bg.nibble : 0) : SPECIES[kind].other ?? DISLIKE);
+/** How keen this fish is on a lure, by the rank it gives it. */
+export const taste = (kind, lure, cm) => cm < (lure.min ?? 0) ? 0 : lure.bait ? (lure.bait.cm && cm < lure.bait.cm * GULP ? 0 : SPECIES[kind].live?.[lure.bait.food] ?? LIVE[lure.bait.food]) : TASTE[SPECIES[kind].likes[lure.as ?? lure.key] - 1] ?? (kind === 'bg' || SPECIES[kind].small ? (kind === 'bg' && sizeOf(kind, cm) === SPECIES.bg.sizes.length - 1 ? SPECIES.bg.nibble : 0) : SPECIES[kind].other ?? DISLIKE);
 export const kilos = (kind, cm) => SPECIES[kind].heavy * cm ** 3.12;
 export const weigh = f => { const kg = kilos(f.kind, f.cm); return kg < .1 ? `${Math.max(1, Math.round(kg * 1000))} กรัม` : `${kg.toFixed(2)} กก.`; };
 export const label = f => `${f.cm.toFixed(1)} ซม. · ${weigh(f)} ${f.sex ? '§d♀§r' : '§b♂§r'}`;
