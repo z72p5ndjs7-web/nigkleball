@@ -3,7 +3,7 @@
 import json, os, subprocess, uuid
 from plates import ROOT, RP, write_json
 BP = os.path.join(ROOT, 'behavior_pack')
-VERSION, ENGINE = [1, 7, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 8, 0], [1, 26, 70]
 uid = lambda k: str(uuid.uuid5(uuid.NAMESPACE_URL, 'bass-fishing-addon/' + k))
 bp = lambda path, data: write_json(path, data, BP)
 
@@ -215,6 +215,7 @@ def item(name, comps, category='equipment', group=None):
 item('rod', {'minecraft:icon': 'bass_rod', 'minecraft:max_stack_size': 1, 'minecraft:hand_equipped': True, 'minecraft:interact_button': 'เหวี่ยง / กรอ',
     'minecraft:use_modifiers': {'use_duration': 3600, 'movement_modifier': .8}})
 for k in KINDS: item(f'lure_{k}', {'minecraft:icon': f'bass_lure_{k}', 'minecraft:max_stack_size': 16})
+for k, F in SMALL.items(): item(f'{k}_school_egg', {'minecraft:icon': f'bass_{k}_school_egg', 'minecraft:max_stack_size': 64, 'minecraft:interact_button': 'ปล่อยฝูงปลา'}, 'nature')
 item('worm', {'minecraft:icon': 'bass_worm', 'minecraft:max_stack_size': 64}, 'nature')
 item('feed', {'minecraft:icon': 'bass_feed', 'minecraft:max_stack_size': 64, 'minecraft:interact_button': 'โปรยอาหาร'}, 'nature')
 item('boat_item', {'minecraft:icon': 'bass_boat', 'minecraft:max_stack_size': 1, 'minecraft:interact_button': 'วางเรือ / เปลี่ยนความเร็ว'})
@@ -242,7 +243,7 @@ for K, F in FISH.items():
         if i in CRADLED[K]:
             attachable(f"{short(F['catch'])}{i}_two", f"textures/entity/{F['model']}", f"geometry.{F['model']}_held", {**{f'hold_{v}': f"animation.{F['moves']}.cradle_{v}" for v in ('first_person', 'third_person')}, 'held': f"animation.{F['moves']}.cradled"},
                 [f"variable.length = {blocks*16/.9375:.2f};"], views + ['held'])
-ICONS = ['bass_boat', 'bass_rod', 'bass_net', 'bass_feed', 'bass_worm'] + [f'bass_lure_{k}' for k in KINDS] + ['bass_' + short(F['catch'])[:-1] for F in FISH.values()] + [f"bass_{short(F['egg'])}{i}" for F in FISH.values() for i in eggs(F)]
+ICONS = ['bass_boat', 'bass_rod', 'bass_net', 'bass_feed', 'bass_worm'] + [f'bass_lure_{k}' for k in KINDS] + ['bass_' + short(F['catch'])[:-1] for F in FISH.values()] + [f"bass_{short(F['egg'])}{i}" for F in FISH.values() for i in eggs(F)] + [f'bass_{k}_school_egg' for k in SMALL]
 write_json('textures/item_texture.json', {'resource_pack_name': 'bass', 'texture_name': 'atlas.items', 'texture_data': {k: {'textures': f'textures/items/{k}'} for k in ICONS}})
 
 # ---------------------------------------------------------------- recipes
@@ -259,6 +260,8 @@ recipe('lure_grub', 'iron_nugget', ingredients=[I('iron_nugget'), I('string'), I
 recipe('lure_spoon', 'gold_nugget', ingredients=[I('iron_nugget'), I('gold_nugget'), I('gold_nugget'), I('gold_nugget')])
 recipe('lure_fly', 'feather', ingredients=[I('iron_nugget'), I('feather'), I('string'), I('brown_dye')])
 recipe('lure_deep', 'iron_nugget', ingredients=[I('iron_nugget'), I('iron_nugget'), I('blue_dye'), I('glass_pane'), {'tag': 'minecraft:planks'}])
+recipe('lure_big', 'iron_nugget', ingredients=[I('iron_nugget'), I('iron_nugget'), I('red_dye'), {'tag': 'minecraft:planks'}])
+recipe('lure_crank', 'iron_nugget', ingredients=[I('iron_nugget'), I('iron_nugget'), I('orange_dye'), I('glass_pane'), {'tag': 'minecraft:planks'}])
 recipe('lure_jig', 'iron_nugget', 2, ingredients=[I('iron_nugget'), I('feather'), I('orange_dye')])
 recipe('lure_bug', 'feather', 2, ingredients=[I('iron_nugget'), I('feather'), I('yellow_dye')])
 recipe('lure_hook', 'iron_nugget', 3, ingredients=[I('iron_nugget'), I('string')])
@@ -271,7 +274,7 @@ recipe('feed.plain', 'wheat_seeds', 3, ingredients=[I('bone_meal'), I('wheat_see
 
 # ---------------------------------------------------------------- texts
 lang = {'entity.bass:lure.name': 'เหยื่อปลอม', 'action.interact.bass_pickup': 'หยิบปลา', 'item.bass:rod': 'คันเบ็ดตีเหยื่อปลอม', 'item.bass:net': 'กระชอนตักปลา', 'item.bass:feed': 'อาหารปลา', 'item.bass:boat_item': 'Bass Boat สีดำ', 'entity.bass:boat.name': 'Bass Boat', 'entity.bass:helm.name': 'Bass Boat', 'action.interact.bass_drive': 'ขับเรือ', 'action.interact.bass_well': 'ช่องเก็บปลา', 'entity.bass:hatch.name': 'ช่องเก็บปลา', 'entity.bass:well.name': 'ช่องเก็บปลา', 'tile.bass:deck.name': 'Bass Boat',
-    'item.bass:worm': 'หนอน', **{f'entity.bass:bait_{f}.name': 'ปลาเหยื่อ' for f in ('minnow', 'shiner', 'bluegill')}, **{f"item.{l['id']}": ('' if l.get('rig') else 'เหยื่อ ') + l['name'][2:-2] for l in LURES}}
+    'item.bass:worm': 'หนอน', **{f'entity.bass:bait_{f}.name': 'ปลาเหยื่อ' for f in ('minnow', 'shiner', 'bluegill')}, **{f"item.{l['id']}": ('' if l.get('rig') else 'เหยื่อ ') + l['name'][2:-2] for l in LURES}, **{f'item.bass:{k}_school_egg': f"ไข่ฝูง {F['name']}" for k, F in SMALL.items()}}
 for K, F in FISH.items():
     lang |= {f"entity.{F['type']}.name": F['name'], f"entity.bass:well_{F['model']}.name": F['name'], **{f"item.{F['catch']}{i}": F['name'] for i in [*range(1, len(HANDS[K]) + 1), *(f'{n}_two' for n in CRADLED[K])]}, **({f"item.{F['egg']}": f"ไข่เกิด {F['name']} (1 ตัว)"} if K in SMALL else
         {f"item.spawn_egg.entity.{F['type']}.name": f"ไข่เกิด {F['name']} (สุ่มขนาด)", **{f"item.{F['egg']}{i}": f"ไข่เกิด {F['name']} ตัว{z['name']} ({z['blocks']:g} บล็อก)" for i, z in enumerate(F['sizes'], 1)}})}

@@ -131,12 +131,13 @@ export const CHASE = { notice: 7, odds: .05, bigger: 2.2, success: .35, eaters: 
 // How each kind lives. `roams`: never hangs still, always on the move, up the current where there is one. `level` is where it swims, from 0 at the surface to 1 at the
 // bottom, in the top `reach` blocks of the water; `hugs` instead keeps it within that many blocks of the bottom. `depth` is the water it looks for: [at least, at most] blocks. `rock` and `wood` are how much it is drawn to stones and
 // to timber (`roots` times that for mangrove roots, and with `high` only to wood that comes up to the surface), `weeds` to plants, `pads` to lily pads where that differs
-// (0: not at all). `alone`: keeps that many blocks between its place and that of the next of its kind. `pack` is how many keep together at most, by size; `spread` how loosely, in blocks. `leaps`: jumps for the fun of it.
+// (0: not at all). `open`: tours the open water and only now and then calls at rocks or timber. `ease`: its everyday pace by size, as a share of `pace` (others: the bigger the quicker).
+// `leaps` may be a number: that many times as long between leaps. `alone`: keeps that many blocks between its place and that of the next of its kind. `pack` is how many keep together at most, by size; `spread` how loosely, in blocks. `leaps`: jumps for the fun of it.
 export const HABIT = {
   rt: { roams: true, level: [0, 1], reach: 2.8, depth: [0, 4], rock: .8, wood: 0, weeds: 0, leaps: true },
   bt: { roams: true, level: [.45, 1], reach: 9, depth: [2, 9], rock: 1, wood: .8, weeds: 0, leaps: true },
-  gd: { roams: true, level: [.35, .95], reach: 12, depth: [2, 12], rock: 1.2, wood: .55, weeds: 0, pack: [7, 7, 7], spread: 1.9, leaps: true },
-  gm: { roams: true, level: [.82, 1], reach: 40, depth: [2.4, 3.6], rock: 1.2, wood: .4, weeds: 0, pack: [10, 10, 5, 5], spread: 1.1 },
+  gd: { roams: true, open: true, level: [.4, .65], reach: 12, depth: [3, 12], rock: 1.2, wood: .55, weeds: 0, pack: [10, 10, 10], spread: 1.9, leaps: 2, ease: [1.15, .95, .75] },
+  gm: { roams: true, level: [.82, 1], reach: 40, depth: [2.4, 3.6], rock: 1.2, wood: .4, weeds: 0, pack: [20, 20, 20, 20], spread: 1.4 },
   ar: { roams: true, level: [0, .45], reach: 1.6, depth: [1.2, 5], rock: 0, wood: 1, high: true, weeds: .15, pads: 1.8, roots: 1.4, alone: 14, leaps: true },
   bm: { level: [.25, 1], reach: 5, depth: [1.5, 7], rock: .95, wood: .7, weeds: 1.2, roots: 1.9, pack: [8, 8, 4], spread: 1.5 },
   cp: { roams: true, grazes: true, hugs: 1, depth: [1.6, 40], rock: 0, wood: 0, weeds: 0, pack: [5, 5, 5], spread: 1.7 },
@@ -154,8 +155,8 @@ export const STOCK = { every: 220, tries: 20, from: 14, to: 38, kinds: [
   { kind: 'ar', near: ['jungle', 'mangrove_swamp'], also: ['pb'], group: [1, 1], most: 3, deep: 1.2 },
   { kind: 'bm', near: ['jungle', 'mangrove_swamp'], also: ['pb', 'gd'], group: [4, 8], most: 1, deep: 1.4 },
   { kind: 'cp', mild: true, wide: 13, group: [5, 5], most: 2, deep: 1.8 },
-  { kind: 'gd', near: ['jungle', 'savanna', 'mangrove_swamp'], river: true, group: [3, 6], most: 1, deep: 1.4 },
-  { kind: 'gm', near: ['extreme_hills', 'mountain', 'mountains', 'jungle'], river: true, group: [3, 7], most: 1, deep: 1.4 },
+  { kind: 'gd', near: ['jungle', 'savanna', 'mangrove_swamp'], river: true, group: [4, 10], most: 1, deep: 1.4 },
+  { kind: 'gm', near: ['extreme_hills', 'mountain', 'mountains', 'jungle'], river: true, group: [8, 20], most: 1, deep: 1.4 },
   { kind: 'bt', cliff: true, group: [1, 2], most: 3, deep: 5 },
   { kind: 'rt', cliff: true, group: [1, 3], most: 3, deep: 3 },
 ] };
@@ -180,7 +181,7 @@ export const BOAT = { speed: [0, .25, .7], gain: [.01, .008, .010], glide: .006,
 export const WELL = { room: 20, up: 24, far: 3.25, fov: 50, kilos: f => kilos(f.kind, f.cm) };
 // `day` and `dim` (dusk to dawn) shift how well each works, but never so far that a fish's order of liking changes.
 // `rig`: a hook that has to be baited (scripts/rig.js); `bite` is then how readily a fish that likes the bait takes it.
-// `as`: liked exactly as much as that lure. `micro`: small enough for bluegill and the school fish, which leave the others alone.
+// `as`: liked exactly as much as that lure. `min`: fish shorter than this many cm cannot take it. `micro`: small enough for bluegill and the school fish, which leave the others alone.
 export const LURES = [
   { id: 'bass:lure_popper', key: 'popper', name: '§cPopper§r', radius: 13, tip: 'ลอยผิวน้ำ กดเป็นจังหวะให้น้ำแตกดังป๊อป',
     speed: .15, day: .9, dim: 1.15, onPause: .055, onMove: .012, onFall: 0 },
@@ -194,6 +195,10 @@ export const LURES = [
     speed: .09, day: 1, dim: 1.1, onPause: .050, onMove: .012, onFall: 0 },
   { id: 'bass:lure_deep', key: 'deep', as: 'minnow', name: '§9Deep Minnow§r', radius: 12, tip: 'กดค้างให้ดำลงลึกถึง 8 บล็อก แล้วปล่อยให้ลอยนิ่งเป็นพัก ๆ',
     speed: .17, day: 1.05, dim: 1, onPause: .045, onMove: .022, onFall: 0 },
+  { id: 'bass:lure_big', key: 'big', as: 'minnow', min: 35, name: '§4Large Minnow§r', radius: 14, tip: 'ตัวยาวสีแดง เฉพาะปลายาว 35 ซม. ขึ้นไป กดค้างให้ดำแล้วส่าย ปล่อยให้นิ่งเป็นพัก ๆ',
+    speed: .20, day: 1.05, dim: 1, onPause: .045, onMove: .022, onFall: 0 },
+  { id: 'bass:lure_crank', key: 'crank', as: 'minnow', name: '§6Crankbait§r', radius: 13, tip: 'ตัวอ้วนสีส้ม กดค้างให้ดำลง 4 บล็อกแล้วดิ้นถี่ ปล่อยแล้วลอยขึ้น',
+    speed: .18, day: 1.05, dim: 1, onPause: .030, onMove: .030, onFall: 0 },
   { id: 'bass:lure_jig', key: 'jig', micro: true, name: '§eMicro Jig§r', radius: 9, tip: 'เหยื่อจิ๋วสำหรับปลาเล็กกับ bluegill ปล่อยให้จมช้า ๆ แล้วกดสั้น ๆ',
     speed: .09, day: 1, dim: 1, onPause: .050, onMove: .020, onFall: .070 },
   { id: 'bass:lure_bug', key: 'bug', micro: true, name: '§6Small Fly§r', radius: 9, tip: 'แมลงจิ๋วลอยน้ำ สำหรับปลาเล็กกับ bluegill ปล่อยนิ่ง ๆ แล้วกระตุกเบา ๆ',
@@ -205,7 +210,7 @@ export const LURES = [
   { id: 'bass:lure_float', key: 'float', rig: true, name: '§cตะขอติดทุ่น§r', radius: 12, tip: 'ดูทุ่นไว้ ถ้าจมวูบให้กดทันที ถือชุดตะขอแล้วกดใช้เพื่อปรับความลึก',
     speed: .11, day: 1, dim: 1, onFall: 0, bite: .035 },
 ];
-export const DIVE = { minnow: 2.4, deep: 8 };  // how deep each runs, in blocks
+export const DIVE = { minnow: 2.4, big: 3, crank: 4, deep: 8 };  // how deep each runs, in blocks
 export const CAST = { full: 20, min: .45, speed: 1.38, lift: .16, gravity: .045, maxLine: 40 };
 // Hand net: reach in blocks, and how often a wild fish is caught, by its drawn length up to .3, .6, .9 blocks and beyond. Fish you raised never slip away.
 // Carrying one also lands a hooked fish from `landing` blocks out instead of 2.6.
@@ -230,7 +235,7 @@ export const sizeOf = (kind, cm) => SPECIES[kind].sizes.findLastIndex(s => cm >=
 export const heldId = (kind, cm) => `${SPECIES[kind].catch}${sizeOf(kind, cm) + 1}${cm >= TWO_HANDS ? '_two' : ''}`;
 export const blocksOf = (kind, cm) => SPECIES[kind].sizes[sizeOf(kind, cm)].blocks;
 /** How keen this fish is on a lure, by the order it likes them. */
-export const taste = (kind, lure, cm) => lure.bait ? (lure.bait.cm && cm < lure.bait.cm * GULP ? 0 : SPECIES[kind].live?.[lure.bait.food] ?? LIVE[lure.bait.food]) : TASTE[SPECIES[kind].likes.indexOf(lure.as ?? lure.key)] ?? (kind === 'bg' || SPECIES[kind].small ? (kind === 'bg' && sizeOf(kind, cm) === SPECIES.bg.sizes.length - 1 ? SPECIES.bg.nibble : 0) : SPECIES[kind].other ?? DISLIKE);
+export const taste = (kind, lure, cm) => cm < (lure.min ?? 0) ? 0 : lure.bait ? (lure.bait.cm && cm < lure.bait.cm * GULP ? 0 : SPECIES[kind].live?.[lure.bait.food] ?? LIVE[lure.bait.food]) : TASTE[SPECIES[kind].likes.indexOf(lure.as ?? lure.key)] ?? (kind === 'bg' || SPECIES[kind].small ? (kind === 'bg' && sizeOf(kind, cm) === SPECIES.bg.sizes.length - 1 ? SPECIES.bg.nibble : 0) : SPECIES[kind].other ?? DISLIKE);
 export const kilos = (kind, cm) => SPECIES[kind].heavy * cm ** 3.12;
 export const weigh = f => { const kg = kilos(f.kind, f.cm); return kg < .1 ? `${Math.max(1, Math.round(kg * 1000))} กรัม` : `${kg.toFixed(2)} กก.`; };
 export const label = f => `${f.cm.toFixed(1)} ซม. · ${weigh(f)} ${f.sex ? '§d♀§r' : '§b♂§r'}`;

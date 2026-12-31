@@ -96,6 +96,8 @@ const ACTS = [
   ['graze','ดูดกินที่พื้น','ปักหัวลงพื้น ยื่นปากดูดโคลนเป็นจังหวะสั้น ๆ พ่นฝุ่นออกทางเหงือก แล้วเงยขึ้นลอยนิ่งเคี้ยว ก่อนก้มลงดูดใหม่',2,'bed'],
   ['popper','Popper','เหยื่อผิวน้ำสีเหลืองทอง ปากเว้า ตาโต ดึงทีหนึ่งน้ำแตกดังป๊อป เรียกปลาได้ไกลสุด ได้ผลดีตอนเช้า เย็น และกลางคืน',16,'lake'],
   ['minnow','Minnow','เหยื่อดำกลางน้ำ ลิ้นใสข้างหน้าทำให้ดำลงและส่ายตัวตอนดึง หยุดแล้วลอยขึ้นช้า ๆ',22,'lake'],
+  ['big','Large minnow','เหยื่อตัวยาวสีแดง เฉพาะปลายาว 35 ซม. ขึ้นไปถึงจะกินได้ กดค้างให้ดำราว 3 บล็อกแล้วส่ายตัว',22,'lake'],
+  ['crank','Crankbait','ตัวอ้วนสีส้ม ลิ้นกว้างพาดำลง 4 บล็อก ดิ้นถี่ตอนดึง ปล่อยแล้วลอยขึ้น',20,'lake'],
   ['grub','Jig','ปลายางหัวจิ๊ก จมถึงพื้น หางใบพายสะบัดตอนดึง ปลามักกัดตอนปล่อยให้จม',10,'lake'],
   ['spoon','Gold spoon','แผ่นโลหะสีทองงอเป็นรูปตัว S หัวอยู่บนแกนสายและส่ายแค่นิดเดียว ตัวเอียงออกแล้วเหวี่ยงรอบแกน',20,'lake'],
   ['fly','Fly','แมลงปลอมตัวเล็ก ขนนกพันรอบเบ็ด ลอยปริ่มผิวน้ำแล้วกระตุกเบา ๆ',7,'lake'],
@@ -114,7 +116,7 @@ const ACTS = [
   ['fast','เร็วสุด','หัวเรือเชิดขึ้น ท้ายเรือกดน้ำ',150,'water'],
   ['net','กระชอน','กระชอนตักปลาใกล้ตัว ทั้งในน้ำและบนบก',0,'lake'],
   ['rod','คันเบ็ด','คันกับรอกสปินนิ่ง ตอนกรอสาย มือหมุนจะหมุนและคันจะโค้ง',0,'lake']];
-const LURES=['popper','minnow','deep','grub','spoon','fly','jig','bug'],BAIT=['shiner','bminnow'],BOAT=['drift','cruise','fast'],RIGS=['hook','sinker','float'],GEAR=[...LURES,...RIGS,'net','rod'],WELL=['wellall','well','wellnone'],SOLO=[...WELL,...GEAR,...BAIT,'school','school2',...BOAT];
+const LURES=['popper','minnow','deep','big','crank','grub','spoon','fly','jig','bug'],BAIT=['shiner','bminnow'],BOAT=['drift','cruise','fast'],RIGS=['hook','sinker','float'],GEAR=[...LURES,...RIGS,'net','rod'],WELL=['wellall','well','wellnone'],SOLO=[...WELL,...GEAR,...BAIT,'school','school2',...BOAT];
 const FISH={
   lb:{key:'largemouth_bass',move:'largemouth_bass',tab:'Largemouth',title:'Largemouth bass',bait:'minnow',likes:'minnow › popper › jig › spoon'},
   sb:{key:'smallmouth_bass',move:'largemouth_bass',tab:'Smallmouth',title:'Smallmouth bass',bait:'grub',likes:'jig › minnow › spoon › popper'},
@@ -259,8 +261,8 @@ function pose(dt){
     const kf=Object.keys(FISH).find(k=>FISH[k]===f),[ay,az,as]=all?LINEUP[kf]:[0,0,1];r.holder.position.y=ay;r.holder.position.z=az;r.holder.scale.setScalar(as);animate(r,Object.fromEntries(Object.entries(want).map(([k,v])=>[`animation.${f.move}.${k}`,v])),dt,now==='strike'?.07:.28)}
   const pull=lure?Math.max(0,Math.min(1,2.5*Math.sin(since*1.9)+.6)):.4;ctx['variable.go']=pull;
   for(const k of LURES){const r=rigs[k],on=now===k||bait&&k===sp.bait;r.holder.visible=on;if(!on)continue;
-    animate(r,{[k]:1},dt);const big=now===k;r.holder.scale.setScalar(big?k==='fly'?7.5:k==='jig'||k==='bug'?10:7:2.3);
-    r.holder.position.set(0,big?9+(k==='grub'?-12*(1-pull):k==='jig'?-7*(1-pull)+3:k==='bug'?-2:k==='minnow'||k==='deep'?6-(k==='deep'?15:9)*pull:k==='spoon'?4-6*(1-pull):k==='fly'?-4:6):4,big?0:-42)}
+    animate(r,{[k]:1},dt);const big=now===k;r.holder.scale.setScalar(big?k==='fly'?7.5:k==='jig'||k==='bug'?10:k==='big'?5.4:7:2.3);
+    r.holder.position.set(0,big?9+(k==='grub'?-12*(1-pull):k==='jig'?-7*(1-pull)+3:k==='bug'?-2:k==='minnow'||k==='deep'||k==='big'||k==='crank'?6-(k==='deep'?15:k==='crank'?12:9)*pull:k==='spoon'?4-6*(1-pull):k==='fly'?-4:6):4,big?0:-42)}
   // the hooks show each bait in turn: bread, worm, a live fish, nothing
   const turnOf=Math.floor(since/3.2)%4,rig=RIGS.includes(now);for(const k of RIGS){const r=rigs[k];r.holder.visible=now===k;if(now!==k)continue;ctx['variable.go']=0;ctx['variable.hang']=.38;animate(r,{[k]:1},dt);r.holder.scale.setScalar(k==='float'?3.4:6);r.holder.position.set(0,k==='float'?25:k==='sinker'?4:14,0);if(k==='float')r.bones.drop.o.position.y=-16*.38;
     r.bones.bread.o.visible=turnOf===0;r.bones.worm.o.visible=turnOf===1}

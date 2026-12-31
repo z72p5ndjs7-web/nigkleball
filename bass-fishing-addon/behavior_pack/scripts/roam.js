@@ -49,9 +49,14 @@ function somewhere(m, around, reach, least = .12) {
     const c = column(dim, { x, y: sea, z }) ?? column(dim, { x, y: around.y + .2, z }); if (!c) continue;
     const p = { x, y: level(m.kind, c, false, true), z }; if (!waterBetween(dim, from, add(p, { x: 0, y: .2, z: 0 }))) continue;
     const score = Math.random() + (m.kind === 'sb' ? c.depth * .5 : h ? -(h.roams ? 3 : 1.2) * wrongDepth(h, c.depth) : 0) + (h?.roams ? .5 * Math.min(1, dist(p, from) / 3) + .9 * Math.cos((yawOf(sub(p, from)) - r0) * Math.PI / 180) : 0);
-    if (score > top) { top = score; best = p; }
+    const clear = h?.open ? 1.4 * room(dim, p) : 0; if (score + clear > top) { top = score + clear; best = p; }
   }
   return best;
+}
+/** How open the water round a spot is: the share of the way to banks and timber that is clear, in eight directions, 3 and 5 blocks out. */
+function room(dim, p) {
+  let n = 0; for (let k = 0; k < 8; k++) for (const r of [3, 5]) { if (!isWater(dim, { x: p.x + Math.cos(k * .7854) * r, y: p.y, z: p.z + Math.sin(k * .7854) * r })) break; n++; }
+  return n / 16;
 }
 /** Straight there, or by way of one other spot. */
 function route(m, p, straight = false) {
@@ -260,8 +265,9 @@ function plan(m, t) {
   if (t > m.look && m.stay === undefined) { const c = currentNear(m); if (c) { m.steep = true; m.look = t + 160 + 200 * Math.random(); return go(m, t, c); } }
   // a while about some rocks or timber it likes, then a tour, and back to that place or another
   if (m.home && t > m.stay) { m.home = undefined; m.stay = undefined; m.look = t + 120 + 160 * Math.random(); m.seek = m.look; }
+  if (!m.home && t > (m.seek ?? 0) && (HABIT[m.kind].rock || HABIT[m.kind].wood) && HABIT[m.kind].open && Math.random() < .8) m.seek = t + 600 + 600 * Math.random();            // open-water fish mostly pass cover by
   if (!m.home && t > (m.seek ?? 0) && (HABIT[m.kind].rock || HABIT[m.kind].wood)) {
-    const { stay } = m; m.stay = 0; if (!chooseHome(m, t)) { m.stay = stay; m.seek = t + 8; } else if (m.home) { m.stay = t + 800 + 800 * Math.random(); if (m.goals.length) return; } else { m.stay = undefined; m.seek = t + 160; }
+    const { stay } = m; m.stay = 0; if (!chooseHome(m, t)) { m.stay = stay; m.seek = t + 8; } else if (m.home) { m.stay = t + (HABIT[m.kind].open ? 200 + 200 * Math.random() : 800 + 800 * Math.random()); if (m.goals.length) return; } else { m.stay = undefined; m.seek = t + 160; }
   }
   if (m.home) { const q = Math.random() < .6 ? perch(m) : undefined, far = dist(m.home, p) > 7; if (q && dist(q, p) > 1.6 && waterBetween(dim, mid(m.f), add(q, { x: 0, y: .2, z: 0 }))) return go(m, t, q); const s = somewhere(m, far ? p : m.home, far ? 6 : 4.5); if (s) return go(m, t, s); }
   go(m, t, somewhere(m, p, 9) ?? somewhere(m, p, 2.5));
@@ -295,11 +301,11 @@ function cruise(m, t) {
   const head = HABIT[m.kind].pack && (t % 10 === m.beat ? m.head = headOf(m, t) : m.head); if (head && !alive(head.f)) m.head = undefined;
   if (head && alive(head.f) && !isBusy(head.f)) { if (t % 4 === m.beat % 4 || !m.goals.length) keepUp(m, head, t); m.home = head.home; }
   else { m.hurry = 1; if (!m.goals.length && t > (m.think ?? 0)) { plan(m, t); if (!m.goals.length) m.think = t + 6; } }
-  glide(m, t, SPECIES[m.kind].pace * (.75 + .6 * m.big) * (m.hurry ?? 1));
+  glide(m, t, SPECIES[m.kind].pace * (HABIT[m.kind].ease?.[sizeOf(m.kind, cmOf(m.f))] ?? .75 + .6 * m.big) * (m.hurry ?? 1));
 }
 /** Out of the water for the fun of it, when there is air above and water ahead to come down in. */
 function leap(m, t) {
-  const f = m.f, dim = f.dimension, p = f.location, top = surfaceY(dim, p); m.leapAt = t + between(TROUT.leap);
+  const f = m.f, dim = f.dimension, p = f.location, top = surfaceY(dim, p); m.leapAt = t + between(TROUT.leap) * Number(HABIT[m.kind].leaps);
   for (let y = 1; y <= 3; y++) if (!blockAt(dim, { x: p.x, y: Math.floor(top) + y, z: p.z })?.isAir) return false;
   if (top - p.y > 2.2) { m.leapAt = t + 90; go(m, t, { x: p.x, y: top - .8, z: p.z }); return false; }                                  // come up first
   const a = f.getRotation().y * Math.PI / 180, dir = { x: -Math.sin(a), y: 0, z: Math.cos(a) }; let free = 0;

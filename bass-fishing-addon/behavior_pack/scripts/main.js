@@ -1,6 +1,6 @@
 // Rod, lure and fight. One session per player who has a line in the water.
 import { world, system } from '@minecraft/server';
-import { BITE_WINDOW, BOAT_ITEM, CAST, DIVE, FEED, FIGHT as F, JUMPY, LURE, LURES, NET, ROD, SCOOP, SPECIES, clamp, lerp, readId, strength } from './config.js';
+import { BAIT, BITE_WINDOW, BOAT_ITEM, CAST, DIVE, FEED, FIGHT as F, JUMPY, LURE, LURES, NET, ROD, SCOOP, SPECIES, clamp, lerp, readId, strength } from './config.js';
 import { actionBar, add, aim, alive, blockAt, column, dist, flat, isWater, len, now, pitchOf, quietly, setVelocity, sound, splash, steer, sub, surfaceY, unit, waterAhead, yawOf } from './util.js';
 import { FIGHT, JUMP, RUN, cmOf, flee, forget, forgetFish, hunt, isFish, kindOf, lengthOf, letGo, mouthOf, newFish, readFish, scatter, setState, spawnFish, watched } from './fish.js';
 import { carriesNet, isCatch, justPicked, lift, menu, release, scoop, showCatch, stow } from './stringer.js';
@@ -100,8 +100,9 @@ world.afterEvents.itemUse.subscribe(({ source: player, itemStack: item }) => {
   if (item?.typeId === BOAT_ITEM && useBoat(player)) takeOne(player);
   if (item?.typeId === NET) scoop(player);
   if (readId(item?.typeId, 'egg')) hatch(player, item);
+  if (schoolEgg(item)) hatchSchool(player, item);
 });
-world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack: item }) => { if (readId(item?.typeId, 'egg')) hatch(player, item); });
+world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack: item }) => { if (readId(item?.typeId, 'egg')) hatch(player, item); if (schoolEgg(item)) hatchSchool(player, item); });
 // On a touch screen, tapping a fish in the water counts as a hit.
 world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId === 'minecraft:player' && alive(f) && isFish(f) && heldItem(who)?.typeId === NET) scoop(/** @type {any} */ (who), f); });
 const hatched = new Map();                    // one tap can arrive through both events
@@ -110,6 +111,18 @@ function hatch(player, item) {
   const p = aim(player, 8)?.p, { kind, size } = readId(item.typeId, 'egg');
   if (!p || !SPECIES[kind].sizes[size - 1] || !quietly(() => spawnFish(player.dimension, p, newFish(kind, size - 1)))) return;
   takeOne(player); sound(player.dimension, 'random.pop', p, .6, 1.2);
+}
+/** An egg that lets a whole school of one bait fish into the water. */
+const schoolEgg = item => Object.keys(BAIT.kinds).find(k => item?.typeId === `bass:${k}_school_egg`);
+function hatchSchool(player, item) {
+  if (now() - (hatched.get(player.id) ?? -99) < 5) return; hatched.set(player.id, now());
+  const kind = schoolEgg(item), at = waterAhead(player, 9); if (!at) return actionBar(player, '§eหันหน้าไปหาน้ำใกล้ ๆ แล้วใช้ไข่ฝูง');
+  const [from, to] = BAIT.kinds[kind].school, n = Math.round(lerp(from, to, Math.random())); let out = 0;
+  for (let i = 0; i < n; i++) {
+    const q = { x: at.x + Math.random() - .5, y: at.y - .2, z: at.z + Math.random() - .5 };
+    if (quietly(() => spawnFish(player.dimension, isWater(player.dimension, q) ? q : at, newFish(kind, 0)))) out++;
+  }
+  if (!out) return; takeOne(player); sound(player.dimension, 'random.splash', at, .6, 1.4);
 }
 /** Uses up one of the item in hand, except in creative. */
 function takeOne(player) {
@@ -153,9 +166,9 @@ function workLure(s) {
     if (go && t - (s.popAt ?? 0) > 13) { s.popAt = t; s.noise = 1; sound(s.dim, 'random.pop', p, .8, .6); splash(s.dim, { ...p, y: s.top }, .4, .35); }
     const beat = t - (s.popAt ?? 0); v.x *= beat < 6 ? 1.7 : .45; v.z *= beat < 6 ? 1.7 : .45;
   } else if (lure === 'fly' || lure === 'bug') { y = float; s.noise = Math.max(s.noise, .3); }   // sits in the surface film, small but easy to spot
-  else if (lure === 'deep') y = go ? clamp((depth - DIVE.deep) * .12, -.19, .02) : depth > .15 ? .03 : 0;           // the long bill drives it down, steeply
+  else if (lure === 'deep' || lure === 'crank') y = go ? clamp((depth - DIVE[lure]) * .12, -.19, .02) : depth > .15 ? .03 : 0;           // the long bill drives it down, steeply
   else if (lure === 'jig') y = go ? (t - (s.jerkAt ?? 0) < 6 ? .07 : -.015) : -.05;
-  else if (lure === 'minnow') y = go ? (depth < DIVE.minnow ? -.055 : 0) : depth > .15 ? .022 : 0;
+  else if (lure === 'minnow' || lure === 'big') y = go ? (depth < DIVE[lure] ? -.055 : 0) : depth > .15 ? .022 : 0;
   else if (s.bait) {                                                          // a baited hook: it does the work by itself
     s.noise = s.bait.kind ? .34 : .26;
     if (lure === 'float' || lure === 'hook' && s.bait.key === 'bread') y = float; else if (lure === 'sinker') y = go ? -.05 : -.17; else if (!s.bait.kind) y = go ? .03 : -.05;

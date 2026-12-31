@@ -50,6 +50,13 @@ for i in range(1, 4):
     write_png(f'textures/items/bass_barramundi_egg_{i}.png', egg_icon(i, (116, 126, 130), (232, 236, 236), (196, 178, 96), (56, 62, 66)))
     write_png(f'textures/items/bass_carp_egg_{i}.png', egg_icon(i, (104, 70, 28), (206, 150, 66), (62, 40, 18), (52, 34, 16)))
 write_png('textures/items/bass_mahseer_egg_4.png', egg_icon(4, (168, 164, 150), (252, 206, 92), (222, 140, 30), (78, 74, 64)))
+def school_icon(*colours):                        # three small eggs huddled together: one of these lets a whole school go
+    one = egg_icon(1, *colours); out = np.zeros_like(one)
+    small = one[np.ix_((np.arange(24) * 4 // 3), (np.arange(24) * 4 // 3))]
+    for x, y in ((0, 0), (8, 0), (4, 8)):
+        part = out[y:y + 24, x:x + 24]; part[small[..., 3] > 0] = small[small[..., 3] > 0]
+    return out
+write_png('textures/items/bass_shiner_school_egg.png', school_icon((150, 124, 58), (246, 232, 170), (226, 166, 70), (74, 58, 26))); write_png('textures/items/bass_minnow_school_egg.png', school_icon((110, 118, 70), (238, 240, 236), (34, 40, 48), (52, 56, 40)))
 write_png('textures/items/bass_shiner_egg.png', egg_icon(1, (150, 124, 58), (246, 232, 170), (226, 166, 70), (74, 58, 26))); write_png('textures/items/bass_minnow_egg.png', egg_icon(1, (110, 118, 70), (238, 240, 236), (34, 40, 48), (52, 56, 40)))
 write_png('textures/particle/bass_dots.png', dots()); write_png('textures/items/bass_feed.png', feed_icon()); write_png('textures/particle/bass_ring.png', ring_()); write_png('textures/items/bass_worm.png', worm_icon())
 particle('splash', 0, '6 + (variable.size ?? 0.5) * 44', {'minecraft:emitter_shape_disc': {'radius': '0.06 + (variable.size ?? 0.5) * 0.4', 'direction': ['(variable.particle_random_2 - 0.5) * 1.5', 2, '(variable.particle_random_3 - 0.5) * 1.5']},

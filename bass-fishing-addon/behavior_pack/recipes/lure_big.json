@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shapeless":{"description":{"identifier":"bass:lure_big"},"tags":["crafting_table"],"unlock":[{"item":"minecraft:iron_nugget"}],"ingredients":[{"item":"minecraft:iron_nugget"},{"item":"minecraft:iron_nugget"},{"item":"minecraft:red_dye"},{"tag":"minecraft:planks"}],"result":{"item":"bass:lure_big","count":1}}}

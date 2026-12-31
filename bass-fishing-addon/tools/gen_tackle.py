@@ -103,6 +103,52 @@ def minnow(deep=False):
     add_treble(m, 'lure', -.86*k, -1.0, 1.15); add_treble(m, 'tail', -.05, 3.1, 1.1)
     return m
 
+def big_minnow():
+    """Long and slim, deep red over a pale orange belly with dark bars, three trebles: a mouthful that only big fish manage."""
+    m = new([0, .05, -5.3], [0, .1, 4.6], [0, .1, 5.6], 128)
+    r = curve([(0,.12),(.6,.42),(2,.60),(4.4,.60),(7,.46),(9,.26),(10,.14)]); hi = curve([(0,.14),(.8,.56),(2.6,.84),(5,.80),(7.6,.54),(9.2,.28),(10,.22)]); lo = curve([(0,-.14),(.8,-.52),(2.6,-.80),(5,-.74),(7.6,-.48),(9.2,-.24),(10,-.18)])
+    body = shape(r, hi, lo, -5.1)
+    def paint(P):
+        t, y = P[...,2] + 5.1, P[...,1]; hn = y / np.maximum(np.where(y > 0, hi(t), -lo(t)), .1)
+        col = np.stack([np.interp(hn, [-1,-.6,-.3,.05,.4,.65,1], v) for v in ([255,255,238,226,200,140,104],[196,160,84,34,20,12,8],[140,92,50,28,24,16,14])], -1)
+        sc = np.hypot((t*3.4 + .5*(np.floor(y*4.6) % 2)) % 1 - .5, (y*4.6) % 1 - .5)
+        col = col * (1 + (.12*(1 - step(.1, .35, sc)) - .14*step(.38, .5, sc)) * step(1.5, 2, t))[..., None]
+        col = mix(col, (70, 6, 10), step(.35, .8, np.sin(t*3.3)) * step(.2, .55, hn) * step(2.2, 2.7, t) * .75)
+        col = mix(col, (255, 190, 90), np.exp(-((hn + .06)/.08)**2) * step(2, 3, t) * .55)                   # a gold line down the flank
+        col = mix(col, (90, 8, 12), np.exp(-((t - 2.35 + .35*hn**2)/.09)**2) * (np.abs(hn) < .8) * .7)      # the gill cover
+        return rgba(col, np.ones(t.shape, bool))
+    m.tube('lure', body, [0, .6, 2, 4, 6, 8, 9.4, 10], half, paint, mirror='lure')
+    def lip(P):
+        x, d = P[...,0], (P[...,1] + .30) * -1.0; k = np.hypot(x / .66, (d - .52) / .78)
+        return rgba(mix(solid(x.shape, (206, 232, 238)), (150, 190, 204), step(.6, .95, k)), k < 1)
+    m.plate('lure', [0, -.72, -5.15], [0, 1, .80], [0, .80, -1], 1.5, 1.8, lip, double=True)
+    add_eye(m, 'lure', [.53, .22, -3.9], [1, .15, -.25], .36, (255, 210, 60))
+    add_treble(m, 'lure', -.82, -2.4, 1.15); add_treble(m, 'lure', -.76, 1.6, 1.15); add_treble(m, 'tail', -.05, 5.1, 1.15)
+    return m
+
+def crankbait():
+    """Short, fat and orange with dark bars down a browner back, and a wide square bill that digs it down."""
+    m = new([0, .1, -3.0], [0, .1, 2.9], [0, .1, 3.9], 128); Z = -2.9
+    r = curve([(0,.20),(.4,.80),(1.2,1.30),(2.4,1.38),(3.6,1.02),(4.8,.46),(5.6,.18)]); hi = curve([(0,.26),(.5,1.02),(1.4,1.70),(2.6,1.82),(3.8,1.30),(4.9,.62),(5.6,.40)]); lo = curve([(0,-.24),(.5,-.90),(1.4,-1.52),(2.6,-1.60),(3.8,-1.12),(4.9,-.46),(5.6,-.24)])
+    body = shape(r, hi, lo, Z)
+    def paint(P):
+        t, y = P[...,2] - Z, P[...,1]; hn = y / np.maximum(np.where(y > 0, hi(t), -lo(t)), .1)
+        col = np.stack([np.interp(hn, [-1,-.55,-.2,.2,.5,.72,1], v) for v in ([255,255,255,250,224,150,96],[222,184,142,112,84,54,34],[120,56,18,8,8,10,10])], -1)
+        sc = np.hypot((t*3 + .5*(np.floor(y*4) % 2)) % 1 - .5, (y*4) % 1 - .5)
+        col = col * (1 + (.10*(1 - step(.1, .35, sc)) - .12*step(.38, .5, sc)) * step(1.6, 2.1, t))[..., None]
+        col = mix(col, (48, 22, 8), step(.3, .75, np.sin(t*4.1 + 1)) * step(.3, .62, hn) * step(1.7, 2.1, t) * .8)
+        col = mix(col, (150, 62, 8), np.exp(-((t - 1.85 + .45*hn**2)/.09)**2) * (np.abs(hn) < .8) * .75)    # the gill cover
+        return rgba(col, np.ones(t.shape, bool))
+    m.tube('lure', body, [0, .4, 1.2, 2.4, 3.6, 4.8, 5.6], half, paint, mirror='lure', px=11)
+    root, along = np.array([0, -.62, -2.55]), unit(np.array([0, -.80, -1.]))
+    def bill(P):
+        a, x = (P - root) @ along, np.abs(P[...,0]); w = np.interp(a, [0, .5, 1.3, 1.8, 2.05], [.50, .82, 1.12, 1.04, .66]); edge = step(.72, .96, x / w)
+        return rgba(mix(mix(solid(a.shape, (214, 236, 244)), (150, 194, 214), edge), (180, 188, 194), (np.hypot(x, a - .65) < .18) * 1.), (x < w) & (a > -.05) & (a < 2.05))
+    m.plate('lure', root + along*1.0, along, np.cross(along, [1., 0, 0]), 2.4, 2.2, bill, double=True)
+    add_eye(m, 'lure', [1.06, .42, -1.75], [1, .18, -.30], .46, (250, 226, 90))
+    add_treble(m, 'lure', -1.66, -.2, 1.35); add_treble(m, 'tail', -.05, 3.05, 1.2)
+    return m
+
 def tuft(m, bone, root, along, long, wide, pale, dark, seed=0, px=16):
     """Soft fibres trailing from a point, as two crossed plates."""
     root, along = np.array(root, float), unit(np.array(along, float))
@@ -331,6 +377,8 @@ ANIMS = {
   'animation.bass_lure.spoon': b(lure={'rotation': [f'10 + {GO} * 9 + {sin(6.4, 3)} * {GO}', f'{sin(3.2, 5, 40)} * {GO}', f'({sin(3.2, 78)} + {sin(.43, 75)}) * {GO} + {sin(.5, 6)}'],
       'position': [f'{sin(3.2, .16, 90)} * {GO}', f'{sin(3.2, .16)} * {GO}', 0]}, tail=[f'{sin(6.4, 10, 60)} * {GO}', f'{sin(3.2, 22, 120)} * {GO}', f'{sin(3.2, 24, 20)} * {GO}']),
   'animation.bass_lure.deep': b(lure=[f'-4 + {GO} * 30', f'{sin(4.2, 11)} * {GO}', f'{sin(4.2, 20, 60)} * {GO} + {sin(.6, 3)}'], tail=[0, f'{sin(4.2, 9, 90)} * {GO}', 0]),
+  'animation.bass_lure.big': b(lure=[f'-5 + {GO} * 14', f'{sin(3.6, 14)} * {GO}', f'{sin(3.6, 20, 60)} * {GO} + {sin(.5, 3)}'], tail=[0, f'{sin(3.6, 16, 100)} * {GO}', 0]),
+  'animation.bass_lure.crank': b(lure=[f'-8 + {GO} * 34', f'{sin(6.8, 9)} * {GO}', f'{sin(6.8, 30, 60)} * {GO} + {sin(.6, 4)}'], tail=[0, f'{sin(6.8, 12, 90)} * {GO}', 0]),
   'animation.bass_lure.jig': b(lure=[f'16 - {GO} * 22', f'{sin(1.8, 5)} * {GO}', 0], tail=[f'{sin(1.3, 9)}', f'{sin(2.2, 10)}', 0], tail2=[f'{sin(1.3, 14, 70)}', f'{sin(2.2, 16, 80)}', 0]),
   'animation.bass_lure.bug': b(lure={'rotation': [f'4 + {sin(.8, 4)} - {GO} * 12', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),
   'animation.bass_lure.fly': b(lure={'rotation': [f'6 + {sin(.8, 4)} - {GO} * 14', f'{sin(.45, 9)}', f'{sin(.6, 5, 40)}'], 'position': [0, f'{sin(.8, .30)}', 0]}, tail=[f'{sin(1.6, 7, 60)}', f'{sin(2.4, 9)} * {GO}', 0]),
@@ -347,7 +395,7 @@ ANIMS = {
 }
 if __name__ == '__main__':
     geos = []
-    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', shad), ('spoon', spoon), ('fly', fly), ('deep', lambda: minnow(True)), ('jig', jig), ('bug', bug), *((k, lambda k=k: rig(k)) for k in ('hook', 'sinker', 'float'))):
+    for nm, f in (('popper', popper), ('minnow', minnow), ('grub', shad), ('spoon', spoon), ('fly', fly), ('deep', lambda: minnow(True)), ('jig', jig), ('bug', bug), ('big', big_minnow), ('crank', crankbait), *((k, lambda k=k: rig(k)) for k in ('hook', 'sinker', 'float'))):
         m = f(); img, used = m.atlas.pack(); write_png(f'textures/entity/bass_lure_{nm}.png', img)
         geos.append(m.geometry(f'geometry.bass_lure_{nm}', bounds=(70, 40, [0, 0, 0]))); print(nm, 'pieces', m.pieces(), 'rows', used, '/', m.tex[1])
     write_geo('models/entity/bass_lures.geo.json', *geos)
