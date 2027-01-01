@@ -25,11 +25,23 @@ def stroke(pts, r):
             out = np.maximum(out, r0 + (r1 - r0)*k - np.hypot(t - a - k*(c - a), v - b - k*(d - b)))
         return out
     return f
+def poly(*pts):
+    """A hand-drawn patch: corners (t, v) in order round its edge, softened a little."""
+    q = np.array(pts, float)
+    for _ in range(2): n = np.roll(q, -1, 0); q = np.stack([.78*q + .22*n, .22*q + .78*n], 1).reshape(-1, 2)
+    def f(t, v):
+        t, v = np.asarray(t, float), np.asarray(v, float); best = np.full(t.shape, 1e9); ok = np.zeros(t.shape, bool)
+        for (a, b), (c, d) in zip(q, np.roll(q, -1, 0)):
+            k = np.clip(((t - a)*(c - a) + (v - b)*(d - b)) / ((c - a)**2 + (d - b)**2 + 1e-9), 0, 1); best = np.minimum(best, np.hypot(t - a - k*(c - a), v - b - k*(d - b)))
+            if b != d: ok ^= ((b > v) != (d > v)) & (t < (c - a) * (v - b) / (d - b) + a)
+        return np.where(ok, best, -best)
+    return f
 def marks(shapes, seed, rough=1.5, fine=.5, calm=0.):
     """Shapes joined and given a living edge; the edge on the head (calm) is smoother."""
     def f(t, v):
-        d = np.max([s(t, v) for s in shapes], 0); k = 1 - calm*(1 - step(10, 14, t))
-        return d + k*((fbm(t*.34 + seed*3.1, v*.34 + seed*1.7) - .5) * 2*rough + (noise(t*1.1 + seed, v*1.1 + 5) - .5) * 2*fine)
+        k = 1 - calm*(1 - step(10, 14, t)); w = lambda a, b, q: (fbm(t*q + seed*a, v*q + seed*b) - .5) * 2*rough*k          # the whole patch bends and bulges, its edge frays
+        d = np.max([s(t + w(3.1, 1.7, .27), v + 1.25*w(1.3, 2.9, .27)) for s in shapes], 0)
+        return d + k*((fbm(t*.55 + seed*2.3, v*.55 + seed) - .5) * 1.1*rough + (noise(t*1.3 + seed, v*1.3 + 5) - .5) * 2*fine)
     return f
 
 # ---------------------------------------------------------------- reds of the Kohaku
@@ -58,49 +70,45 @@ TANCHO = {
     'oval': [blob(7.6, 0, 3.7, 2.55, 2)], 'wide': [blob(7.4, 0, 2.35, 3.8, 2.1)], 'heart': [heart], 'plum': [petals],
     'diamond': [blob(7.5, 0, 3.5, 3.5, 1.25)],
 }
-# ---------------------------------------------------------------- Showa: a broad red, and black that wraps the body like lightning
-def showa_red(i):
-    r = np.random.RandomState(100 + i); out = [head(3.9 + r.rand()*1.0, 4.8 + r.rand()*1.4, 7.4 + r.rand()*.8, (r.rand() - .5)*2)]; t, side = 15.6 + r.rand()*2.4, r.choice([-1, 1])
-    if i % 3 == 2:                                    # a red that runs on along the back, swinging from side to side
-        pts = [(13.5, side*(1 + r.rand()*3))]
-        while pts[-1][0] < 31: side = -side; pts.append((pts[-1][0] + 5.5 + r.rand()*2.5, side*(2.5 + r.rand()*3.5)))
-        return out + [stroke(pts, [3.0 + r.rand()*1.8 for _ in pts])]
-    while t < 34:
-        a = 3.2 + r.rand()*2.4; out.append(blob(t + a*.5, side*(1.4 + r.rand()*4.2), a, 7.0 + r.rand()*2.8, 2.6, side*(r.rand() - .3)*.9)); t += a*1.5 + 3.4 + r.rand()*2.2; side = -side if r.rand() < .8 else side
-    return out
-FACE = {                                              # black on the head
-    'v': lambda g: [stroke([(13.5, 0), (9.6, 1.2*g), (5.4, 5.2*g), (2.6, 6.6*g)], [2.3, 1.5, 1.35, 1.0]), stroke([(11.5, 0), (8.0, -2.8*g), (5.6, -5.6*g)], [2.1, 1.3, .8])],
-    'bolt': lambda g: [stroke([(14, -5.0*g), (10.6, -1.6*g), (8.0, 1.9*g), (4.4, .6*g), (1.2, 3.0*g)], [2.3, 1.55, 1.5, 1.15, 1.3])],
-    'split': lambda g: [stroke([(14, 3.6*g), (9.2, 4.0*g), (4.6, 3.3*g), (.5, 2.4*g)], [2.2, 2.0, 2.0, 2.6]), stroke([(1.2, -3), (.9, 3)], 1.0)],
-    'nape': lambda g: [stroke([(12.4, -7*g), (11.0, 0), (12.8, 6.5*g)], [2.2, 1.7, 2.0]), stroke([(1.4, 0), (4.0, 1.4*g)], [1.9, .7])],
+# ---------------------------------------------------------------- Showa, drawn by hand after show fish: deep red plates with white windows, black in heavy blocks that climb
+# out of the flanks, and always something of it on the head
+CAP = poly((3.5,0),(3.9,3.2),(5.4,5.2),(7.8,6.1),(9.8,5.0),(10.7,2.4),(10.6,-2.6),(9.5,-5.3),(7.4,-6.1),(5.1,-5.0),(3.8,-3.0))
+SHOWA_RED = {
+    'crown_shoulder': [poly((3.4,0),(3.9,3.4),(5.6,5.5),(8,6.3),(10.2,5.2),(11.8,4.6),(13.2,8),(15.6,11.2),(19,11.6),(21.4,9.2),(21.8,5),(20.4,1),(21.6,-3.5),(20,-8.4),(17,-10.6),(14,-8.6),(12.4,-4.8),(10.6,-3.6),(9.4,-5.7),(7,-6.3),(4.6,-4.5)),
+                       poly((25,-3),(24.2,1.5),(25.4,6.8),(28,9.4),(30.8,8),(31.8,3.5),(30.6,-1),(31.2,-5.8),(29,-9.4),(26.6,-8.2)), poly((35,-3.8),(34.6,1),(35.6,5.2),(38,5.6),(38.8,0),(38,-5.2))],
+    'great_saddle': [CAP, poly((13.2,-4),(12.6,1),(13.4,6.5),(15.4,11.6),(19.4,13),(23.4,11),(25.4,6),(24.2,0),(25,-5),(22.6,-10),(18.6,-12),(15,-9.4)), poly((29.6,-6.5),(28.6,-1),(29.4,4.5),(32,8),(35.4,6.6),(36.6,1),(35.6,-4.6),(32.6,-8.4))],
+    'red_back': [poly((3.4,0),(4.4,5),(7,7.6),(11,8),(14,11.4),(18,13),(21,10),(24,11.6),(28,11),(30.4,7.4),(34,8.6),(38,6.4),(39,0),(38,-6),(34.4,-7),(31.6,-9.8),(27,-11.6),(24,-8),(20.6,-9.6),(16.6,-12.6),(13,-10.4),(10.6,-7.4),(7,-7.8),(4.4,-5))],
+    'three_steps': [CAP, poly((13.6,-7),(13,-1.5),(14,4),(16.4,5.4),(19.4,3),(20.8,-2),(20.2,-8.6),(17.6,-12.4),(14.8,-11)), poly((23,-1.8),(22.4,4),(23.4,10),(26,12.6),(29,10.4),(30.2,5),(29,-.4),(26.2,-3.4)), poly((32.8,-6.6),(32.4,0),(33.6,4.4),(36.2,5),(37.8,0),(37,-6),(34.8,-8.6))],
+    'lightning': [poly((3.5,-1),(3.8,2.8),(6,5.4),(9,5.4),(11.6,3.2),(13.6,5.6),(16,9.8),(19.6,10.8),(22,7),(22.8,2),(25,-1.4),(28,-.4),(30.2,3.8),(33,7),(36.4,5.6),(38.4,1.6),(36.6,-1.6),(33,-3),(30.6,-7.6),(27,-9.8),(22.6,-8.4),(19.4,-4),(17,-1),(14,-4),(11,-5.6),(7.6,-6),(4.8,-4.6))],
+    'sun': [poly((3.7,0),(4.3,2.7),(6.2,4.1),(8.2,3.9),(9.8,2.1),(10,-1.4),(8.8,-3.7),(6.6,-4.2),(4.6,-3))],
+    'half_face': [poly((2.0,-1),(3.4,1.4),(7.4,1.8),(10.6,.8),(12.6,-3),(11.4,-8),(8.4,-11),(5,-9.4),(2.8,-5)), poly((13,2),(12.6,7),(14.8,12),(19,13),(22.4,9.6),(23,3.4),(20.4,-1.4),(16,-2.4)), poly((22.8,-3.4),(22,-8),(24.4,-12.4),(28.4,-11.6),(30.6,-6),(29,-1.6),(25.6,-.6)), poly((32.6,0),(32.2,5),(35,8.4),(38.2,5.5),(38.4,1),(35.6,-1.4))],
+    'mantle': [poly((3.4,.4),(4,4),(6.4,6.4),(10,6.4),(13,9.4),(16.6,10.4),(18.8,6),(18.2,0),(19.2,-5),(17.4,-10),(13.6,-9.6),(10.4,-6.4),(7,-6.4),(4.2,-4)), poly((22.4,2),(22,7),(24.6,11.6),(29.6,11.4),(33.4,9),(36,4),(35,0),(30.6,1.6),(26,-.8)), poly((36.2,-4.6),(36,0),(38.4,2.4),(39.4,-2),(38.2,-5.6))],
+    'windows': [poly((1.8,0),(2.3,4.4),(4,6.4),(6,7.6),(6.7,10),(7.5,10.1),(8,8.6),(8.7,11.7),(9.8,12.3),(11.5,10),(12.2,8.2),(14,8.5),(15.5,8.9),(16.5,10.4),(17.6,8.6),(17.2,4),(16.7,0),(17.3,-4.4),(17.8,-8.4),(15.6,-9.4),(13.4,-8.3),(11.6,-9.8),(9.6,-11.4),(7.8,-8.8),(5.6,-7.4),(3.4,-5.8)),
+                poly((19.2,-7),(18.8,0),(19.4,6),(21,10.4),(23.2,10),(23.4,4),(23,-3),(23.6,-8.6),(21.2,-10)), poly((26,0),(26.4,5),(27.8,8.8),(30.4,8.6),(31,3),(30.6,-4),(30,-8.6),(27.6,-8.6)), poly((32.2,0),(32.4,6),(33.6,8.4),(36,7.8),(38.4,5.4),(38.8,0),(37.8,-5.4),(34.4,-8),(32.6,-5))],
+    'all_red': [lambda t, v: np.full(np.shape(t), 9.) ],
 }
-def showa_black(i):
-    """A few great swathes, each climbing slantwise out of one flank and over the back, some joined by a thinner arm into lightning."""
-    r = np.random.RandomState(300 + i); g = r.choice([-1, 1]); out = FACE[list(FACE)[i % 4]](g); t, side, last = 15.8 + r.rand()*3.2, g, None
-    while t < 36:
-        k = np.interp(t, [14, 36], [1, .72]); low, over, w = 11 + r.rand()*6, r.rand()*8.5 - 1.5, (1.8 + r.rand()*1.7)*k; slant = (3.0 + r.rand()*3.2) * (1 if r.rand() < .66 else -.8)*k; knee = (t + slant*.30, side*low*.42)
-        out.append(stroke([(t + slant*1.1, side*low), knee, (t - slant*.55, -side*over)], [w*1.35, w, w*.66]))
-        if last and r.rand() < .68: out.append(stroke([last, ((last[0] + t)/2, (last[1] + knee[1])*.4), knee], [w*.66, w*.52, w*.70]))
-        last = (t - slant*.55, -side*over); t += 7.0 + r.rand()*3.4; side = -side if r.rand() < .85 else side
-    return out
-SHOWA_RED = {f'{i}': showa_red(i) for i in range(10)}
-SHOWA_BLACK = {f'{i}': showa_black(i) for i in range(12)}
-# ---------------------------------------------------------------- Hikari: metal patches over platinum
-HIKARI = {
-    'gold_step': [head(3.8, 4.4, 7.4), blob(19.0, -1.6, 5.0, 8.8, 2.8), blob(31.2, 1.6, 4.9, 8.4, 2.8)],
-    'gold_wave': [stroke([(6, 0), (13.0, -5.8), (20.6, 6.4), (28.4, -5.8), (34.2, 1.5)], [3.6, 3.4, 3.9, 3.6, 2.3])],
-    'gold_saddle': [head(3.4, 3.9, 7.0, .4), blob(23.5, 0, 10.6, 9.4, 3.2)],
-    'gold_patch': [blob(9.6, 1.0, 6.2, 5.8), blob(22.2, -2.6, 3.9, 8.0), blob(32.0, 1.8, 4.1, 8.2)],
-    'orange_step': [head(3.7, 4.2, 7.3, -.3), blob(16.8, 2.0, 3.5, 8.2), blob(25.0, -2.0, 3.6, 8.8), blob(33.2, .8, 3.0, 8.0)],
-    'orange_bolt': [stroke([(6, .2), (12.6, 5.6), (19.6, -6.6), (26.8, 6.4), (33.6, -2)], [3.5, 3.2, 3.7, 3.6, 2.4])],
-    'orange_crown': [blob(7.3, 0, 2.9, 3.3, 2), blob(19.4, 1.8, 5.2, 9.0, 2.8), blob(31.6, -1.4, 4.5, 8.6, 2.8)],
-    'orange_back': [blob(19.5, 0, 15.9, 7.4, 3.6)],
+NOSE = poly((-1,-7),(1.5,-6),(2.4,-2.5),(2.2,1.8),(1.6,6),(-1,7))
+SHOWA_BLACK = {                                       # name: (how far it runs out on the breast fins, on the tail fin, patches)
+    'mantle_black': (.55, .5, [NOSE, poly((11.2,-15),(12,-7),(12.9,-1),(11.8,5),(11.2,15),(15.8,15),(17,8),(15.8,2),(17,-4),(16.2,-15)), poly((15,16),(16,10),(19.6,11),(23,8.6),(26,10.6),(30,7.8),(34,8.4),(37.4,4),(39.5,3),(39.5,17)), poly((15,-16),(16,-9),(20,-11.6),(24,-9.6),(27,-6),(29,-9.4),(33,-6),(36,-7.6),(39.5,-4),(39.5,-17))]),
+    'thunder': (.45, .3, [poly((1,3.6),(2.6,5),(5,2.6),(7,3.6),(9,.6),(11,1.2),(13.4,-3.4),(14.6,-9),(12.6,-9.4),(10.8,-4.4),(8.6,-2.8),(6.6,.4),(4.6,-.2),(2.4,2)), poly((15.6,12),(16,6),(17.6,.6),(20,-1.4),(22.8,1),(22.4,6),(23.6,12.4),(20.6,14.6),(17.4,14)), poly((22.8,-13),(23.2,-8),(25,-2.6),(27.6,-.8),(29,-4),(28.4,-9),(29,-13.4),(26,-14.6)), poly((31,9),(31.4,3),(33.4,-1.6),(35.6,.4),(35.6,5.6),(34.6,9.8))]),
+    'half_mask': (.95, .8, [poly((1.2,1.4),(2.2,6),(4.6,9),(8.6,8.8),(10.4,6),(9.8,2),(7.4,.2),(6,1.8),(4.4,-.6),(2.6,-.4)), poly((10,-9),(12.4,-10),(13,-4.4),(11.9,-1),(13,2.6),(12.8,8),(11.2,9.4),(9.9,4),(10.6,.6),(9.8,-3.6)),
+                  poly((18.6,-13),(17,-7.6),(18.6,-3.6),(18.8,0),(17.4,5),(16.8,11),(20.6,14),(22.8,9),(23.6,3),(21.8,.2),(22.2,-4),(23.4,-9),(22.4,-13)), poly((25.2,-10),(24.8,-5),(26,-1),(28.2,-1),(28.6,-5),(27.8,-10)), poly((28,1),(27.6,5),(29,9.6),(31.2,9),(30.6,4),(31.6,1.2)), poly((34,-10),(33.4,0),(34,9),(36.8,8),(36.4,1),(37.2,-8))]),
+    'great_wrap': (.70, .4, [poly((.6,-1.5),(2,1.4),(3.6,.6),(3.2,-2.4),(1.8,-3.6)), poly((10.4,9.4),(10.8,3.4),(13.2,1.6),(14.4,-3),(17.4,-7.4),(21.4,-7),(22.6,-1.6),(21.2,3.4),(22.4,8),(21,14),(16,15.4),(12.4,13.4)), poly((24.4,2),(24,8),(25.6,13),(29,12),(31.4,8.4),(35,8.6),(36.6,4.6),(34,1.6),(30.4,3),(27.4,.4)), poly((26.4,-13),(26.8,-7.4),(28.6,-3.6),(30.8,-5),(31,-10),(29.6,-13.6))]),
+    'kindai': (.30, .12, [poly((8.8,1.2),(10.6,-1.6),(12.4,-1),(13.2,2),(12.8,6.4),(11,8),(9.8,4.6)), poly((1.0,-3),(2.4,-2),(4.6,-4.4),(6.2,-7.4),(5,-8.6),(3,-6.4)), poly((16.6,-12.6),(17,-7),(18.6,-2.4),(21,-2),(21.8,-6.4),(21.4,-12)), poly((23.6,11.6),(24,6),(25.6,2),(28,2.6),(28.6,7.6),(27.4,12.6)), poly((31.6,-8),(32,-3),(33.6,-.4),(35.2,-3),(34.8,-8))]),
+    'nape_bolt': (.50, .3, [poly((2.4,-6.6),(4.4,-6),(7,-2.6),(9.4,-1.4),(10.8,1.4),(13.6,3.6),(14.6,8.6),(12.6,10),(10.8,5.4),(8.6,3),(6.6,.6),(4,-3)), poly((9,-2),(11.2,-5.6),(12.8,-10),(14.4,-9),(13,-3),(11.4,.4)), poly((17,-13.6),(17.4,-8),(19.4,-2),(22,3.6),(24.6,4.6),(25,.4),(23.2,-5),(23,-12),(20,-14.6)), poly((26.4,14),(27,8),(29,3),(32,-1),(34,0),(33,5),(31.6,9),(31,14)), poly((34.4,-8),(35,-3),(37.2,-1.6),(38,-4.6),(37,-8.6))]),
+    'sanke_steps': (.28, .10, [poly((12.5,8.8),(13.4,7),(14.8,7.4),(15.2,10),(16.6,10.4),(16.4,12),(14.8,12.4),(13,12.6)), poly((20,9.2),(21,9.4),(21.8,11.6),(21,13),(20.2,11.6)), poly((23.4,-4),(23,1),(23.4,5.4),(25,8.8),(26.8,6.4),(27,1.6),(26.4,-3)), poly((27.4,10.2),(28.8,10.4),(29.4,12.6),(30.8,13),(30.2,15),(28.2,14.6)), poly((30.2,-2),(30,4),(31,9),(32.2,8),(32.4,2),(32,-4)),
+                     poly((14,-12),(14.4,-7.6),(16.4,-6),(17.4,-9),(16.4,-12.6)), poly((27.6,-9),(28.4,-6.4),(30,-8),(29.6,-12),(28,-12)), poly((35,1.6),(36,2.4),(35.8,4.4),(34.9,4)), poly((8.9,-3.4),(10.2,-1.4),(11.2,-3.6),(10.4,-6.2),(9,-5.8))]),
+    'bands': (.60, .45, [poly((-1,-8),(2.6,-8),(4.4,-5),(3.4,-1),(2.6,1.4),(1,5),(-1,6)), poly((8.8,-10),(10,-4),(11.2,0),(12.4,5),(11.6,11),(14.4,12),(16.2,6),(14.4,1),(13,-4),(13.4,-11)), poly((18.6,-15),(18,-9),(19.4,-3),(20,3),(18.6,8.4),(19,14.4),(23,14),(24.4,8),(23.4,2),(24.4,-3.6),(23.4,-9),(23.4,-15)),
+                poly((27,-14),(26.8,-8),(28.6,-3),(28.2,2.4),(29.6,8),(29,13.4),(32,12.4),(32.4,6),(31.2,1),(32.4,-4.6),(30.6,-13)), poly((35.4,-9),(34.8,-3),(35.8,2),(35.4,8),(37.6,7),(38,0),(37.6,-8))]),
+    'serpent': (.50, .35, [stroke([(3.4, 6.4), (7.2, 3.0), (10.8, 1.0), (14.6, -4.6), (18.8, -5.6), (22.4, 1.4), (26.0, 5.4), (29.8, 1.4), (33.2, -3.8), (37.0, -.5)], [1.1, 1.5, 2.1, 2.6, 2.9, 2.4, 2.9, 2.0, 2.1, 1.3]), poly((15.8,-5),(18.6,-6),(20,-10),(19.4,-14.6),(16.4,-14),(15,-9)), poly((24,5),(27.4,5.6),(28.4,10),(27.4,14),(24.6,13.6),(23.6,9))]),
+    'v_mask': (.65, .4, [poly((2.6,-8),(4,-7.2),(7.4,-3.4),(9.8,-1.4),(9.8,1.4),(7.2,3.6),(4.4,7.4),(3,8.2),(4.6,9.4),(8,7.2),(11,4.4),(13,4.8),(14.2,0),(12.8,-4.4),(10.8,-4.6),(8,-7),(4.8,-9.4)), poly((17.4,2),(16.6,8),(17.8,14),(21.8,14.8),(24,10),(23.8,4),(21,-.6)), poly((24,-14),(23.4,-8),(24.8,-2.4),(28,-1),(30,-4.6),(29.4,-10),(29.4,-14)), poly((32.2,8.6),(32,3),(33.8,.4),(36.4,2),(36,7.4),(34.4,9.6))]),
+    'twin_saddles': (.75, .5, [poly((5.2,5.8),(6.6,2.6),(8.8,.6),(10.2,-2.4),(12.6,-4.6),(14,-2.4),(12.4,1),(10.6,2.8),(8.6,6.2),(6.4,7.4)), poly((.2,-3.4),(1.6,-4.4),(3.2,-3),(3.4,-.6),(2.2,1),(.8,.2)), poly((14.8,-14),(14.2,-8),(15.8,-3),(16.4,2),(15,7),(15.6,13),(19.6,14),(21.4,9),(20.6,3.4),(21.4,-2),(20.4,-8),(20.6,-14)), poly((27.2,-12.6),(26.8,-6),(28.2,0),(27.2,5),(28,11.4),(31.6,11),(32.4,5),(31.4,0),(32.4,-6),(31.4,-12)), poly((36.6,-5),(36,0),(36.8,5),(39.4,4),(39.4,-4))]),
+    'ink_drop': (.35, .2, [poly((7.8,5.4),(8.6,1),(10.6,-1.6),(13,-.6),(13.8,3),(12.6,7),(10.2,8.4)), poly((18.8,-13),(18.6,-7.4),(20.4,-3.4),(23,-2.6),(24.8,-6),(24.4,-11),(22.6,-14)), poly((26.4,6),(27.2,2.4),(29.6,1.4),(31.8,4),(32,8.6),(30,12),(27.4,11)), poly((1.2,1.2),(2.6,.4),(3.6,2.4),(2.8,4.8),(1.4,4)), poly((15.4,10.4),(17,8.4),(18.6,10.6),(18,14),(15.8,14))]),
 }
-
 # ---------------------------------------------------------------- pigments
 def ramp(x, at_, cols): return np.stack([np.interp(x, at_, [c[k] for c in cols]) for k in range(3)], -1)
 ROUND = [0, .16, .34, .50, .66, .84, 1.0]             # ridge of the back to belly, as shares of half the way round
-WHITE = [(246,243,238),(252,250,246),(253,251,248),(250,247,243),(247,243,238),(249,245,240),(252,249,245)]
+WHITE = [(247,243,236),(252,249,244),(252,250,246),(247,245,241),(238,237,234),(236,234,230),(246,242,237)]
 METAL = {                                             # the sheen: a bright band high on each flank, deeper colour below it, light again under the belly
     'platinum': [(206,209,212),(244,247,249),(226,229,232),(198,202,207),(214,217,220),(236,238,239),(246,247,246)],
     'yamabuki': [(236,190,62),(255,232,118),(250,212,82),(232,182,54),(244,202,84),(255,226,136),(255,238,176)],
@@ -120,7 +128,7 @@ def pinecone(col, c, ink=(54, 50, 50)):               # every scale with a dark 
 
 class Coat:
     """A ground colour. skin/fin/plain give colours and whether the coat covers that spot; layers below cover only their markings."""
-    FIN = (247, 245, 241), (219, 214, 208), (253, 252, 250); LIP = (246, 226, 214), (226, 190, 176); JAW = (252, 244, 238); BARBEL = (246, 222, 206), (232, 186, 166); IRIS = (222, 214, 196); CREASE = (232, 214, 206), (255, 253, 250), .55
+    FIN = (247, 245, 241), (219, 214, 208), (253, 252, 250); LIP = (246, 226, 214), (226, 190, 176); JAW = (252, 244, 238); BARBEL = (246, 222, 206), (232, 186, 166); IRIS = (212, 214, 212); CREASE = (232, 214, 206), (255, 253, 250), .55
     def __init__(self, ground='white', cone=False):
         self.ground, self.cone = ground, cone
         if ground != 'white':
@@ -129,25 +137,25 @@ class Coat:
     def skin(self, c, part):
         if self.ground != 'white': col = metal(self.ground, c); return pinecone(col, c) if self.cone else col, True
         col = ramp(np.abs(c.phi) / math.pi, ROUND, WHITE); b = c.on
-        col = mix(col, (216, 211, 206), (1 - step(.0, .22, c.e + .30*np.abs(c.f))) * b * .62); col = mix(col, (226, 222, 218), step(.92, .99, c.e) * b * .55)                # the net shows only faintly
+        col = mix(col, (204, 200, 196), (1 - step(.0, .24, c.e + .30*np.abs(c.f))) * b * .70); col = mix(col, (255, 254, 251), step(.50, .70, c.e) * (1 - step(.34, .48, np.abs(c.f))) * b * .45); col = mix(col, (220, 215, 210), step(.92, .99, c.e) * b * .55)                # the net shows only faintly
         col = mix(col, (246, 214, 204), np.exp(-(np.hypot((c.t - 9.0) / 1.9, (c.y + 1.0) / 2.6))**2) * .42); col = mix(col, (246, 218, 208), (1 - step(.8, 3.0, c.t)) * .42)      # blood under thin skin: cheeks and lips
         return col, True
     def fin(self, kind, t, y, h, ray, a):
-        base, line, pale = self.FIN; col = mix(solid(t.shape, base), pale, step(.1, .8, a)); col = mix(col, line, step(.52, 1.0, np.abs((ray % 1) - .5) * 2) * .62)
-        if self.ground == 'white': col = mix(col, (236, 228, 222), step(.55, 1.0, a) * .25)
+        base, line, pale = self.FIN; col = mix(solid(t.shape, base), pale, step(.1, .8, a)); col = mix(col, line, step(.46, 1.0, np.abs((ray % 1) - .5) * 2) * .80)
+        if self.ground == 'white': col = mix(col, (246, 206, 180), (1 - step(.02, .52, a)) * (.55 + .35*step(.3, .9, np.abs((ray % 1) - .5) * 2))); col = mix(col, (226, 228, 230), step(.45, 1.0, a) * .45)            # flesh tone at the root, glassy at the rim
         return col, True
     def plain(self, kind, shape): return None, True
 
 class Layer(Coat):
-    def __init__(self, shapes, seed, rough=1.5, fine=.5, calm=.45): self.d = marks(shapes, seed, rough, fine, calm); self.seed = seed
+    def __init__(self, shapes, seed, rough=1.5, fine=.5, calm=.45, jag=1.1): self.d = marks(shapes, seed, rough, fine, calm); self.seed, self.jag = seed, jag
     def depth(self, c):
-        """Distance inside the marking. On the body it is taken at the middle of each scale for the most part, so the edge follows the scales."""
-        k = .78*c.on; return self.d(c.t + (c.ct - c.t)*k, c.v + (c.cv - c.v)*k)
+        """Distance inside the marking. On the body it is taken at the middle of each scale, so a scale is never cut in two."""
+        k = c.on; return self.d(c.t + (c.ct - c.t)*k, c.v + (c.cv - c.v)*k) + (c.n - .5)*self.jag*c.on          # some scales take the colour early, some late
     def fin(self, kind, t, y, h, ray, a): return solid(t.shape, (0, 0, 0)), np.zeros(t.shape, bool)
     def plain(self, kind, shape): return None, False
 class Hi(Layer):
-    RED, DEEP, WARM = (219, 52, 24), (176, 30, 18), (240, 96, 46)
-    def __init__(self, shapes, seed, dapple=False, **k): super().__init__(shapes, seed, **k); self.dapple = dapple
+    RED, DEEP, WARM = (233, 58, 18), (190, 34, 14), (250, 104, 40)
+    def __init__(self, shapes, seed, dapple=False, fins=False, **k): super().__init__(shapes, seed, **k); self.dapple, self.fins = dapple, fins
     def skin(self, c, part):
         d = self.depth(c); b = c.on; ok = d > 0; col = solid(c.t.shape, self.RED) * (1 + (c.n - .5)*.14*b + (fbm(c.t*.5, c.v*.5 + 9) - .5)*.16)[..., None]
         col = mix(col, self.DEEP, (1 - step(.0, .30, c.e + .30*np.abs(c.f))) * b * .55); col = mix(col, self.WARM, step(.50, .72, c.e) * (1 - step(.34, .48, np.abs(c.f))) * b * .50); col = mix(col, self.DEEP, step(.93, .99, c.e) * b * .35)
@@ -155,30 +163,28 @@ class Hi(Layer):
         if self.dapple: ok &= (c.on < .5) | (c.n > .30 + .30*(1 - step(.3, 2.4, d))) | (d > 5.5)
         return col, ok
     def fin(self, kind, t, y, h, ray, a):
-        ok = (self.d(t, t*0) > .6) & (h < .9 + .5*np.sin(ray*2*math.pi)) if kind == 'dorsal' else np.zeros(t.shape, bool); return solid(t.shape, self.RED), ok
-class Gilt(Layer):
-    """Gold or orange metal over platinum."""
-    def __init__(self, shapes, seed, name, **k): super().__init__(shapes, seed, **k); self.name = name
-    def skin(self, c, part): return metal(self.name, c), self.depth(c) > 0
-    def fin(self, kind, t, y, h, ray, a): return solid(t.shape, METAL[self.name][2]), (self.d(t, t*0) > .6) & (h < 1.6 + .7*np.sin(ray*2*math.pi)) if kind == 'dorsal' else np.zeros(t.shape, bool)
+        
+        if self.fins: return mix(mix(solid(t.shape, self.RED), self.WARM, step(.1, .8, a)), (255, 196, 150), step(.50, 1.0, np.abs((ray % 1) - .5) * 2) * .55), np.ones(t.shape, bool)
+        return solid(t.shape, self.RED), (self.d(t, t*0) > .8) & (h < .55 + .30*np.sin(ray*math.tau)) if kind == 'dorsal' else np.zeros(t.shape, bool)
 class Sumi(Layer):
-    INK, RIM = (24, 24, 29), (62, 64, 76)
+    INK, RIM = (19, 19, 23), (58, 60, 72)
+    def __init__(self, design, seed, **k): self.breast, self.tail, shapes = design; super().__init__(shapes, seed, **k)
     def skin(self, c, part):
         d = self.depth(c); b = c.on; col = solid(c.t.shape, self.INK) * (1 + (c.n - .5)*.30*b)[..., None]; col = mix(col, self.RIM, step(.56, .76, c.e) * (1 - step(.30, .46, np.abs(c.f))) * b * .50)
-        return mix(col, (104, 110, 124), (1 - step(.0, .55, d)) * b * step(.45, .7, c.n) * .7), d > 0                       # the last scales of an edge still coming up through the skin
+        return mix(col, (104, 110, 124), (1 - step(.0, .5, d)) * b * step(.50, .75, c.n) * .55), d > 0                       # the last scales of an edge still coming up through the skin
     def fin(self, kind, t, y, h, ray, a):
         col = mix(solid(t.shape, (30, 30, 36)), (66, 68, 78), step(.52, 1.0, np.abs((ray % 1) - .5) * 2) * .6); k = np.floor(ray); n = noise(k*.77 + self.seed*2.3, self.seed*1.9 + 3)
-        if kind == 'pectoral': return col, a < .30 + .34*n                                                                 # motoguro: black at the root, running out along the rays
-        if kind == 'dorsal': return col, (self.d(t - h*.35, t*0) > -.2) & (h < 1.4 + 4.2*n)
-        if kind == 'caudal': return col, a < .05 + .62*np.maximum(n - .42, 0)
+        streak = np.abs((ray % 1) - .5) < .5 - .30*step(self.breast*.45, self.breast*.8, a)
+        if kind == 'pectoral': return col, (a < self.breast*(.45 + .70*n)) & streak                                         # motoguro: black at the root, running out between the rays
+        if kind == 'dorsal': return col, (self.d(t - h*.35, t*0) > .2) & (h < 1.2 + 4.0*n)
+        if kind == 'caudal': q = noise(np.floor(ray/2)*.83 + self.seed*1.7, self.seed*.9 + 8); return col, a < self.tail*(.10 + 1.1*np.maximum(q - .34, 0))
         return col, np.zeros(t.shape, bool)
 
 # ---------------------------------------------------------------- the wardrobe: file name -> coat
 def wardrobe():
-    w = {'ground_white': Coat(), 'ground_platinum': Coat('platinum'), 'ground_kujaku': Coat('platinum', True), 'ground_yamabuki': Coat('yamabuki'), 'ground_kin': Coat('kin'), 'ground_orenji': Coat('orenji'), 'ground_matsuba': Coat('kin', True)}
+    w = {'ground_white': Coat(), 'ground_platinum': Coat('platinum'), 'ground_yamabuki': Coat('yamabuki'), 'ground_kin': Coat('kin'), 'ground_orenji': Coat('orenji'), 'ground_matsuba': Coat('kin', True)}
     for i, (k, s) in enumerate(KOHAKU.items()): w[f'kohaku_{i}'] = Hi(s, 11 + i, dapple=k == 'kanoko')
     for i, (k, s) in enumerate(TANCHO.items()): w[f'tancho_{i}'] = Hi(s, 31 + i, rough=.22 if k in ('heart', 'plum', 'diamond') else .55, fine=.12, calm=0.)
-    for i, s in enumerate(SHOWA_RED.values()): w[f'showa_hi_{i}'] = Hi(s, 41 + i, rough=1.6, fine=.35)
-    for i, s in enumerate(SHOWA_BLACK.values()): w[f'showa_sumi_{i}'] = Sumi(s, 61 + i, rough=1.05, fine=.25, calm=.3)
-    for i, (k, s) in enumerate(HIKARI.items()): w[f'hikari_{i}'] = Gilt(s, 81 + i, 'yamabuki' if k.startswith('gold') else 'orenji')
+    for i, s in enumerate(SHOWA_RED.values()): w[f'showa_hi_{i}'] = Hi(s, 41 + i, fins=i == 9, rough=1.5, fine=.35, calm=.55)
+    for i, s in enumerate(SHOWA_BLACK.values()): w[f'showa_sumi_{i}'] = Sumi(s, 61 + i, rough=1.35, fine=.35, calm=.45, jag=1.7)
     return w

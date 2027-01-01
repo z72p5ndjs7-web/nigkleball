@@ -12,13 +12,13 @@ import coats
 Z0, Y0 = -20.0, 8.0          # snout z, height of the mid axis
 M = Model(256, 512, 6.0); M.lap = .11, .16
 
-# ---------------------------------------------------------------- outline: an even torpedo, broad at the shoulders, blunt round head
+# ---------------------------------------------------------------- outline: high shoulders just ahead of the back fin, a long sloping face, a thick tail root
 AXIS = curve([(0,-2.2),(1.5,-1.75),(4,-1.15),(7,-.65),(10,-.2),(12,0),(48,0)])
-top = curve([(0,-1.45),(.3,-.85),(1,-.05),(2,.85),(4,2.25),(6,3.35),(8,4.30),(10,5.15),(12.5,6.0),(15,6.55),(17.5,6.8),(21,6.7),(25,6.2),(29,5.3),(33,4.1),(36,3.3),(38.5,3.0),(41,3.4)])
-bot = curve([(0,-2.95),(.4,-3.4),(1,-3.75),(2.5,-4.25),(5,-4.85),(8,-5.55),(11,-6.15),(14,-6.6),(18,-6.85),(22,-6.75),(25,-6.3),(28,-5.45),(30.5,-4.4),(33,-3.4),(35.5,-2.75),(38.5,-2.55),(41,-2.95)])
-wid = curve([(0,1.45),(.4,2.15),(1.3,3.0),(2.8,3.75),(4.8,4.4),(7,4.85),(9.5,5.15),(13,5.35),(17,5.35),(21,4.95),(25,4.2),(29,3.25),(32.5,2.4),(36,1.7),(39,1.25),(41,.55)])
+top = curve([(0,-1.50),(.3,-.95),(1,-.28),(2,.68),(3,1.52),(4,2.2),(6,3.38),(8,4.50),(10,5.58),(12,6.35),(14,6.85),(16.5,7.18),(18.5,7.25),(21,7.0),(24,6.5),(28,5.55),(32,4.05),(35,3.1),(37,2.85),(39,3.15),(41,3.7)])
+bot = curve([(0,-2.95),(.4,-3.3),(1,-3.58),(2,-3.98),(3,-4.42),(4,-4.80),(6,-5.52),(8,-6.15),(10,-6.78),(12,-7.25),(14,-7.5),(17,-7.6),(20,-7.48),(23,-7.1),(26,-6.68),(29,-5.85),(31,-5.1),(33,-4.1),(35,-3.2),(37,-2.85),(39,-3.25),(41,-3.8)])
+wid = curve([(0,1.45),(.4,2.15),(1.3,2.95),(2.8,3.6),(4.5,4.08),(7,4.65),(10,5.05),(13.5,5.32),(17,5.32),(21,4.98),(26,4.2),(31,3.15),(35.5,2.05),(39,1.30),(40.2,.78),(41.4,.24)])
 mouth = curve([(0,-2.55),(.7,-2.72),(1.6,-3.05),(2.4,-3.42),(3.1,-3.8)])
-HINGE, MOUTH_END, EYE = (2.6, -3.5), 2.45, (4.5, .25, .74)
+HINGE, MOUTH_END, EYE = (2.6, -3.5), 2.45, (4.87, -.20, .84)
 LIP_A, LIP_B, LIP_W = np.array([.3, -2.45]), np.array([2.7, -3.35]), .62
 NOSE, CHIN, JUT, SQ = (-1.95, 1.40), -2.85, -.05, .92
 HL, HD, HW = .76, .88, .88                           # head length, depth and width against the bass the code grew from
@@ -43,11 +43,11 @@ ALONG = np.linspace(0, 48, 97); _d = top(ALONG) - bot(ALONG); RUN = np.concatena
 def where(P):
     """Everything a coat may ask about a spot: its place on the unrolled skin, and its place on its scale
     (e: 0 where the scale comes out from under the one before, 1 at the free edge; f: across it; n: a number of its own; ct, cv: its middle)."""
-    t, y = ty(P); phi = np.arctan2(P[...,0] / np.maximum(wid(t), .3), y / np.maximum(np.where(y >= 0, top(t), -bot(t)), .3)); r = phi / math.pi * ROWS; row = np.floor(r + .5); f = r - row
-    odd = .5*(row % 2); u = np.interp(t, ALONG, RUN) / LONG + odd + 1.7*f**2; i = np.floor(u); on = step(13.4*HL, 15.0*HL, t) * (1 - step(.90, .98, np.abs(phi) / math.pi))
+    t, y = ty(P); phi = np.arctan2(P[...,0] / np.maximum(wid(t), .3), y / np.maximum(np.where(y >= 0, top(t), -bot(t)), .3)); r = phi / math.pi * ROWS; run = np.interp(t, ALONG, RUN) / LONG
+    low = np.floor(r); row = low + (r - low > .5 + .17*np.cos(math.tau*(run + .5*(low % 2) - .13))); f = r - row; odd = .5*(row % 2); u = run + odd + 1.7*f**2; i = np.floor(u); on = step(13.4*HL, 15.0*HL, t) * (1 - step(.90, .98, np.abs(phi) / math.pi))
     return SimpleNamespace(t=t, y=y, phi=phi, v=phi / math.pi * 18, e=u - i, f=f, n=noise(i*1.37 + 3, row*.91 + 20), ct=np.interp((i + .55 - odd)*LONG, RUN, ALONG), cv=row / ROWS * 18, on=on, hn=np.clip(np.where(y >= 0, y / np.maximum(top(t), .3), y / -bot(t)), -1, 1))
 COAT = coats.Coat()
-def gill_edge(y): d = y + .1; return 11.25 - np.where(d > 0, .125, .090) * d**2
+def gill_edge(y): d = y + .6; return 11.75 - np.where(d > 0, .165, .105) * d**2
 def spot(t, y, a, b, r0=.20, r1=.40): return 1 - step(r0, r1, np.hypot(t - a, y - b))
 def skin(part):
     def paint(P):
@@ -89,7 +89,7 @@ def cheek_skin(P):
 def eye(c, fw, up, r):
     def f(P):
         a, b = (P - c) @ fw, (P - c) @ up; d = np.hypot(a, b) / r; th = np.arctan2(b, a); col = solid(d.shape, np.array(COAT.CREASE[0])*.62)
-        col = np.where((d < .92)[..., None], np.array(COAT.IRIS) + 14*np.sin(th*5)[..., None], col); col = np.where(((d < .74) & (d > .66))[..., None], (150, 128, 96), col); col = np.where((d < .66)[..., None], (12, 12, 14), col)
+        col = np.where((d < .92)[..., None], np.array(COAT.IRIS) + 14*np.sin(th*5)[..., None], col); col = np.where(((d < .68) & (d > .58))[..., None], (126, 122, 118), col); col = np.where((d < .58)[..., None], (12, 12, 14), col)
         return rgba(np.where((np.hypot(a + .26*r, b - .28*r) < .19*r)[..., None], (244, 248, 248), col), d < 1)
     return f
 def palate(P):
@@ -105,10 +105,10 @@ def inside(t, y, poly):
         (x0, y0), (x1, y1) = poly[i], poly[(i+1) % n]
         if y0 != y1: ok ^= ((y0 > y) != (y1 > y)) & (t < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
     return ok
-DORSAL = [(14.6,5.6),(14.9,7.4),(15.9,9.3),(17.2,10.7),(18.6,11.35),(19.8,11.25),(21.4,10.6),(24,9.95),(27,9.15),(30,8.05),(32,7.1),(33.6,6.1),(34.3,5.2),(34.1,4.4),(33.2,3.0),(26,5)]
-ANAL = [(28.0,-4.5),(28.4,-5.7),(29.6,-7.2),(31.0,-8.4),(32.4,-8.9),(33.4,-8.6),(33.8,-7.5),(33.9,-5.8),(34.3,-4.5),(34.4,-3.8),(33.9,-3.1),(33,-2.2),(30,-3.5)]
-CAUDAL = [(38.2,2.7),(39.9,3.75),(41.4,4.85),(43,5.95),(44.8,6.95),(46.4,7.4),(47.6,7.15),(48.1,6.3),(47.8,5.1),(46.9,3.6),(45.7,2.2),(44.9,1.15),(44.6,.35),(44.8,-.45),(45.6,-1.6),(46.8,-3.2),(47.7,-4.8),(47.9,-5.9),(47.4,-6.7),(46.2,-6.9),(44.6,-6.35),(42.8,-5.35),(41.2,-4.3),(39.8,-3.25),(38.2,-2.3)]
-TAIL0 = 40.9                                         # the skin runs out over the tail fin in a rounded edge, so that the two grow together
+DORSAL = [(18.3,6.6),(18.6,7.2),(19.2,8.35),(20,9.75),(21,11.05),(22,12.0),(22.8,12.45),(23.5,12.4),(23.45,11.95),(23.7,11.5),(24.5,10.65),(25.5,9.8),(27,9.0),(29,8.2),(30.5,7.6),(32,6.76),(33,6.02),(34,5.04),(34.75,4.15),(34.6,3.74),(33.6,3.72),(32.4,3.4),(28,5),(21,6.3)]
+ANAL = [(30.0,-5.2),(30.5,-6.1),(31.2,-6.9),(32,-7.64),(33,-8.42),(34,-8.95),(34.7,-9.2),(35.15,-8.95),(35.35,-8.1),(35.4,-6.9),(35.65,-5.6),(36.05,-4.35),(35.7,-3.85),(34.9,-3.5),(34.2,-2.9),(32.5,-3.4)]
+CAUDAL = [(38.2,2.8),(39,3.44),(40,4.07),(41,4.75),(42,5.39),(43,6.02),(44,6.56),(45,7.0),(46,7.38),(47,7.66),(47.7,7.58),(48.05,7.1),(47.95,6.2),(47.5,5.1),(46.9,3.95),(46,2.74),(45,1.57),(44.25,.65),(43.9,-.1),(44.05,-.75),(44.5,-1.5),(45.1,-2.35),(46,-3.77),(46.7,-5.1),(47.15,-6.3),(47.25,-7.35),(47,-8.05),(46.4,-8.38),(45.4,-8.3),(44.3,-7.85),(43,-7.1),(42,-6.37),(41,-5.58),(40,-4.7),(39,-3.82),(38.2,-3.2)]
+TAIL0 = 40.6                                         # the skin runs out over the tail fin in a rounded edge, so that the two grow together
 def tail_edge(t, y): m = (float(top(39.0)) + float(bot(39.0))) / 2; r = (float(top(39.0)) - float(bot(39.0))) / 2; return t - (TAIL0 + 2.1*np.clip(1 - ((y - m) / r)**2, 0, 1) - 3.5*step(r - .55, r + .1, np.abs(y - m)))
 back_edge = lambda t, y: np.minimum(y - top(np.minimum(t, 40.6)) - .10, 9.); belly_edge = lambda t, y: bot(np.minimum(t, 40.6)) - .10 - y
 def joined(col, lay, sk, w, ok):
@@ -116,11 +116,11 @@ def joined(col, lay, sk, w, ok):
     if lay is True: return rgba(mix(col, sk[..., :3], w), ok)
     s = w > .5; return rgba(np.where(s[..., None], sk[..., :3], col), ok & np.where(s, sk[..., 3] > 0, lay))
 def dorsal(P):
-    t, y = ty(P); h = y - top(t); ray = (t - h*.50) / .95; f = (ray + .5) % 1; col, lay = COAT.fin('dorsal', t, y, h, ray, np.clip(h / 4.6, 0, 1)); return joined(col, lay, skin('body')(P), 1 - step(-.35, .55, back_edge(t, y)), inside(t, y + .16*np.sin(f*math.pi), DORSAL))
+    t, y = ty(P); h = y - top(t); ray = (t - h*.72) / .74; f = (ray + .5) % 1; col, lay = COAT.fin('dorsal', t, y, h, ray, np.clip(h / 5.2, 0, 1)); return joined(col, lay, skin('body')(P), 1 - step(-.35, .55, back_edge(t, y)), inside(t, y + .14*np.sin(f*math.pi), DORSAL))
 def anal(P):
-    t, y = ty(P); h = bot(t) - y; col, lay = COAT.fin('anal', t, y, h, (t - h*.60) / .85, np.clip(h / 4.4, 0, 1)); return joined(col, lay, skin('body')(P), 1 - step(-.35, .55, belly_edge(t, y)), inside(t, y, ANAL))
+    t, y = ty(P); h = bot(t) - y; col, lay = COAT.fin('anal', t, y, h, (t - h*.45) / .62, np.clip(h / 4.6, 0, 1)); return joined(col, lay, skin('body')(P), 1 - step(-.35, .55, belly_edge(t, y)), inside(t, y, ANAL))
 def caudal(P):
-    t, y = ty(P); q = P.copy(); q[..., 2] = np.minimum(t, 43.2) + Z0; q[..., 1] = .4 + Y0 + (y - .4)*.86; q[..., 0] = half_width(q[..., 2] - Z0, q[..., 1] - Y0); d = tail_edge(t, y) + (noise(t*2.6, y*2.6) - .5) * .5; k = (y - .3) / (2.2 + np.maximum(t - 38.4, 0)*.44) * 8.5
+    t, y = ty(P); q = P.copy(); q[..., 2] = np.minimum(t, 43.2) + Z0; q[..., 1] = .4 + Y0 + (y - .4)*.86; q[..., 0] = half_width(q[..., 2] - Z0, q[..., 1] - Y0); d = tail_edge(t, y) + (noise(t*2.6, y*2.6) - .5) * .5; k = (y + .1) / (2.3 + np.maximum(t - 38.4, 0)*.52) * 9.5
     col, lay = COAT.fin('caudal', t, y, t - 38.4, k, np.clip((t - 40.4) / 7.5, 0, 1)); return joined(col, lay, skin('body')(q), 1 - step(-1.1, .9, d), inside(t, y, CAUDAL))
 
 # ---------------------------------------------------------------- bones
@@ -132,7 +132,8 @@ M.bone('tail', 'spine5', at(39.0, .4)); M.bone('tail_tip', 'tail', at(43.6, .4))
 
 full = lambda t: np.linspace(0, math.pi, 9)
 for name, a, b in zip(SEG, JOINTS, JOINTS[1:]): M.tube(name, ring, np.linspace(a, b, max(2, round((b - a) / 1.45)) + 1), full, skin('body'), (.35 if name == 'body' else .6, .8))
-for lo, hi in ((0, math.pi/2), (math.pi/2, math.pi)): M.patch('spine5', [ring(39.0, lo), ring(40.6, lo) - [0, .9*(lo == 0), 0], ring(39.0, hi), ring(40.6, hi) + [0, .9*(lo > 0), 0]], skin('body'), 'spine5')
+def tail_skin(P): t, y = ty(P); px = skin('body')(P); px[..., 3] = np.where(tail_edge(t, y) < .25, px[..., 3], 0); return px
+M.tube('tail', lambda t, phi: ring(t, phi) - [0, .55*(t - 38.8)*math.cos(phi)**3, 0], [38.8, 40.1, 41.3], lambda t: np.linspace(0, math.pi, 5), lambda P: tail_skin(P), (.1, 0))
 upper = lambda t: np.linspace(0, phi_at(t, float(mouth(t))), 7); lower = lambda t: np.linspace(phi_at(t, float(mouth(t))), math.pi, 4)
 def cut(paint, t0):
     def f(P):
@@ -154,7 +155,7 @@ def lip_point(s, v):                                 # the lip leaf is bent once
 cuts = [0, .22, .5, 1.0]
 for a, b in zip(cuts, cuts[1:]): M.patch('maxilla_r', [lip_point(a, 1.15*LIP_W), lip_point(b, 1.15*LIP_W), lip_point(a, -.82*LIP_W), lip_point(b, -.82*LIP_W)], bare(maxilla), 'maxilla_l', (.02, .02), .20, 5.6)
 n = unit(np.array([1., .10, -.24])); up = unit(np.array([0, 1., 0]) - n*n[1]); M.plate('maxilla_r', at(3.7*ME, -1.2*ME, 2.0*HW) + .4*np.cross(up, -n) - .3*up, up, n, 2.6, 2.6, bare(cheek_skin), 'maxilla_l', True, 5, twin=True)
-M.tube('gill_r', ring, [GILL0] + [q*HL for q in (10.2, 11.8, 13.4, 15.5)], lambda t: np.linspace(.27*math.pi, .90*math.pi, 7), skin('gill'), lift=.14, mirror='gill_l')
+M.tube('gill_r', ring, [GILL0] + [q*HL for q in (10.2, 11.8, 13.4, 15.9)], lambda t: np.linspace(.27*math.pi, .90*math.pi, 7), skin('gill'), lift=.14, mirror='gill_l')
 
 # the sucking mouth: a short soft pipe that lies inside the head and slides out when the fish feeds
 PIPE, PR = 2.5, 1.32; pc = lambda t: np.array([0, Y0 - 3.0, Z0 + t]); M.bone('lips', 'head', pc(PIPE)); M.atlas.begin()
@@ -166,9 +167,9 @@ M.plate('lips', pc(PIPE + .02), [0, 1., 0], [0, 0, -1.], 2*PR + .2, 2*PR + .2, b
 
 pt = phi_at(EYE[0], EYE[1]); c = ring(EYE[0], pt); n = unit(np.cross(ring(EYE[0], pt - .05) - ring(EYE[0], pt + .05), ring(EYE[0] + .1, pt) - ring(EYE[0] - .1, pt))); n = n * np.sign(n[0]); n = unit(n + [.35, .05, 0])
 up = unit(np.array([0, 1., 0]) - n*n[1]); fw = np.cross(up, n); fw = fw * np.sign(fw[2]); r = EYE[2]; disc = lambda rgb, rad: (lambda P: rgba(solid(P.shape[:2], rgb), np.hypot((P - c) @ fw, (P - c) @ up) < rad))
-M.plate('head', c + n*.14, up, n, 2.3, 2.3, bare(lambda P: disc(COAT.CREASE[0], r*1.28)(P)), 'head', px=6, twin=True)
-M.plate('head', c + n*.32, up, n, 1.7, 1.7, bare(eye(c, fw, up, r)), 'head', px=10, twin=True)
-M.plate('head', c + n*.50, up, n, 1.0, 1.0, bare(lambda P: np.where((np.hypot((P-c)@fw + .26*r, (P-c)@up - .28*r) < .19*r)[..., None], (244,248,248,255.), disc((12,12,14), .66*r)(P))), 'head', px=10, twin=True); M.atlas.begin()
+M.plate('head', c + n*.14, up, n, 2.75*r, 2.75*r, bare(lambda P: disc(COAT.CREASE[0], r*1.28)(P)), 'head', px=6, twin=True)
+M.plate('head', c + n*.32, up, n, 2.2*r, 2.2*r, bare(eye(c, fw, up, r)), 'head', px=10, twin=True)
+M.plate('head', c + n*.50, up, n, 1.24*r, 1.24*r, bare(lambda P: np.where((np.hypot((P-c)@fw + .26*r, (P-c)@up - .28*r) < .19*r)[..., None], (244,248,248,255.), disc((12,12,14), .58*r)(P))), 'head', px=10, twin=True); M.atlas.begin()
 
 def barbel(name, root, d, l, wide):
     d = unit(np.array(d, float)); up = -d; n = unit(np.cross(up, [0, .3, 1])); side = np.cross(up, n); M.bone(name + '_r', 'head', root); M.bone(name + '_l', 'head', root * MIRROR)
@@ -182,23 +183,30 @@ def fin(prefix, paint, a, b, ylo, yhi, anchor):
     for i, (p, q) in enumerate(zip(cuts, cuts[1:]), 1):
         owner = ([s for s, j0, j1 in zip(SEG, JOINTS, JOINTS[1:]) if j0 <= (p+q)/2 < j1] or [SEG[-1]])[0]; lo, hi = ylo(p, q), yhi(p, q); nm = f'{prefix}{i}'
         M.bone(nm, owner, at((p+q)/2, lo if anchor == 'low' else hi)); M.upright(nm, p - LAP*(i > 1), q + LAP*(i < len(cuts) - 1), lo, hi, paint, Z0, Y0); FINS[prefix].append(nm)
-fin('dorsal', dorsal, 14.6, 34.4, lambda p, q: float(min(top(p), top(q))) - .8, lambda p, q: 11.5 if p < 22 else 10.5 if p < 27 else 9.3, 'low')
-fin('anal', anal, 28.0, 34.5, lambda p, q: -9.0, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
-M.upright('tail', 38.2, 43.6 + LAP, -6.3, 6.9, caudal, Z0, Y0); M.upright('tail_tip', 43.6 - LAP, 48.3, -7.1, 7.6, caudal, Z0, Y0)
+reach = lambda poly, p, q: [y for (a, c), (b, d) in zip(poly, poly[1:]) for y in np.interp([max(p, min(a, b)), min(q, max(a, b))], *zip(*sorted([(a, c), (b, d)]))) if max(a, b) >= p and min(a, b) <= q]
+fin('dorsal', dorsal, 18.3, 34.9, lambda p, q: float(min(top(p), top(q))) - .8, lambda p, q: max(reach(DORSAL, p, q)) + .15, 'low')
+fin('anal', anal, 30.0, 36.15, lambda p, q: min(reach(ANAL, p, q)) - .15, lambda p, q: float(max(bot(p), bot(q))) + .8, 'high')
+M.upright('tail', 38.6, 43.6 + LAP, -7.75, 6.65, caudal, Z0, Y0); M.upright('tail_tip', 43.6 - LAP, 48.3, -8.55, 7.8, caudal, Z0, Y0)
 
-PADDLE = [(-.03,.15),(.16,.25),(.42,.42),(.68,.50),(.88,.42),(.99,.20),(1.0,-.04),(.93,-.27),(.76,-.43),(.52,-.48),(.28,-.36),(.10,-.20),(-.03,-.14)]
-def paddle(name, root, direction, wide, length, width, halves, droop=0.):
-    """Broad round paired fin lying out from the body, in one piece or hinged half way so that its tip can trail."""
+# outlines as (share of the length, share of the width); the stiff leading edge is on the negative side
+PECTORAL = [(-.03,-.15),(.12,-.26),(.30,-.36),(.52,-.45),(.74,-.49),(.90,-.43),(.985,-.26),(1.0,-.05),(.95,.16),(.84,.34),(.68,.46),(.50,.49),(.32,.40),(.15,.26),(-.03,.17)]
+PELVIC = [(-.03,-.17),(.25,-.28),(.55,-.40),(.82,-.49),(.95,-.47),(1.0,-.34),(1.0,-.05),(.97,.22),(.90,.43),(.80,.49),(.60,.43),(.30,.29),(-.03,.17)]
+def paddle(name, outline, root, direction, wide, length, width, rays, halves, droop=0.):
+    """Fan-shaped paired fin lying out from the body, in one piece or hinged half way so that its tip can trail."""
     d = unit(np.array(direction, float)); w = np.array(wide, float); w = unit(w - d*(w @ d)); n = np.cross(d, w); n = n*np.sign(n[1]); M.bone(name + '_r', 'body', root); M.bone(name + '_l', 'body', root * MIRROR)
+    lead = sorted(q for q in outline if q[1] < 0)
     for i in range(halves):
         a0, a1 = i / halves, (i + 1) / halves; nm = name if i == 0 else name + '_tip'; k = math.radians(droop*i); dd = d*math.cos(k) - n*math.sin(k); hinge = root + d*length*a0
         if i: M.bone(nm + '_r', name + '_r', hinge); M.bone(nm + '_l', name + '_l', hinge * MIRROR)
         def paint(P, a0=a0, dd=dd, hinge=hinge):
-            m = np.sign(P[..., :1].mean() or 1); Q = P * [m, 1, 1]; a = a0 + (Q - hinge) @ dd / length; b = (Q - hinge) @ w / width; t, y = ty(P); ray = b / (.30 + .70*np.clip(a, 0, 1)) * 7 + .5
-            col, lay = COAT.fin(name, t, y, a*length, ray + 3*(m < 0), np.clip(a, 0, 1)); root_ = skin('body')(P); return joined(col, lay, root_, (1 - step(.0, .16, a)) * (.9 if lay is True else 0), inside(a, b, PADDLE) & (a > -.03))
-        lo, hi = a0*length - (.25 if i == 0 else .08), a1*length + (.08 if i < halves - 1 else .1); M.plate(nm + '_r', hinge + dd*((lo + hi)/2 - a0*length), w, np.cross(dd, w), hi - lo, width*1.02, paint, nm + '_l', True)
-paddle('pectoral', at(11.9, -3.5, 4.35), (.84, -.26, .60), (-.55, .10, .84), 9.2, 6.9, 2, 10.)
-paddle('pelvic', at(19.2, -5.4, 2.3), (.60, -.34, .86), (-.70, .30, .62), 5.9, 4.9, 1)
+            m = np.sign(P[..., :1].mean() or 1); Q = P * [m, 1, 1]; a = a0 + (Q - hinge) @ dd / length; b = (Q - hinge) @ w / width; t, y = ty(P); ray = b / (.30 + .70*np.clip(a, 0, 1)) * rays + .5
+            col, lay = COAT.fin(name, t, y, a*length, ray + 3*(m < 0), np.clip(a, 0, 1)); root_ = skin('body')(P)
+            if lay is True: edge = b - np.interp(a, *zip(*lead)); col = mix(col, COAT.LIP[0], (1 - step(.05, .09, edge)) * (1 - step(.6, .9, a)) * .75); col = mix(col, COAT.FIN[1], np.exp(-((edge - .105) / .018)**2) * (1 - step(.5, .85, a)) * .8)     # the thick first ray
+            return joined(col, lay, root_, (1 - step(.0, .13, a)) * (.9 if lay is True else 0), inside(a, b + .010*np.sin(ray*math.tau), outline) & (a > -.03))
+        lo, hi = a0*length - (.25 if i == 0 else .08), a1*length + (.08 if i < halves - 1 else .1); M.plate(nm + '_r', hinge + dd*((lo + hi)/2 - a0*length), w, np.cross(dd, w), hi - lo, width*1.02, paint, nm + '_l', True, 6.5)
+on_skin = lambda t, y, k=.94: at(t, y - float(AXIS(t)), float(half_width(t, y - float(AXIS(t)))) * k)
+paddle('pectoral', PECTORAL, on_skin(11.9, -4.6), (.84, -.30, .44), (-.42, -.40, .82), 8.0, 6.3, 10, 2, 6.)
+paddle('pelvic', PELVIC, on_skin(20.9, -6.5), (.40, -.57, .72), (-.25, .62, .74), 6.2, 4.5, 7, 1)
 
 # ---------------------------------------------------------------- animation
 A = {}
@@ -216,9 +224,9 @@ neg = lambda e: f'-({e})' if isinstance(e, str) else -e
 def pair(out, name, x=0, y=0, z=0):
     """Left and right together; positive y sweeps the fin forward, away from the flank, positive z lifts it."""
     out[name + '_r'] = rot(x, neg(y), neg(z)); out[name + '_l'] = rot(x, y, z)
-def scull(out, hz, sweep, lift, twist, y0=0., z0=0., ph=0):
+def scull(out, hz, sweep, lift, twist, y0=0., z0=0., ph=0, x0=0.):
     """The koi's own way of holding station: wide slow strokes of the breast fins, the tips trailing."""
-    pair(out, 'pectoral', x=S(twist, hz, 90 + ph), y=S(sweep, hz, ph, y0), z=S(lift, hz, 60 + ph, z0)); pair(out, 'pectoral_tip', z=S(lift*.9, hz, 125 + ph))
+    pair(out, 'pectoral', x=S(twist, hz, 90 + ph, x0), y=S(sweep, hz, ph, y0), z=S(lift, hz, 60 + ph, z0)); pair(out, 'pectoral_tip', z=S(lift*.9, hz, 125 + ph))
 LIP_SWING = .54
 def gape(out, jaw, gill):
     """jaw and gill are (swing, hz, phase, rest) or a fixed angle. The upper lip swings forward with the jaw."""
@@ -232,10 +240,10 @@ pitch = lambda v: [v, 0, 0]
 
 # resting in mid water
 a = wave(.42, [1.0, 1.6, 2.4, 3.2, 4.0, 7, 9], 42, .8, .6); gape(a, (2.6, .7, 0, 2.6), (2.8, .7, 120, 2.8)); whiskers(a, .42, 4)
-a['root'] = {'rotation': [S(1.4, .21), 0, S(1.3, .29, 40)], 'position': [0, S(.40, .25, 60), 0]}; scull(a, .62, 15, 13, 9, 4, 2); pair(a, 'pelvic', y=S(6, .42, 0, 2), z=S(7, .42, 40)); fins(a, S(.05, .3, 0, .86), .95, 2.5, .4); A['idle'] = (a, None)
+a['root'] = {'rotation': [S(1.4, .21), 0, S(1.3, .29, 40)], 'position': [0, S(.40, .25, 60), 0]}; scull(a, .62, 15, 13, 9, 4, 2); pair(a, 'pelvic', y=S(6, .42, 0, 2), z=S(7, .42, 40)); fins(a, S(.04, .3, 0, .96), 1, 2.5, .4); A['idle'] = (a, None)
 # cruising round the pond: long easy strokes, breast fins spread like wings
 a = wave(.86, [2.0, 3.3, 4.9, 6.6, 7.8, 12, 13], 38, 2.8, 2.4); gape(a, (1.6, .8, 0, 1.6), (2, .8, 120, 2)); whiskers(a, .86, 3)
-a['root'] = {'rotation': [0, 0, S(1.8, .86, 30)], 'position': [S(.45, .86, 90), 0, 0]}; scull(a, .43, 5, 7, 4, -12, 3); pair(a, 'pelvic', y=-6, z=S(5, .43, 40)); fins(a, .62, .9, 2, .86); A['swim'] = (a, None)
+a['root'] = {'rotation': [0, 0, S(1.8, .86, 30)], 'position': [S(.45, .86, 90), 0, 0]}; scull(a, .43, 5, 7, 4, -24, 6, x0=16); pair(a, 'pelvic', y=-4, z=S(5, .43, 40)); fins(a, .88, 1, 2, .86); A['swim'] = (a, None)
 # a dash: every fin clamped down
 a = wave(3.0, [3.5, 5.5, 7.5, 9, 10, 15, 16], 36, 4.5, 3.6); gape(a, 2, 1); a['root'] = {'rotation': [0, 0, S(3, 3.0, 30)], 'position': [S(.6, 3.0, 90), 0, 0]}; pair(a, 'pectoral', y=-37, z=-4); pair(a, 'pectoral_tip', z=3); pair(a, 'pelvic', y=-20, z=4); fins(a, .24, .7); A['burst'] = (a, None)
 # turning: a long even curve through the whole spine, the inner fin dug in. variable.turn (-1..1) comes from the client entity file
@@ -263,8 +271,6 @@ for i in range(10):
     k = 5.9 + i*.30; J.update({round(k, 2):2 + 2*(i % 2 == 0), round(k + .15, 2):10 - (i % 3)*2})
     if i % 2 == 0: G.update({round(k + .05, 2):3, round(k + .2, 2):8})
 mouthing(a, J, G, OUT); a['head']['rotation'][0] = f'math.clamp(math.sin(query.anim_time * {round(360/END, 3)} + 15) * 5, 0, 2.5)'; whiskers(a, 12/END); scull(a, 10/END, 14, 15, 9, 8, 6); pair(a, 'pelvic', y=S(6, 5/END, 0, 6)); fins(a, 1, 1, 2, 3/END); A['graze'] = (a, END)
-# clear of the water for the fun of it
-a = wave(2.6, [4, 6, 8, 9, 9, 12, 12], 30, 8, 5); gape(a, 5, 4); a['root'] = rot(z=S(16, .9, 40)); pair(a, 'pectoral', y=S(10, 2.6, 0, 4), z=S(12, 2.6, 40)); pair(a, 'pelvic', y=6); fins(a, 1); A['leap'] = (a, None)
 # out of water, on its side: slaps in bursts, then gasps
 gate = 'math.clamp(math.sin(query.anim_time * 150) * 3, 0.06, 1)'
 a = {b: rot(y=f'math.sin(query.anim_time * 1150 - {ph}) * {k} * {gate}') for b, k, ph in zip(['head'] + SPINE, [-9, 8, 10, 10, 9, 8, 10, 10], [0, 10, 25, 40, 60, 80, 105, 130])}

@@ -1,0 +1,1 @@
+{"format_version":"1.21.100","minecraft:item":{"description":{"identifier":"koi:ogon_bag","menu_category":{"category":"nature"}},"components":{"minecraft:display_name":{"value":"item.koi:ogon_bag"},"minecraft:icon":"koi_ogon_bag","minecraft:max_stack_size":64,"minecraft:interact_button":"ปล่อยปลา"}}}

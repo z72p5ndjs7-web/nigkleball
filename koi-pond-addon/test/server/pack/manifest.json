@@ -1,0 +1,4 @@
+{ "format_version": 2,
+  "header": { "name": "Koi Pond test pack", "description": "A simulated keeper of koi. Never shipped.", "uuid": "0e0b2a7e-5c55-4f0e-9d0c-4b7f6f2c9a31", "version": [1, 0, 0], "min_engine_version": [1, 26, 70] },
+  "modules": [{ "type": "script", "language": "javascript", "entry": "scripts/main.js", "uuid": "a7b1b3c2-9f43-4c57-8f0e-1d2c3b4a5e6f", "version": [1, 0, 0] }],
+  "dependencies": [{ "module_name": "@minecraft/server", "version": "2.13.0-beta" }, { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }] }

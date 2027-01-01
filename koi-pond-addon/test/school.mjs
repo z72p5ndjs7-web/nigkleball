@@ -1,0 +1,28 @@
+// Runs the school in ponds made of numbers and checks what it does. usage: node test/school.mjs
+import { School, RULES, SWIM, FEED, GRAZE } from '../behavior_pack/scripts/school.js';
+const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647; let bad = 0;
+const ok = (name, yes, note = '') => { if (!yes) bad++; console.log(yes ? 'pass' : 'FAIL', name, note); };
+function pond(wet, deep = 3) { const top = deep - .12; return { wet: (x, y, z) => y >= 0 && y < deep && wet(Math.floor(x), Math.floor(z)), column: (x, y, z) => y >= 0 && y < deep && wet(Math.floor(x), Math.floor(z)) ? { top, floor: 0 } : undefined }; }
+function run(name, wet, { n = 8, deep = 3, ticks = 24000, at = [0, 0], food = false, seed = 7, len = i => .35 + .1 * (i % 9), still = false } = {}) {
+  const random = seeded(seed), water = pond(wet, deep), foods = [], eaten = [], sips = []; const s = new School(water, { random, foods, on: { eat: f => eaten.push(f), sip: f => sips.push(f) } }), R = { homes: new Set(), dry: 0, out: 0, circling: 0, grazes: 0, wide: 0, samples: 0, fast: 0, spin: 0, moves: 0, stays: [], eaten, close: 0 };
+  for (let i = 0; i < n; i++) s.add({ x: at[0] + .5 + random() * .8, y: deep - .8, z: at[1] + .5 + random() * .8, yaw: random() * 360 - 180, len: len(i) });
+  let was, since = 0, settled = 0;
+  for (let t = 1; t <= ticks; t++) {
+    if (food && t % 2400 === 600) foods.push({ x: s.middle.x, z: s.middle.z, y: deep - .12, pellets: [...Array(10)].map((_, i) => ({ x: s.middle.x + Math.cos(i * 2.4) * .3 * Math.sqrt(i), z: s.middle.z + Math.sin(i * 2.4) * .3 * Math.sqrt(i) })).filter(p => wet(Math.floor(p.x), Math.floor(p.z))), t }); for (const q of foods) if (t - q.t > 900 || q.pellets.every(p => p.gone)) q.gone = true; for (let i = foods.length; i--;) if (foods[i].gone) foods.splice(i, 1);
+    s.tick(t); if (s.home) { const k = s.home.x + ',' + s.home.z; if (k !== was) { if (was) { R.moves++; R.stays.push(t - since); } was = k; R.homes.add(k); } if (s.way) { settled = t; since = t; } }
+    for (const f of s.fish) {
+      const act = f.act; const nx = f.x + f.vx, ny = f.y + f.vy, nz = f.z + f.vz; if (water.wet(nx, Math.max(ny, 0) + .1, nz)) { f.x = nx; f.z = nz; } else R.dry++; f.y = Math.max(0, ny);
+      R.fast = Math.max(R.fast, Math.hypot(f.vx, f.vy, f.vz)); R.spin = Math.max(R.spin, Math.abs(f.spin)); if (act === GRAZE && f.was !== GRAZE) R.grazes++; f.was = act;
+      if (s.home && !s.way && t - settled > 200) { R.samples++; if (Math.abs(f.x - s.home.x) <= RULES.area && Math.abs(f.z - s.home.z) <= RULES.area) R.circling++; }
+    }
+    if (t % 20 === 0) for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const a = s.fish[i], b = s.fish[j]; if (Math.hypot(a.x - b.x, a.z - b.z) < .12 * (a.len + b.len) && Math.abs(a.y - b.y) < .1 * (a.len + b.len)) R.close++; }
+  }
+  R.inside = R.circling / Math.max(1, R.samples); return R;
+}
+const lake = (x, z) => Math.hypot(x / 14, z / 10) < 1, tiny = (x, z) => x >= 0 && x < 4 && z >= 0 && z < 4, bent = (x, z) => (x >= 0 && x < 20 && z >= 0 && z < 6) || (x >= 14 && x < 20 && z >= 0 && z < 20), rocky = (x, z) => lake(x, z) && !(x % 5 === 0 && z % 5 === 0 && x);
+for (const [name, wet, o] of [['lake', lake, {}], ['lake with food', lake, { food: true }], ['shallow lake', lake, { deep: 1 }], ['bent pond', bent, { at: [3, 2] }], ['rocky lake', rocky, { at: [1, 1] }], ['crowd', lake, { n: 24 }], ['one fry', lake, { n: 1, len: () => .2 }], ['fry with food', lake, { n: 4, len: () => .2, food: true }], ['grown ones with food', lake, { n: 4, len: () => 1.2, food: true }], ['tiny pond', tiny, { n: 4, at: [1, 1], food: true }]]) {
+  const r = run(name, wet, o), minutes = (o?.ticks ?? 24000) / 1200; console.log(`-- ${name}: ${r.moves} moves, ${r.homes.size} spots, ${(r.inside * 100).toFixed(1)}% of the time inside 7x7, ${r.grazes} turns at the bottom in ${minutes} min, ${r.eaten.length} pellets, bumps into the bank ${r.dry}, touching ${r.close}, top speed ${r.fast.toFixed(3)}, turn ${r.spin.toFixed(1)}`);
+  if (name !== 'tiny pond') { ok('moves on', r.moves >= 8, r.moves); ok('stays differ', new Set(r.stays.map(x => Math.round(x / 50))).size > 3); ok('circles inside 7x7', r.inside > .97, r.inside.toFixed(3)); } else ok('stays put in a small pond', r.inside > .97);
+  ok('keeps off the bank', r.dry < 24000 * .002 * (o?.n ?? 8), r.dry); ok('feeds off the bottom, but seldom', r.grazes > 0 && r.grazes < .6 * minutes * (o?.n ?? 8), r.grazes); if (o?.food) ok('eats', r.eaten.length >= 40, r.eaten.length);
+}
+process.exit(bad ? 1 : 0);

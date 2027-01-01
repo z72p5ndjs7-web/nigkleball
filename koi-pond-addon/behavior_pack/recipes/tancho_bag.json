@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shapeless":{"description":{"identifier":"koi:tancho_bag"},"tags":["crafting_table"],"unlock":[{"item":"minecraft:tropical_fish"}],"ingredients":[{"item":"minecraft:tropical_fish"},{"item":"minecraft:white_dye"},{"item":"minecraft:white_dye"},{"item":"minecraft:red_dye"}],"result":{"item":"koi:tancho_bag","count":1}}}

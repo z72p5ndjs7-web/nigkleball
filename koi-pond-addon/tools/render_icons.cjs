@@ -1,0 +1,38 @@
+// Draws the item icons and the pack icon from the real models (needs Playwright; the path of three.js r128 as argv[2] when there is no network).
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'resource_pack/textures/items');
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split('?')[0]); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } if (f.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (f.endsWith('.html')) r.setHeader('content-type', 'text/html'); r.end(fs.readFileSync(f)); }).listen(0);
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', e => console.log('page error', e.message));
+  if (process.argv[2]) await p.route('**/three.min.js', r => r.fulfill({ path: process.argv[2], contentType: 'text/javascript' })); await p.route('**fonts.g**', r => r.abort());
+  await p.goto(`http://localhost:${srv.address().port}/preview.html`); await p.waitForFunction('window.koi', null, { timeout: 60000 });
+  await p.evaluate(() => {
+    const T = koi.THREE, D = Math.PI / 180, R = new T.WebGLRenderer({ alpha: true, preserveDrawingBuffer: true }); koi.still();
+    /** One koi on a canvas of its own, `n` pixels wide, seen from above and a little to the side; `bg` fills behind it. */
+    window.portrait = (w, n, { lean = 0, up = 55, grow = 1, bg } = {}) => {
+      koi.size(grow); koi.wear({ ground: 'white', hi: -1, sumi: -1, turned: 0, ...w }); koi.pick('swim'); for (let i = 0; i < 12; i++) koi.pose(1 / 30);
+      const f = 8, S = n * f, scene = new T.Scene(), h = koi.one.holder, home = h.parent, was = h.scale.x; R.setSize(S, S, false); R.setClearColor(bg || 0, bg ? 1 : 0); const L = new T.DirectionalLight(0xffffff, .3); L.position.set(-.3, 1, .4); scene.add(new T.AmbientLight(0xffffff, .85), L);
+      const spin = new T.Group(); h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); h.scale.setScalar(1); spin.add(h); spin.rotation.set(up * D, 0, lean * D, 'ZXY'); h.rotation.y = -90 * D; scene.add(spin); scene.updateMatrixWorld(true);
+      const box = new T.Box3().setFromObject(h), c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3()), k = Math.max(s.x, s.y) / 2 * (bg ? 1.06 : 1.01), cam = new T.OrthographicCamera(-k, k, k, -k, .1, 400); cam.position.set(c.x, c.y, c.z + 200); R.render(scene, cam); home.add(h); h.scale.setScalar(was);
+      const A = document.createElement('canvas'); A.width = A.height = S; const a = A.getContext('2d'); a.drawImage(R.domElement, 0, 0); const src = a.getImageData(0, 0, S, S).data, O = document.createElement('canvas'); O.width = O.height = n; const o = O.getContext('2d'), im = o.createImageData(n, n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const t = [0, 0, 0, 0]; for (let j = 0; j < f; j++) for (let i = 0; i < f; i++) { const e = ((y * f + j) * S + x * f + i) * 4, v = src[e + 3]; for (let z = 0; z < 3; z++) t[z] += src[e + z] * v; t[3] += v; } const e = (y * n + x) * 4; if (t[3] / (f * f) > 80) { for (let z = 0; z < 3; z++) im.data[e + z] = t[z] / t[3]; im.data[e + 3] = 255; } }
+      o.putImageData(im, 0, 0); return O;
+    };
+    // a tied bag of water, 32 by 32: how far it reaches to either side in each row
+    const HALF = { 2: 3, 3: 4, 4: 4, 5: 3, 6: 2, 7: 2, 8: 4, 9: 7, 10: 9, 11: 11, 12: 12, 13: 13, 14: 14, 15: 14, 16: 15, 17: 15, 18: 15, 19: 15, 20: 15, 21: 15, 22: 15, 23: 15, 24: 14, 25: 14, 26: 13, 27: 12, 28: 11, 29: 9, 30: 6 };
+    window.bag = w => {
+      const C = document.createElement('canvas'); C.width = C.height = 32; const g = C.getContext('2d'), dot = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+      for (const k in HALF) { const y = +k, r = HALF[k]; for (let x = 16 - r; x < 16 + r; x++) { const edge = x === 16 - r || x === 15 + r || !HALF[y + 1] || (HALF[y - 1] ?? 0) < Math.abs(x + .5 - 16) || (HALF[y + 1] ?? 0) < Math.abs(x + .5 - 16); dot(x, y, y > 4 && y < 8 ? (y === 6 ? '#b92c13' : '#e0492c') : edge ? (y < 13 ? '#9fc6cf' : '#4f97ac') : y < 13 ? '#e3f3f5' : y === 13 ? '#c9f0f2' : y > 25 ? '#6fb9cb' : '#86cbd8'); } }
+      g.drawImage(portrait(w, 27, { lean: 12, up: 62, grow: .55 }), 3, 7); for (const [x, y] of [[4, 17], [4, 18], [5, 16], [6, 15], [27, 25], [26, 26]]) dot(x, y, '#ffffff'); return C;
+    };
+    window.food = () => {
+      const C = document.createElement('canvas'); C.width = C.height = 32; const g = C.getContext('2d'), any = (() => { let s = 11; return a => a[(s = s * 16807 % 2147483647) % a.length]; })(), dot = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+      for (let y = 15; y < 30; y++) { const r = y < 18 ? 14 : y < 22 ? 13 : y < 25 ? 12 : y < 27 ? 10 : 8; for (let x = 16 - r; x < 16 + r; x++) dot(x, y, x === 16 - r || x === 15 + r || y === 29 ? '#16232e' : y < 17 ? '#5d8298' : x < 16 - r + 4 ? '#466a80' : x > 12 + r ? '#243a49' : y === 20 || y === 21 ? '#e9e2d2' : '#335163'); }
+      const P = ['#c4803c', '#a8642c', '#8d4f22']; for (const [x, y] of [[4, 12], [8, 12], [12, 12], [16, 12], [20, 12], [24, 12], [6, 9], [10, 9], [14, 9], [18, 9], [22, 9], [9, 6], [13, 6], [17, 6], [20, 6], [12, 3], [16, 3]]) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (!((i === 0 || i === 3) && (j === 0 || j === 3))) dot(x + i, y + j, j === 0 ? '#d99a55' : i === 3 || j === 3 ? '#6d3b18' : any(P)); return C;
+    };
+  });
+  const save = async (file, js) => { const d = await p.evaluate(`(${js}).toDataURL().split(',')[1]`); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(d, 'base64')); };
+  for (const [k, w] of Object.entries({ kohaku: { kind: 'kohaku', hi: 2 }, showa: { kind: 'showa', hi: 0, sumi: 3 }, tancho: { kind: 'tancho', hi: 1 }, ogon: { kind: 'ogon', ground: 'yamabuki' } })) await save(`${OUT}/koi_${k}_bag.png`, `bag(${JSON.stringify(w)})`);
+  await save(`${OUT}/koi_food.png`, 'food()');
+  for (const d of ['resource_pack', 'behavior_pack']) await save(path.join(ROOT, d, 'pack_icon.png'), `portrait({ kind: 'showa', hi: 0, sumi: 3 }, 256, { lean: 24, up: 70, bg: 0x2f6f66 })`);
+  await b.close(); srv.close();
+})();

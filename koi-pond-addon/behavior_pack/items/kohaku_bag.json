@@ -1,0 +1,1 @@
+{"format_version":"1.21.100","minecraft:item":{"description":{"identifier":"koi:kohaku_bag","menu_category":{"category":"nature"}},"components":{"minecraft:display_name":{"value":"item.koi:kohaku_bag"},"minecraft:icon":"koi_kohaku_bag","minecraft:max_stack_size":64,"minecraft:interact_button":"ปล่อยปลา"}}}
