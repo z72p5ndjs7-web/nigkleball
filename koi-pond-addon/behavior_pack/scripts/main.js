@@ -1,5 +1,5 @@
 // The koi in the game: how one is born, where its school is, and what happens to food thrown on the water. How they swim is in school.js.
-import { world, system, GameMode, MolangVariableMap } from '@minecraft/server';
+import { world, system, GameMode, ItemStack, MolangVariableMap } from '@minecraft/server';
 import { columnOf, School, RULES, SWIM, SMALL, GROWN, grown } from './school.js';
 
 const KOI = 'koi:koi', PELLETS = 'koi:pellets';
@@ -33,10 +33,10 @@ const placeOf = dim => { let p = places.get(dim.id); if (!p) places.set(dim.id, 
 
 // ------------------------------------------------------------------ birth
 const WORN = ['koi:ground', 'koi:hi', 'koi:sumi', 'koi:turned'];
-/** Gives a new fish its marking: one that no other koi near it wears, if there is one left. */
-function dress(e, kind, size) {
-  const K = KINDS[kind], near = new Set((quietly(() => e.dimension.getEntities({ type: KOI, location: e.location, maxDistance: 24 })) ?? []).filter(o => o.id !== e.id).map(o => WORN.map(k => o.getProperty(k)).join())); let look;
-  for (let i = 0; i < 60 && (!look || near.has(look.join())); i++) look = [K.ground[0] + any(K.ground[1]), K.hi ? K.hi[0] + any(K.hi[1]) : -1, K.sumi ? any(K.sumi) : -1, !!K.turns && Math.random() < .5];
+/** Gives a fish its marking: the one it had before, or for a new fish one that no other koi near it wears, if there is one left. */
+function dress(e, kind, size, look) {
+  const K = KINDS[kind], near = new Set((quietly(() => e.dimension.getEntities({ type: KOI, location: e.location, maxDistance: 24 })) ?? []).filter(o => o.id !== e.id).map(o => WORN.map(k => o.getProperty(k)).join())), worn = !!look;
+  for (let i = 0; i < 60 && !worn && (!look || near.has(look.join())); i++) look = [K.ground[0] + any(K.ground[1]), K.hi ? K.hi[0] + any(K.hi[1]) : -1, K.sumi ? any(K.sumi) : -1, !!K.turns && Math.random() < .5];
   WORN.forEach((k, i) => e.setProperty(k, look[i]));
   e.setProperty('koi:size', size); e.setDynamicProperty('koi:kind', kind);
 }
@@ -73,18 +73,43 @@ function aim(player, reach = 10) {
   return undefined;
 }
 const clamp01 = v => Math.min(.95, Math.max(.05, v));
+const bagOf = player => player.getComponent('minecraft:inventory')?.container;
 const used = new Map();       // one tap can arrive through several events
 function use(player, id, at) {
-  const kind = /^koi:(\w+)_bag$/.exec(id ?? '')?.[1]; if (!FOODS[id] && !KINDS[kind] || now() - (used.get(player.id) ?? -99) < 5) return; used.set(player.id, now());
-  const free = player.getGameMode() === GameMode.Creative, dim = player.dimension, p = at ?? aim(player); if (!p) return void player.onScreenDisplay.setActionBar('หันหน้าไปทางน้ำแล้วใช้อีกครั้ง');
+  const [, kind, form] = /^koi:(\w+)_(bag|catch)$/.exec(id ?? '') ?? []; if (!FOODS[id] && !KINDS[kind] || now() - (used.get(player.id) ?? -99) < 5) return; used.set(player.id, now());
+  const bag = bagOf(player), i = player.selectedSlotIndex, item = bag?.getItem(i), caught = form === 'catch'; if (caught && item?.typeId !== id) return;
+  const free = player.getGameMode() === GameMode.Creative && !caught, dim = player.dimension, p = at ?? aim(player); if (!p) return void player.onScreenDisplay.setActionBar('หันหน้าไปทางน้ำแล้วใช้อีกครั้ง');
   if (FOODS[id]) { if (!scatter(dim, p, FOODS[id])) return; }
-  else { const c = placeOf(dim).water.column(p.x, p.y, p.z), e = c && quietly(() => dim.spawnEntity(KOI, { x: p.x, y: Math.max(c.floor + .1, c.top - .6), z: p.z })); if (!e) return; dress(e, kind, free && player.isSneaking ? GROWN : SMALL + Math.random() * .1); quietly(() => dim.playSound('random.splash', p, { volume: .4, pitch: 1.5 })); ring(dim, { x: p.x, y: c.top + .04, z: p.z }, .5); }
-  if (free) return; const bag = player.getComponent('minecraft:inventory')?.container, i = player.selectedSlotIndex, item = bag?.getItem(i); if (!bag || item?.typeId !== id) return; if (item.amount > 1) { item.amount--; bag.setItem(i, item); } else bag.setItem(i);
+  else { const c = placeOf(dim).water.column(p.x, p.y, p.z), e = c && quietly(() => dim.spawnEntity(KOI, { x: p.x, y: Math.max(c.floor + .1, c.top - .6), z: p.z })); if (!e) return;
+    const was = caught && item && JSON.parse(String(item.getDynamicProperty('koi:fish') ?? 'null')); if (was) { dress(e, kind, was.size, was.look); if (was.name) e.nameTag = was.name; } else dress(e, kind, free && player.isSneaking ? GROWN : SMALL + Math.random() * .1);
+    quietly(() => dim.playSound('random.splash', p, { volume: .4, pitch: 1.5 })); ring(dim, { x: p.x, y: c.top + .04, z: p.z }, .5); }
+  if (free || !bag || item?.typeId !== id) return; if (item.amount > 1) { item.amount--; bag.setItem(i, item); } else bag.setItem(i);
 }
 world.afterEvents.itemUse.subscribe(({ source, itemStack }) => use(source, itemStack?.typeId));
 world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack }) => use(player, itemStack?.typeId));
-// on a touch screen a tap on a fish counts as a hit: with food in the hand, feed it there
-world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId !== 'minecraft:player' || !alive(f) || f.typeId !== KOI) return; const player = /** @type {import('@minecraft/server').Player} */ (who), item = player.getComponent('minecraft:inventory')?.container?.getItem(player.selectedSlotIndex); if (FOODS[item?.typeId]) use(player, item.typeId, { ...f.location, y: f.location.y + .2 }); });
+
+// The hand net of the Bass Fishing add-on, where a world has both. It is aimed the same way as there.
+const NET = 'bass:net', SCOOP = { reach: 4.5, width: 1.1 }, CALLED = { kohaku: 'Kohaku', showa: 'Showa', tancho: 'Tancho', ogon: 'Ogon' };
+const scooped = new Map();
+/** Lifts the koi the player aims at, or struck, into a bag of water that remembers its marking and size. Where there is no koi the other add-on answers. */
+function scoop(player, struck) {
+  if (now() - (scooped.get(player.id) ?? -99) < 8) return; scooped.set(player.id, now());
+  const eye = player.getHeadLocation(), v = player.getViewDirection(), dim = player.dimension;
+  const aimed = f => { const p = f.location, d = { x: p.x - eye.x, y: p.y + .15 - eye.y, z: p.z - eye.z }, along = d.x * v.x + d.y * v.y + d.z * v.z; return { f, along, side: Math.sqrt(Math.max(0, d.x ** 2 + d.y ** 2 + d.z ** 2 - along ** 2)) }; };
+  const f = struck ?? dim.getEntities({ type: KOI, location: eye, maxDistance: SCOOP.reach + 1 }).map(aimed).filter(o => o.along > 0 && o.along < SCOOP.reach && o.side < SCOOP.width).sort((a, b) => a.side - b.side)[0]?.f;
+  const kind = alive(f) && String(f.getDynamicProperty('koi:kind')), bag = bagOf(player); if (!f || !kind || !KINDS[kind] || !bag) return;
+  const tell = text => system.runTimeout(() => { if (player.isValid) player.onScreenDisplay.setActionBar(text); }, 2);              // after the other add-on has said that it found no fish
+  if (!bag.emptySlotsCount) return void tell('§eช่องเก็บของเต็ม');
+  const size = f.getProperty('koi:size'), name = f.nameTag, item = new ItemStack(`koi:${kind}_catch`, 1), at = f.location, long = `${size.toFixed(2)} บล็อก`;
+  item.setDynamicProperty('koi:fish', JSON.stringify({ size, look: WORN.map(k => f.getProperty(k)), ...(name ? { name } : {}) })); item.nameTag = `§r§f${name || CALLED[kind]} §7${long}`; item.setLore(['§r§7ใช้กับน้ำเพื่อปล่อยตัวเดิม']);
+  if (bag.addItem(item)) return void tell('§eช่องเก็บของเต็ม');
+  f.remove(); ring(dim, { x: at.x, y: (placeOf(dim).water.column(at.x, at.y, at.z)?.top ?? at.y) + .04, z: at.z }, .6); quietly(() => dim.playSound('random.splash', at, { volume: .5, pitch: 1.3 })); tell(`§aตัก ${name || CALLED[kind]} ${long} ขึ้นมาแล้ว`);
+}
+world.afterEvents.itemStartUse.subscribe(({ source, itemStack }) => { if (itemStack?.typeId === NET) scoop(source); });
+world.afterEvents.itemUse.subscribe(({ source, itemStack }) => { if (itemStack?.typeId === NET) scoop(source); });
+world.afterEvents.playerLeave.subscribe(({ playerId }) => { used.delete(playerId); scooped.delete(playerId); });
+// on a touch screen a tap on a fish counts as a hit: with food in the hand, feed it there, and with the net, take it
+world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId !== 'minecraft:player' || !alive(f) || f.typeId !== KOI) return; const player = /** @type {import('@minecraft/server').Player} */ (who), item = bagOf(player)?.getItem(player.selectedSlotIndex); if (item?.typeId === NET) scoop(player, f); else if (FOODS[item?.typeId]) use(player, item.typeId, { ...f.location, y: f.location.y + .2 }); });
 
 // ------------------------------------------------------------------ every tick
 const minds = new Map();      // entity id -> the fish as school.js knows it

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock Dedicated Server with a simulated player.
-usage: run.py <unpacked server folder> school|food|light|ponds [seconds] [port]     (get the server from minecraft.net; it must match the game version)
+usage: run.py <unpacked server folder> school|food|light|ponds|net [seconds] [port] [other add-on]     (get the server from minecraft.net; it must match the game version)
+The net suite needs the folder of the Bass Fishing add-on as the last argument.
 Suites can run at the same time, each in its own copy of the folder with its own port."""
 import json, os, re, shutil, struct, subprocess, sys, threading, time
 srv, suite = sys.argv[1], sys.argv[2]; limit = float(sys.argv[3]) if len(sys.argv) > 3 else 150; port = int(sys.argv[4]) if len(sys.argv) > 4 else 19132
@@ -20,8 +21,8 @@ if not os.path.exists(os.path.join(world, 'level.dat')):                      # 
     q = start(); t = time.time()
     while time.time() - t < 40 and q.poll() is None and not any('Server started' in l for l in out): time.sleep(.2)
     stop(q); out.clear()
-stacks = {'behavior_packs': [], 'resource_packs': []}
-for i, (kind, src) in enumerate([('behavior_packs', os.path.join(addon, 'behavior_pack')), ('resource_packs', os.path.join(addon, 'resource_pack')), ('behavior_packs', os.path.join(here, 'pack'))]):
+stacks = {'behavior_packs': [], 'resource_packs': []}; other = sys.argv[5:6]
+for i, (kind, src) in enumerate([('behavior_packs', os.path.join(addon, 'behavior_pack')), ('resource_packs', os.path.join(addon, 'resource_pack')), ('behavior_packs', os.path.join(here, 'pack'))] + [(f'{k}_packs', os.path.join(o, f'{k}_pack')) for o in other for k in ('behavior', 'resource')]):
     dst = os.path.join(world, kind, f'koi_{i}'); shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst); h = json.load(open(os.path.join(src, 'manifest.json')))['header']; stacks[kind].append({'pack_id': h['uuid'], 'version': h['version']})
 open(os.path.join(world, 'behavior_packs/koi_2/scripts/suite.js'), 'w').write(f"export const SUITE = '{suite}';\n")
 for kind, v in stacks.items(): json.dump(v, open(os.path.join(world, f'world_{kind}.json'), 'w'))

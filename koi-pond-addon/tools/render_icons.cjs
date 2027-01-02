@@ -19,10 +19,10 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
     };
     // a tied bag of water, 32 by 32: how far it reaches to either side in each row
     const HALF = { 2: 3, 3: 4, 4: 4, 5: 3, 6: 2, 7: 2, 8: 4, 9: 7, 10: 9, 11: 11, 12: 12, 13: 13, 14: 14, 15: 14, 16: 15, 17: 15, 18: 15, 19: 15, 20: 15, 21: 15, 22: 15, 23: 15, 24: 14, 25: 14, 26: 13, 27: 12, 28: 11, 29: 9, 30: 6 };
-    window.bag = w => {
+    window.bag = (w, tie = ['#b92c13', '#e0492c'], grow = .55) => {
       const C = document.createElement('canvas'); C.width = C.height = 32; const g = C.getContext('2d'), dot = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
-      for (const k in HALF) { const y = +k, r = HALF[k]; for (let x = 16 - r; x < 16 + r; x++) { const edge = x === 16 - r || x === 15 + r || !HALF[y + 1] || (HALF[y - 1] ?? 0) < Math.abs(x + .5 - 16) || (HALF[y + 1] ?? 0) < Math.abs(x + .5 - 16); dot(x, y, y > 4 && y < 8 ? (y === 6 ? '#b92c13' : '#e0492c') : edge ? (y < 13 ? '#9fc6cf' : '#4f97ac') : y < 13 ? '#e3f3f5' : y === 13 ? '#c9f0f2' : y > 25 ? '#6fb9cb' : '#86cbd8'); } }
-      g.drawImage(portrait(w, 27, { lean: 12, up: 62, grow: .55 }), 3, 7); for (const [x, y] of [[4, 17], [4, 18], [5, 16], [6, 15], [27, 25], [26, 26]]) dot(x, y, '#ffffff'); return C;
+      for (const k in HALF) { const y = +k, r = HALF[k]; for (let x = 16 - r; x < 16 + r; x++) { const edge = x === 16 - r || x === 15 + r || !HALF[y + 1] || (HALF[y - 1] ?? 0) < Math.abs(x + .5 - 16) || (HALF[y + 1] ?? 0) < Math.abs(x + .5 - 16); dot(x, y, y > 4 && y < 8 ? (y === 6 ? tie[0] : tie[1]) : edge ? (y < 13 ? '#9fc6cf' : '#4f97ac') : y < 13 ? '#e3f3f5' : y === 13 ? '#c9f0f2' : y > 25 ? '#6fb9cb' : '#86cbd8'); } }
+      g.drawImage(portrait(w, 27, { lean: 12, up: 62, grow }), 3, 7); for (const [x, y] of [[4, 17], [4, 18], [5, 16], [6, 15], [27, 25], [26, 26]]) dot(x, y, '#ffffff'); return C;
     };
     window.food = (P = ['#c4803c', '#a8642c', '#8d4f22'], top = '#d99a55', low = '#6d3b18', B = ['#5d8298', '#466a80', '#243a49', '#335163', '#16232e']) => {
       const C = document.createElement('canvas'); C.width = C.height = 32; const g = C.getContext('2d'), any = (() => { let s = 11; return a => a[(s = s * 16807 % 2147483647) % a.length]; })(), dot = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
@@ -31,7 +31,9 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
     };
   });
   const save = async (file, js) => { const d = await p.evaluate(`(${js}).toDataURL().split(',')[1]`); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(d, 'base64')); };
-  for (const [k, w] of Object.entries({ kohaku: { kind: 'kohaku', hi: 2 }, showa: { kind: 'showa', hi: 0, sumi: 3 }, tancho: { kind: 'tancho', hi: 1 }, ogon: { kind: 'ogon', ground: 'yamabuki' } })) await save(`${OUT}/koi_${k}_bag.png`, `bag(${JSON.stringify(w)})`);
+  for (const [k, w] of Object.entries({ kohaku: { kind: 'kohaku', hi: 2 }, showa: { kind: 'showa', hi: 0, sumi: 3 }, tancho: { kind: 'tancho', hi: 1 }, ogon: { kind: 'ogon', ground: 'yamabuki' } })) {
+    await save(`${OUT}/koi_${k}_bag.png`, `bag(${JSON.stringify(w)})`); await save(`${OUT}/koi_${k}_catch.png`, `bag(${JSON.stringify(w)}, ['#1f4f9c', '#3b78cf'], 1)`);
+  }
   await save(`${OUT}/koi_food.png`, 'food()');
   await save(`${OUT}/koi_light_food.png`, "food(['#7aa44a', '#608c3a', '#4c742e'], '#9cc268', '#34541f', ['#a86a4c', '#8c5238', '#4d2618', '#6e3a26', '#2a130c'])");
   for (const d of ['resource_pack', 'behavior_pack']) await save(path.join(ROOT, d, 'pack_icon.png'), `portrait({ kind: 'showa', hi: 0, sumi: 3 }, 256, { lean: 24, up: 70, bg: 0x2f6f66 })`);

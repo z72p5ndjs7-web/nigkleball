@@ -3,7 +3,7 @@
 import json, math, os, uuid
 from PIL import Image, ImageDraw
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); BP, RP = (os.path.join(ROOT, k) for k in ('behavior_pack', 'resource_pack'))
-VERSION, ENGINE = [1, 1, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 2, 0], [1, 26, 70]
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w') as f: f.write(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
@@ -82,12 +82,13 @@ particle('silt', 'koi_silt', 8, 'particles_alpha', {'minecraft:emitter_rate_inst
 
 # ------------------------------------------------------------------ items and recipes
 FISH = 'minecraft:tropical_fish'; BAGS = {'kohaku': ['white_dye', 'red_dye'], 'showa': ['black_dye', 'red_dye', 'white_dye'], 'tancho': ['white_dye', 'white_dye', 'red_dye'], 'ogon': ['yellow_dye', 'gold_nugget']}
-def item(name, button): put(f'{BP}/items/{name}.json', {'format_version': '1.21.100', 'minecraft:item': {'description': {'identifier': f'koi:{name}', 'menu_category': {'category': 'nature'}}, 'components': {'minecraft:display_name': {'value': f'item.koi:{name}'}, 'minecraft:icon': f'koi_{name}', 'minecraft:max_stack_size': 64, 'minecraft:interact_button': button}}})
+def item(name, button, stack=64, menu='nature'): put(f'{BP}/items/{name}.json', {'format_version': '1.21.100', 'minecraft:item': {'description': {'identifier': f'koi:{name}', 'menu_category': {'category': menu}}, 'components': {'minecraft:display_name': {'value': f'item.koi:{name}'}, 'minecraft:icon': f'koi_{name}', 'minecraft:max_stack_size': stack, 'minecraft:interact_button': button}}})
 def recipe(name, parts, n): put(f'{BP}/recipes/{name}.json', {'format_version': '1.20.10', 'minecraft:recipe_shapeless': {'description': {'identifier': f'koi:{name}'}, 'tags': ['crafting_table'], 'unlock': [{'item': parts[0]}], 'ingredients': [{'item': p} for p in parts], 'result': {'item': f'koi:{name}', 'count': n}}})
 item('food', 'โปรยอาหาร'); recipe('food', ['minecraft:wheat', 'minecraft:wheat_seeds', 'minecraft:wheat_seeds'], 8)
 item('light_food', 'โปรยอาหาร'); recipe('light_food', ['minecraft:dried_kelp', 'minecraft:wheat_seeds', 'minecraft:wheat_seeds'], 8)
 for k, dyes in BAGS.items(): item(f'{k}_bag', 'ปล่อยปลา'); recipe(f'{k}_bag', [FISH] + [f'minecraft:{d}' for d in dyes], 1)
-put(f'{RP}/textures/item_texture.json', {'resource_pack_name': 'koi', 'texture_name': 'atlas.items', 'texture_data': {f'koi_{k}': {'textures': f'textures/items/koi_{k}'} for k in ['food', 'light_food'] + [f'{b}_bag' for b in BAGS]}})
-words = {'pack.name': 'Koi Pond', 'entity.koi:koi.name': 'ปลาคราฟ', 'entity.koi:pellets.name': 'อาหารปลาคราฟ', 'item.spawn_egg.entity.koi:koi.name': 'ไข่เกิดปลาคราฟ (สุ่มสายพันธุ์)', 'item.koi:food': 'อาหารปลาคราฟ สูตรเร่งโต', 'item.koi:light_food': 'อาหารปลาคราฟ สูตรไม่โต', **{f'item.koi:{k}_bag': f'ลูกปลาคราฟ {k.capitalize()} (สุ่มลาย)' for k in BAGS}}
+for k in BAGS: item(f'{k}_catch', 'ปล่อยปลา', 1, 'none')        # a koi taken with the net; main.js writes its marking and size into the item
+put(f'{RP}/textures/item_texture.json', {'resource_pack_name': 'koi', 'texture_name': 'atlas.items', 'texture_data': {f'koi_{k}': {'textures': f'textures/items/koi_{k}'} for k in ['food', 'light_food'] + [f'{b}_{form}' for form in ('bag', 'catch') for b in BAGS]}})
+words = {'pack.name': 'Koi Pond', 'entity.koi:koi.name': 'ปลาคราฟ', 'entity.koi:pellets.name': 'อาหารปลาคราฟ', 'item.spawn_egg.entity.koi:koi.name': 'ไข่เกิดปลาคราฟ (สุ่มสายพันธุ์)', 'item.koi:food': 'อาหารปลาคราฟ สูตรเร่งโต', 'item.koi:light_food': 'อาหารปลาคราฟ สูตรไม่โต', **{f'item.koi:{k}_bag': f'ลูกปลาคราฟ {k.capitalize()} (สุ่มลาย)' for k in BAGS}, **{f'item.koi:{k}_catch': f'ปลาคราฟ {k.capitalize()} (ตักมา)' for k in BAGS}}
 for d in (BP, RP): put(f'{d}/texts/en_US.lang', ''.join(f'{k}={v}\n' for k, v in words.items())); put(f'{d}/texts/languages.json', ['en_US'])
 print('packs written')

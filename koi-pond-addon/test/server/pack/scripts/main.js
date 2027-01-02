@@ -56,6 +56,19 @@ const suites = {
     await k.use('koi:food', at); await watch(800, () => !pellets().length); pass('while the first kind still makes them grow', sizes() !== before, fish().map(f => size(f).toFixed(2)).join(' '));
     pass('feeding at the surface does them no harm', fish().every(f => f.getComponent('minecraft:health').currentValue === 10));
   },
+  async net() {
+    pond(8, 8, 18, 18, 2); const k = await keeper({ x: 13.5, z: 7.5 }), hold = (i, item) => { k.bag.setItem(i, item); k.s.selectedSlotIndex = i; }, press = async p => { k.s.lookAtLocation(p); await wait(4); k.s.useItemInSlot(k.s.selectedSlotIndex); await wait(2); k.s.stopUsingItem(); await wait(10); };
+    const WORN = ['koi:ground', 'koi:hi', 'koi:sumi', 'koi:turned', 'koi:size'], looks = f => WORN.map(w => f.getProperty(w)).join(), bags = () => [...Array(k.bag.size).keys()].filter(i => k.bag.getItem(i)?.typeId.endsWith('_catch')), chase = async f => { for (let i = 0; i < 30 && f.isValid; i++) { const p = f.location; k.s.teleport({ x: Math.min(18, Math.max(8, p.x)), y: Y + 4, z: 7.5 }); if (p.z < 10) await press({ ...p, y: p.y + .15 }); else await wait(20); } };
+    hold(0, new ItemStack('bass:net', 1)); await press({ x: 13.5, y: Y + 3.9, z: 9.5 }); pass('empty water gives nothing', !bags().length && k.bag.getItem(0)?.typeId === 'bass:net');
+    for (const [kind, name] of [['showa', 'ส้มโอ'], ['kohaku', ''], ['tancho', ''], ['ogon', '']]) {
+      hold(1, new ItemStack(`koi:${kind}_bag`, 1)); await press({ x: 13.5, y: Y + 3.9, z: 9.5 }); await wait(5); const f = fish()[0]; if (!f) { pass(`${kind} let out`, false); continue; }
+      f.setProperty('koi:size', .87); if (name) f.nameTag = name; await wait(3); const was = looks(f); hold(0, new ItemStack('bass:net', 1)); await chase(f); const at = bags()[0], item = at === undefined ? undefined : k.bag.getItem(at); pass(`${kind} is netted`, !fish().length && item?.typeId === `koi:${kind}_catch` && bags().length === 1, item?.nameTag);
+      if (!item || at === undefined) continue; k.s.teleport({ x: 13.5, y: Y + 4, z: 7.5 }); k.s.selectedSlotIndex = at; await press({ x: 13.5, y: Y + 3.9, z: 9.5 }); await wait(5); const g = fish()[0]; pass(`and is the same fish when let go`, fish().length === 1 && looks(g) === was && g.nameTag === name && !bags().length, `${was} -> ${g && looks(g)}`); for (const e of fish()) e.remove(); await wait(5);
+    }
+    const near = () => dim.spawnEntity('koi:koi', { x: 13.5, y: Y + 3.2, z: 9 }); let f = near(); await wait(3); k.s.selectedSlotIndex = 0; k.s.attackEntity(f); await wait(5); pass('a tap on the fish nets it too', !f.isValid && bags().length === 1);
+    for (let i = 1; i < k.bag.size; i++) k.bag.setItem(i, new ItemStack('minecraft:stone', 1)); f = near(); await wait(3); k.s.attackEntity(f); await wait(5); pass('with no room it stays in the pond', f.isValid && fish().length === 1);
+    for (const e of fish()) e.remove(); for (let i = 1; i < k.bag.size; i++) k.bag.setItem(i); const b = dim.spawnEntity('bass:bluegill', { x: 13.5, y: Y + 3.2, z: 9 }); await wait(5); k.s.selectedSlotIndex = 0; for (let i = 0; i < 12 && b.isValid; i++) { k.s.attackEntity(b); await wait(12); } pass('fish of the other add-on are still netted as before', !b.isValid && !bags().length, k.bag.getItem(1)?.typeId);
+  },
   async ponds() {
     pond(2, 2, 13, 13, 1); pond(16, 2, 30, 13, 2); pond(2, 18, 5, 21, 2); cmd(`fill 20 ${Y + 2} 6 22 ${Y + 3} 8 stone`);                   // one block deep; next to it one with an island; and a tiny one
     const k = await keeper({ x: 15, z: 15 }), put = (x, z, n, len) => { for (let i = 0; i < n; i++) { const f = dim.spawnEntity('koi:koi', { x: x + (i % 3) * .6, y: Y + 3.1, z: z + Math.floor(i / 3) * .6 }); system.runTimeout(() => f.setProperty('koi:size', len), 3); } };
