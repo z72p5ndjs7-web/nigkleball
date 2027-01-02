@@ -1,5 +1,5 @@
 // Runs the school in ponds made of numbers and checks what it does. usage: node test/school.mjs
-import { School, RULES, SWIM, FEED, GRAZE } from '../behavior_pack/scripts/school.js';
+import { columnOf, School, RULES, SWIM, FEED, GRAZE } from '../behavior_pack/scripts/school.js';
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647; let bad = 0;
 const ok = (name, yes, note = '') => { if (!yes) bad++; console.log(yes ? 'pass' : 'FAIL', name, note); };
 function pond(wet, deep = 3) { const top = deep - .12; return { wet: (x, y, z) => y >= 0 && y < deep && wet(Math.floor(x), Math.floor(z)), column: (x, y, z) => y >= 0 && y < deep && wet(Math.floor(x), Math.floor(z)) ? { top, floor: 0 } : undefined }; }
@@ -25,4 +25,5 @@ for (const [name, wet, o] of [['lake', lake, {}], ['lake with food', lake, { foo
   if (name !== 'tiny pond') { ok('moves on', r.moves >= 8, r.moves); ok('stays differ', new Set(r.stays.map(x => Math.round(x / 50))).size > 3); ok('circles inside 7x7', r.inside > .97, r.inside.toFixed(3)); } else ok('stays put in a small pond', r.inside > .97);
   ok('keeps off the bank', r.dry < 24000 * .002 * (o?.n ?? 8), r.dry); ok('feeds off the bottom, but seldom', r.grazes > 0 && r.grazes < .6 * minutes * (o?.n ?? 8), r.grazes); if (o?.food) ok('eats', r.eaten.length >= 40, r.eaten.length);
 }
+{ const w = pond(lake); ok('fry right under the surface is still in the water', !!columnOf(w, { x: .5, y: 3 - .12 - .06, z: .5 })); ok('a fish on the floor is too', !!columnOf(w, { x: .5, y: -.01, z: .5 })); ok('one on the bank is not', !columnOf(w, { x: 40.5, y: 1, z: .5 })); }
 process.exit(bad ? 1 : 0);

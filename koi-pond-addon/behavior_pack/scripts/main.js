@@ -1,8 +1,10 @@
 // The koi in the game: how one is born, where its school is, and what happens to food thrown on the water. How they swim is in school.js.
 import { world, system, GameMode, MolangVariableMap } from '@minecraft/server';
-import { School, RULES, SWIM, SMALL, GROWN, grown } from './school.js';
+import { columnOf, School, RULES, SWIM, SMALL, GROWN, grown } from './school.js';
 
-const KOI = 'koi:koi', PELLETS = 'koi:pellets', FOOD = 'koi:food';
+const KOI = 'koi:koi', PELLETS = 'koi:pellets';
+// The two kinds of food. `look` is which picture the pellets wear, in the order of the texture list in tools/gen_pack.py.
+const FOODS = { 'koi:food': { grows: true, look: 0 }, 'koi:light_food': { grows: false, look: 1 } };
 // What each variety can wear. `hi` is the first red picture and how many there are, in the order of the texture list in the render controllers.
 const KINDS = { kohaku: { ground: [0, 1], hi: [0, 12], turns: true }, showa: { ground: [0, 1], hi: [12, 10], sumi: 12, turns: true }, tancho: { ground: [0, 1], hi: [22, 8] }, ogon: { ground: [1, 5] } }, NAMES = Object.keys(KINDS);
 
@@ -45,17 +47,17 @@ world.afterEvents.entitySpawn.subscribe(({ entity: e }) => { if (alive(e) && e.t
 const ring = (dim, p, size) => quietly(() => { const v = new MolangVariableMap(); v.setFloat('variable.size', size); dim.spawnParticle('koi:ring', p, v); });
 /** Where the pellets of one handful lie. tools/gen_pack.py builds the model of them by the same rule. */
 const SPREAD = [...Array(10)].map((_, i) => ({ x: Math.cos(i * 2.4) * .32 * Math.sqrt(i), z: Math.sin(i * 2.4) * .32 * Math.sqrt(i) }));
-function scatter(dim, at) {
+function scatter(dim, at, { grows, look }) {
   const place = placeOf(dim), c = place.water.column(at.x, at.y, at.z); if (!c || place.foods.filter(f => Math.hypot(f.x - at.x, f.z - at.z) < 8).length >= 6) return false;
   const e = quietly(() => dim.spawnEntity(PELLETS, { x: at.x, y: c.top, z: at.z })); if (!e) return false; quietly(() => e.setRotation({ x: 0, y: 0 }));
-  const food = { x: at.x, z: at.z, y: c.top, e, until: now() + 900, left: 0, pellets: [] };
+  const food = { x: at.x, z: at.z, y: c.top, e, until: now() + 900, grows, left: 0, pellets: [] };
   SPREAD.forEach((o, i) => { const p = { x: at.x + o.x, z: at.z + o.z, bit: 2 ** i }; if (place.water.wet(p.x, c.top - .5, p.z)) { food.pellets.push(p); food.left += p.bit; } });
-  e.setProperty('koi:left', food.left); place.foods.push(food); ring(dim, { x: at.x, y: c.top + .04, z: at.z }, .6); quietly(() => dim.playSound('random.splash', at, { volume: .25, pitch: 1.9 })); return true;
+  e.setProperty('koi:left', food.left); e.setProperty('koi:look', look); place.foods.push(food); ring(dim, { x: at.x, y: c.top + .04, z: at.z }, .6); quietly(() => dim.playSound('random.splash', at, { volume: .25, pitch: 1.9 })); return true;
 }
 const on = {
   eat(f, p, food) {
-    const e = f.e, size = e.getProperty('koi:size'); food.left -= p.bit; if (alive(food.e)) food.e.setProperty('koi:left', food.left);
-    f.len = grown(size); e.setProperty('koi:size', f.len); ring(e.dimension, { x: p.x, y: food.y + .05, z: p.z }, .15 + .35 * f.len); quietly(() => e.dimension.playSound('random.splash', { x: p.x, y: food.y, z: p.z }, { volume: .12 + .12 * f.len, pitch: 2.1 - .5 * f.len }));
+    const e = f.e; food.left -= p.bit; if (alive(food.e)) food.e.setProperty('koi:left', food.left);
+    if (food.grows) { f.len = grown(e.getProperty('koi:size')); e.setProperty('koi:size', f.len); } ring(e.dimension, { x: p.x, y: food.y + .05, z: p.z }, .15 + .35 * f.len); quietly(() => e.dimension.playSound('random.splash', { x: p.x, y: food.y, z: p.z }, { volume: .12 + .12 * f.len, pitch: 2.1 - .5 * f.len }));
     if (f.ate === RULES.food.fill - 1) quietly(() => e.dimension.spawnParticle('minecraft:heart_particle', { x: f.x, y: food.y + .5, z: f.z }));                                  // full
   },
   sip: (f, x, y, z) => void quietly(() => f.e.dimension.spawnParticle('koi:silt', { x, y, z })),
@@ -73,16 +75,16 @@ function aim(player, reach = 10) {
 const clamp01 = v => Math.min(.95, Math.max(.05, v));
 const used = new Map();       // one tap can arrive through several events
 function use(player, id, at) {
-  const kind = /^koi:(\w+)_bag$/.exec(id ?? '')?.[1]; if (id !== FOOD && !KINDS[kind] || now() - (used.get(player.id) ?? -99) < 5) return; used.set(player.id, now());
+  const kind = /^koi:(\w+)_bag$/.exec(id ?? '')?.[1]; if (!FOODS[id] && !KINDS[kind] || now() - (used.get(player.id) ?? -99) < 5) return; used.set(player.id, now());
   const free = player.getGameMode() === GameMode.Creative, dim = player.dimension, p = at ?? aim(player); if (!p) return void player.onScreenDisplay.setActionBar('หันหน้าไปทางน้ำแล้วใช้อีกครั้ง');
-  if (id === FOOD) { if (!scatter(dim, p)) return; }
+  if (FOODS[id]) { if (!scatter(dim, p, FOODS[id])) return; }
   else { const c = placeOf(dim).water.column(p.x, p.y, p.z), e = c && quietly(() => dim.spawnEntity(KOI, { x: p.x, y: Math.max(c.floor + .1, c.top - .6), z: p.z })); if (!e) return; dress(e, kind, free && player.isSneaking ? GROWN : SMALL + Math.random() * .1); quietly(() => dim.playSound('random.splash', p, { volume: .4, pitch: 1.5 })); ring(dim, { x: p.x, y: c.top + .04, z: p.z }, .5); }
   if (free) return; const bag = player.getComponent('minecraft:inventory')?.container, i = player.selectedSlotIndex, item = bag?.getItem(i); if (!bag || item?.typeId !== id) return; if (item.amount > 1) { item.amount--; bag.setItem(i, item); } else bag.setItem(i);
 }
 world.afterEvents.itemUse.subscribe(({ source, itemStack }) => use(source, itemStack?.typeId));
 world.afterEvents.playerInteractWithBlock.subscribe(({ player, itemStack }) => use(player, itemStack?.typeId));
 // on a touch screen a tap on a fish counts as a hit: with food in the hand, feed it there
-world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId !== 'minecraft:player' || !alive(f) || f.typeId !== KOI) return; const player = /** @type {import('@minecraft/server').Player} */ (who), item = player.getComponent('minecraft:inventory')?.container?.getItem(player.selectedSlotIndex); if (item?.typeId === FOOD) use(player, FOOD, { ...f.location, y: f.location.y + .2 }); });
+world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId !== 'minecraft:player' || !alive(f) || f.typeId !== KOI) return; const player = /** @type {import('@minecraft/server').Player} */ (who), item = player.getComponent('minecraft:inventory')?.container?.getItem(player.selectedSlotIndex); if (FOODS[item?.typeId]) use(player, item.typeId, { ...f.location, y: f.location.y + .2 }); });
 
 // ------------------------------------------------------------------ every tick
 const minds = new Map();      // entity id -> the fish as school.js knows it
@@ -105,7 +107,8 @@ function scan(t) {
     const place = placeOf(dim);
     for (const e of quietly(() => dim.getEntities({ type: KOI })) ?? []) {
       if (!alive(e)) continue; here.add(e.id); let f = minds.get(e.id); if (!f) minds.set(e.id, f = { e, yaw: e.getRotation().y, vx: 0, vy: 0, vz: 0, spin: 0, v: 0, act: SWIM });
-      const p = e.location; f.place = place; f.len = e.getProperty('koi:size'); f.wet = e.isInWater; const c = f.wet && place.water.column(p.x, p.y + .2, p.z); if (!c) { f.wet = false; f.school?.drop(f); continue; } f.top = c.top; f.x = p.x; f.y = p.y; f.z = p.z;
+      const p = e.location; f.place = place; f.len = e.getProperty('koi:size'); const c = columnOf(place.water, p); f.wet = !!c; if (!c) {       // not e.isInWater: the game answers no for fry right under the surface
+        f.school?.drop(f); continue; } f.top = c.top; f.x = p.x; f.y = p.y; f.z = p.z;
     }
     for (const e of quietly(() => dim.getEntities({ type: PELLETS })) ?? []) if (!place.foods.some(f => f.e.id === e.id)) quietly(() => e.remove());                            // left over from before the world was closed
     gather(place, t);

@@ -3,7 +3,7 @@
 import json, math, os, uuid
 from PIL import Image, ImageDraw
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); BP, RP = (os.path.join(ROOT, k) for k in ('behavior_pack', 'resource_pack'))
-VERSION, ENGINE = [1, 0, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 1, 0], [1, 26, 70]
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w') as f: f.write(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
@@ -13,7 +13,8 @@ put(f'{BP}/manifest.json', {'format_version': 2, 'header': head('bp', 'Koi Pond 
     'modules': [{'type': 'data', 'uuid': uid('bp-data'), 'version': VERSION}, {'type': 'script', 'language': 'javascript', 'entry': 'scripts/main.js', 'uuid': uid('bp-script'), 'version': VERSION}],
     'dependencies': [{'uuid': uid('rp'), 'version': VERSION}, {'module_name': '@minecraft/server', 'version': '2.12.0'}], 'metadata': {'product_type': 'addon'}})
 put(f'{RP}/manifest.json', {'format_version': 2, 'header': head('rp', 'Koi Pond (Resources)', 'โมเดล ลาย และท่าทางของปลาคราฟ'),
-    'modules': [{'type': 'resources', 'uuid': uid('rp-data'), 'version': VERSION}], 'dependencies': [{'uuid': uid('bp'), 'version': VERSION}], 'metadata': {'product_type': 'addon'}})
+    'modules': [{'type': 'resources', 'uuid': uid('rp-data'), 'version': VERSION}], 'dependencies': [{'uuid': uid('bp'), 'version': VERSION}],
+    'capabilities': ['pbr'], 'metadata': {'product_type': 'addon'}})
 
 # ------------------------------------------------------------------ the pictures, in the order the script counts them (KINDS in scripts/main.js)
 GROUND = ['white', 'yamabuki', 'kin', 'orenji', 'platinum', 'matsuba']
@@ -44,7 +45,7 @@ put(f'{RP}/entity/koi.entity.json', {'format_version': '1.10.0', 'minecraft:clie
 # three layers of one shape: the ground, the red and the black, each see-through where the one below should show
 def layer(name, names, k): return {'arrays': {'textures': {f'Array.{name}': [f'Texture.{n}' for n in names]}, 'geometries': {'Array.shape': ['Geometry.default', 'Geometry.turned']}}, 'geometry': f"Array.shape[{P('turned')}]", 'materials': [{'*': 'Material.default'}], 'textures': [f'Array.{name}[{P(k)}]']}
 put(f'{RP}/render_controllers/koi.render_controllers.json', {'format_version': '1.10.0', 'render_controllers': {'controller.render.koi_ground': layer('ground', [f'ground_{k}' for k in GROUND], 'ground'), 'controller.render.koi_hi': layer('hi', HI, 'hi'), 'controller.render.koi_sumi': layer('sumi', SUMI, 'sumi'),
-    'controller.render.koi_pellets': {'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': ['Texture.default'], 'part_visibility': [{f'p{i}': f"math.mod(math.floor({P('left')} / {2 ** i}), 2) > 0"} for i in range(10)]}}})
+    'controller.render.koi_pellets': {'arrays': {'textures': {'Array.look': ['Texture.default', 'Texture.light']}}, 'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': [f"Array.look[{P('look')}]"], 'part_visibility': [{f'p{i}': f"math.mod(math.floor({P('left')} / {2 ** i}), 2) > 0"} for i in range(10)]}}})
 dry, act = '!query.is_in_water', lambda n: f"query.is_in_water && {P('act')} == {n}"
 ways = [('flop', dry), ('roam', act(0)), ('feed', act(1)), ('graze', act(2))]
 put(f'{RP}/animation_controllers/koi.animation_controllers.json', {'format_version': '1.10.0', 'animation_controllers': {'controller.animation.koi.state': {'initial_state': 'roam', 'states': {
@@ -52,16 +53,17 @@ put(f'{RP}/animation_controllers/koi.animation_controllers.json', {'format_versi
 
 # ------------------------------------------------------------------ a handful of pellets on the water. SPREAD in scripts/main.js places the same ten
 at = [(math.cos(i * 2.4) * .32 * math.sqrt(i) * 16, math.sin(i * 2.4) * .32 * math.sqrt(i) * -16) for i in range(10)]
-put(f'{BP}/entities/pellets.json', {'format_version': '1.21.100', 'minecraft:entity': {'description': {'identifier': 'koi:pellets', 'is_spawnable': False, 'is_summonable': True, 'properties': {'koi:left': number('int', 0, 1023, 0)}},
+put(f'{BP}/entities/pellets.json', {'format_version': '1.21.100', 'minecraft:entity': {'description': {'identifier': 'koi:pellets', 'is_spawnable': False, 'is_summonable': True, 'properties': {'koi:left': number('int', 0, 1023, 0), 'koi:look': number('int', 0, 1, 0)}},
     'components': {'minecraft:type_family': {'family': ['koi_pellets', 'inanimate']}, 'minecraft:collision_box': {'width': .1, 'height': .05}, 'minecraft:physics': {'has_gravity': False, 'has_collision': False}, 'minecraft:health': {'value': 1, 'max': 1}, 'minecraft:damage_sensor': {'triggers': [{'cause': 'all', 'deals_damage': 'no'}]},
         'minecraft:breathable': {'breathes_water': True, 'breathes_air': True}, 'minecraft:fire_immune': {}, **still}}})
 face = lambda u: {'uv': [u, 0], 'uv_size': [1, 1]}
 put(f'{RP}/models/entity/koi_pellets.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': [{'description': {'identifier': 'geometry.koi_pellets', 'texture_width': 4, 'texture_height': 1, 'visible_bounds_width': 3, 'visible_bounds_height': 1, 'visible_bounds_offset': [0, 0, 0]},
     'bones': [{'name': 'root', 'pivot': [0, 0, 0]}] + [{'name': f'p{i}', 'parent': 'root', 'pivot': [round(x, 3), 0, round(z, 3)], 'cubes': [{'origin': [round(x - .35, 3), -.25, round(z - .35, 3)], 'size': [.7, .7, .7], 'uv': {k: face(i % 3 if k == 'up' else (i + 1) % 3) for k in ('north', 'south', 'east', 'west', 'up', 'down')}}]} for i, (x, z) in enumerate(at)]}]})
 put(f'{RP}/animations/koi_pellets.animation.json', {'format_version': '1.8.0', 'animations': {'animation.koi_pellets.float': {'loop': True, 'bones': {f'p{i}': {'position': [0, f'math.sin(query.anim_time * {100 + i * 7} + {i * 77}) * 0.22', 0]} for i in range(10)}}}})
-put(f'{RP}/entity/koi_pellets.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'koi:pellets', 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': 'textures/entity/koi_pellets'}, 'geometry': {'default': 'geometry.koi_pellets'},
+put(f'{RP}/entity/koi_pellets.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'koi:pellets', 'materials': {'default': 'entity_alphatest'}, 'textures': {'default': 'textures/entity/koi_pellets', 'light': 'textures/entity/koi_pellets_light'}, 'geometry': {'default': 'geometry.koi_pellets'},
     'animations': {'float': 'animation.koi_pellets.float'}, 'scripts': {'animate': ['float']}, 'render_controllers': ['controller.render.koi_pellets']}}})
-img = Image.new('RGBA', (4, 1)); [img.putpixel((i, 0), c) for i, c in enumerate([(168, 100, 44, 255), (141, 79, 34, 255), (187, 122, 58, 255), (120, 66, 28, 255)])]; img.save(f'{RP}/textures/entity/koi_pellets.png')
+for name, tones in (('', [(168, 100, 44), (141, 79, 34), (187, 122, 58), (120, 66, 28)]), ('_light', [(96, 140, 58), (76, 116, 46), (122, 164, 74), (58, 92, 36)])):        # brown makes them grow, green does not
+    img = Image.new('RGBA', (4, 1)); [img.putpixel((i, 0), (*c, 255)) for i, c in enumerate(tones)]; img.save(f'{RP}/textures/entity/koi_pellets{name}.png')
 
 # ------------------------------------------------------------------ particles: a ring where a mouth breaks the surface, and mud blown off the bottom
 os.makedirs(f'{RP}/textures/particle', exist_ok=True)
@@ -83,8 +85,9 @@ FISH = 'minecraft:tropical_fish'; BAGS = {'kohaku': ['white_dye', 'red_dye'], 's
 def item(name, button): put(f'{BP}/items/{name}.json', {'format_version': '1.21.100', 'minecraft:item': {'description': {'identifier': f'koi:{name}', 'menu_category': {'category': 'nature'}}, 'components': {'minecraft:display_name': {'value': f'item.koi:{name}'}, 'minecraft:icon': f'koi_{name}', 'minecraft:max_stack_size': 64, 'minecraft:interact_button': button}}})
 def recipe(name, parts, n): put(f'{BP}/recipes/{name}.json', {'format_version': '1.20.10', 'minecraft:recipe_shapeless': {'description': {'identifier': f'koi:{name}'}, 'tags': ['crafting_table'], 'unlock': [{'item': parts[0]}], 'ingredients': [{'item': p} for p in parts], 'result': {'item': f'koi:{name}', 'count': n}}})
 item('food', 'โปรยอาหาร'); recipe('food', ['minecraft:wheat', 'minecraft:wheat_seeds', 'minecraft:wheat_seeds'], 8)
+item('light_food', 'โปรยอาหาร'); recipe('light_food', ['minecraft:dried_kelp', 'minecraft:wheat_seeds', 'minecraft:wheat_seeds'], 8)
 for k, dyes in BAGS.items(): item(f'{k}_bag', 'ปล่อยปลา'); recipe(f'{k}_bag', [FISH] + [f'minecraft:{d}' for d in dyes], 1)
-put(f'{RP}/textures/item_texture.json', {'resource_pack_name': 'koi', 'texture_name': 'atlas.items', 'texture_data': {f'koi_{k}': {'textures': f'textures/items/koi_{k}'} for k in ['food'] + [f'{b}_bag' for b in BAGS]}})
-words = {'pack.name': 'Koi Pond', 'entity.koi:koi.name': 'ปลาคราฟ', 'entity.koi:pellets.name': 'อาหารปลาคราฟ', 'item.spawn_egg.entity.koi:koi.name': 'ไข่เกิดปลาคราฟ (สุ่มสายพันธุ์)', 'item.koi:food': 'อาหารปลาคราฟ', **{f'item.koi:{k}_bag': f'ลูกปลาคราฟ {k.capitalize()} (สุ่มลาย)' for k in BAGS}}
+put(f'{RP}/textures/item_texture.json', {'resource_pack_name': 'koi', 'texture_name': 'atlas.items', 'texture_data': {f'koi_{k}': {'textures': f'textures/items/koi_{k}'} for k in ['food', 'light_food'] + [f'{b}_bag' for b in BAGS]}})
+words = {'pack.name': 'Koi Pond', 'entity.koi:koi.name': 'ปลาคราฟ', 'entity.koi:pellets.name': 'อาหารปลาคราฟ', 'item.spawn_egg.entity.koi:koi.name': 'ไข่เกิดปลาคราฟ (สุ่มสายพันธุ์)', 'item.koi:food': 'อาหารปลาคราฟ สูตรเร่งโต', 'item.koi:light_food': 'อาหารปลาคราฟ สูตรไม่โต', **{f'item.koi:{k}_bag': f'ลูกปลาคราฟ {k.capitalize()} (สุ่มลาย)' for k in BAGS}}
 for d in (BP, RP): put(f'{d}/texts/en_US.lang', ''.join(f'{k}={v}\n' for k, v in words.items())); put(f'{d}/texts/languages.json', ['en_US'])
 print('packs written')

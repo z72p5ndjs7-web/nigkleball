@@ -45,7 +45,7 @@ button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#f
 #row div{display:flex;gap:6px}
 body.pond #acts,body.pond #row label,body.pond #many,body:not(.pond) .pool{display:none}
 body.pond #row{margin-top:0}body.pond #row div button{flex:1 1 120px}body.pond #row div{flex:1;flex-wrap:wrap}
-@media(max-width:820px){#grid{grid-template-columns:minmax(0,1fr)}#acts{grid-template-columns:repeat(4,minmax(0,1fr))}#acts button{font-size:14px;padding:4px 2px}#which{min-height:0;margin-top:6px}#row{margin-top:4px;gap:4px}#row label,#row div{flex:1 1 100%}#row div button,body.pond #row div button{flex:1 1 30%}#tabs button{font-size:16px;padding:6px 10px;min-height:46px}header p{font-size:15px}}
+@media(max-width:820px){#grid{grid-template-columns:minmax(0,1fr)}#acts{grid-template-columns:repeat(4,minmax(0,1fr))}#acts button{font-size:14px;padding:4px 2px}#which{min-height:0;margin-top:6px}#row{margin-top:4px;gap:4px}#row label,#row div{flex:1 1 100%}#row div button,body.pond #row div button{flex:1 1 30%;padding:4px 2px}#tabs button{font-size:16px;padding:6px 10px;min-height:46px}header p{font-size:15px}}
 </style>
 </head>
 <body>
@@ -61,7 +61,7 @@ body.pond #row{margin-top:0}body.pond #row div button{flex:1 1 120px}body.pond #
     <div><div id="pat"><button id="roll">สุ่มลาย</button><button id="many" aria-pressed="false">ดู 6 ตัว</button></div><p id="which" aria-live="polite"></p></div>
     <div><div id="acts"></div>
       <div id="row"><label><span id="len"></span><input id="size" type="range" min="0" max="1" step="0.01" aria-label="ขนาดตัวปลา"></label>
-        <div><button id="feed">ให้อาหาร</button><button id="go" class="pool">ย้ายที่เลย</button><button id="frame" class="pool" aria-pressed="true">กรอบ 7×7</button><button id="slow" aria-pressed="false">ช้า ¼</button><button id="pause" aria-pressed="false">หยุด</button></div></div></div>
+        <div><button id="feed">ให้อาหาร</button><button id="light" class="pool">อาหารไม่โต</button><button id="go" class="pool">ย้ายที่เลย</button><button id="frame" class="pool" aria-pressed="true">กรอบ 7×7</button><button id="slow" aria-pressed="false">ช้า ¼</button><button id="pause" aria-pressed="false">หยุด</button></div></div></div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -167,7 +167,8 @@ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let tab='kohaku',act='swim',six=false,framed=true,slow=false,paused=still,since=0,heading=0,size=.8,shown=.8,school=[],one,worn={};
 const SURFACE=15;
 // pellets on the water, and rings where a mouth breaks it
-const pellets=[...Array(40)].map((_,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.1,1.1),new THREE.MeshLambertMaterial({color:['#a8642c','#8d4f22','#bb7a3a'][i%3]}));scene.add(m);m.visible=false;m.userData={x:0,z:0,out:i*.3};return m});
+const BROWN=['#a8642c','#8d4f22','#bb7a3a'],GREEN=['#608c3a','#4c742e','#7aa44a'];
+const pellets=[...Array(40)].map((_,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.1,1.1),new THREE.MeshLambertMaterial({color:BROWN[i%3]}));scene.add(m);m.visible=false;m.userData={x:0,z:0,out:i*.3};return m});
 const rings=[...Array(10)].map(()=>{const m=new THREE.Mesh(new THREE.RingGeometry(.86,1,28),new THREE.MeshBasicMaterial({color:0xe9fffb,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.userData={age:9,s:1};scene.add(m);return m});let nextRing=0;
 const mud=[...Array(60)].map((_,i)=>{const s=.7+(i%4)*.35,m=new THREE.Mesh(new THREE.BoxGeometry(s,s,s),new THREE.MeshLambertMaterial({color:['#6d7f6a','#596b58','#7d8d76'][i%3],transparent:true}));m.visible=false;m.userData={age:9,v:[0,0,0]};scene.add(m);return m});let nextMud=0;
 const GULP=[.45,1.05,1.60,2.35,2.90,3.45,4.20],SIP=[1.25,1.75,2.2,2.9,3.35,4.1,4.55];
@@ -176,8 +177,8 @@ const silt=(x,y,z,s)=>{for(let i=0;i<6;i++){const m=mud[nextMud++%mud.length],a=
 const settle=()=>{for(const m of[...rings,...mud])m.userData.age=9};
 function bits(dt){
   const fish=six?null:one,k=shown,s=scaleOf(k),pond=tab==='pond',feeding=!pond&&act==='feed',mouth=[0,SURFACE*s,-19.4*s],p=!pond&&fish&&fish.play.get(act);
-  if(pond){const all=brain?brain.foods.flatMap(f=>f.pellets.filter(q=>!q.gone)):[];pellets.forEach((m,i)=>{const q=all[i];m.visible=!!q;if(q){m.scale.setScalar(1.5);m.position.set(q.x*BLOCK,up(POOL.top)+.5+Math.sin(since*2+i)*.25,q.z*BLOCK)}})}
-  else pellets.forEach((m,i)=>{const u=m.userData;u.out-=dt;m.visible=feeding&&!six&&u.out<=0&&i<9;if(!m.visible)return;u.t=(u.t||0)+dt;const a=i*2.4,r=(5+i*1.5)*s*Math.max(.12,1-u.t*.22);m.scale.setScalar(Math.max(.55,s));m.position.set(mouth[0]+Math.cos(a)*r,mouth[1]+.6+Math.sin(since*2+i)*.15,mouth[2]-1+Math.sin(a)*r*.8)});
+  if(pond){const all=brain?brain.foods.flatMap(f=>f.pellets.filter(q=>!q.gone)):[];pellets.forEach((m,i)=>{const q=all[i];m.visible=!!q;if(q){m.material.color.set((q.home.grows?BROWN:GREEN)[i%3]);m.scale.setScalar(1.5);m.position.set(q.x*BLOCK,up(POOL.top)+.5+Math.sin(since*2+i)*.25,q.z*BLOCK)}})}
+  else pellets.forEach((m,i)=>{const u=m.userData;u.out-=dt;m.visible=feeding&&!six&&u.out<=0&&i<9;if(!m.visible)return;m.material.color.set(BROWN[i%3]);u.t=(u.t||0)+dt;const a=i*2.4,r=(5+i*1.5)*s*Math.max(.12,1-u.t*.22);m.scale.setScalar(Math.max(.55,s));m.position.set(mouth[0]+Math.cos(a)*r,mouth[1]+.6+Math.sin(since*2+i)*.15,mouth[2]-1+Math.sin(a)*r*.8)});
   if(p&&feeding&&!six){const t=p.t%4.8;for(const g of GULP)if(t>=g&&t-dt<g){ring(mouth[0],mouth[1]+.5,mouth[2],s);const near=pellets.filter(m=>m.visible).sort((a,b)=>b.userData.t-a.userData.t)[0];if(near){near.userData.out=.5+Math.random();near.userData.t=0}}}
   if(p&&act==='graze'&&!six){const t=p.t%9.6;for(const g of SIP)if(t>=g&&t-dt<g)silt(0,.8*s,-13*s,s)}
   for(const m of rings){const u=m.userData;u.age+=dt;m.visible=u.age<1.5;m.scale.setScalar((2+u.age*11)*u.s);m.material.opacity=.7*(1-u.age/1.5)}
@@ -185,7 +186,9 @@ function bits(dt){
 }
 // the school of the pond tab runs on the same file as the one in the game, twenty ticks a second
 let brain,tick=0,part=0,told='';const eye={x:0,z:0};
-const scatter=(x,z)=>{if(brain.foods.length<4)brain.foods.push({x,z,y:POOL.top,t:tick,pellets:[...Array(10)].map((_,i)=>({x:x+Math.cos(i*2.4)*.32*Math.sqrt(i),z:z+Math.sin(i*2.4)*.32*Math.sqrt(i)})).filter(p=>POOL.has(Math.floor(p.x)+.5,Math.floor(p.z)+.5))})};
+let grows=true;      // which of the two foods was thrown last; a tap on the water throws that one again
+const scatter=(x,z)=>{if(brain.foods.length>3)return;const home={x,z,y:POOL.top,t:tick,grows};home.pellets=[...Array(10)].map((_,i)=>({home,x:x+Math.cos(i*2.4)*.32*Math.sqrt(i),z:z+Math.sin(i*2.4)*.32*Math.sqrt(i)})).filter(p=>POOL.has(Math.floor(p.x)+.5,Math.floor(p.z)+.5));brain.foods.push(home)};
+const throwing=g=>{grows=g;const m=brain.middle,a=Math.random()*6.3;scatter(m.x+Math.cos(a),m.z+Math.sin(a))};
 function stir(){
   tick++;for(const q of brain.foods)if(tick-q.t>900||q.pellets.every(p=>p.gone))q.gone=true;brain.foods=brain.foods.filter(q=>!q.gone);brain.tick(tick);
   for(const k of school){const f=k.s;k.old={x:f.x,y:f.y,z:f.z,yaw:f.yaw-f.spin};const x=f.x+f.vx,z=f.z+f.vz;if(tank.wet(x,1,z)){f.x=x;f.z=z}f.y=Math.max(0,f.y+f.vy)}
@@ -240,7 +243,7 @@ $('v-top').onclick=()=>face('top',-90,86,near());$('v-side').onclick=()=>face('s
 function lay(){                                            // six of a kind, two rows, heads the same way
   for(const f of school)f.gone();school=[];one.holder.visible=!six&&tab!=='pond';
   if(tab==='pond'){settle();const ks=['showa','kohaku','tancho','showa','ogon','kohaku','showa','ogon','showa','showa','kohaku','tancho','showa','ogon'],food=brain?.foods;brain=new School(tank,{foods:food,on:{
-      eat:(f,p)=>{f.len=grown(f.len);ring(p.x*BLOCK,up(POOL.top)+.6,p.z*BLOCK,f.len*.8)},sip:(f,x,y,z)=>silt(x*BLOCK,up(y),z*BLOCK,f.len*.83)}});
+      eat:(f,p)=>{if(p.home.grows)f.len=grown(f.len);ring(p.x*BLOCK,up(POOL.top)+.6,p.z*BLOCK,f.len*.8)},sip:(f,x,y,z)=>silt(x*BLOCK,up(y),z*BLOCK,f.len*.83)}});
     ks.forEach((k,i)=>{let w;do w=deal(k);while(school.some(f=>same(f.w,w)));const f=new Koi(w),len=[1.15,1,.75,1.2,.9,.55,1.05,.65,.8,1.1,.92,1,.4,1.15][i];f.pitch=0;f.lag=i*.7;f.s={x:-3+Math.cos(i*2.4)*(.6+i*.17),y:.8+(i*5%4)*.2,z:Math.sin(i*2.4)*(.6+i*.17),yaw:180-i*137.5,len};f.grow(len-.2);brain.add(f.s,tick);school.push(f)});
     for(let i=0;i<200;i++)stir();eye.x=brain.middle.x*BLOCK;eye.z=brain.middle.z*BLOCK}
   else if(six){for(let i=0;i<6;i++){let w,n=0;do w=i?deal(tab):one.w;while(i&&school.some(f=>same(f.w,w)||(KINDS[tab].hi&&n++<30&&f.w.hi===w.hi)));const f=new Koi(w);f.lag=i*.37;f.home=cam.aspect>1.3?[(i<3?-1:1)*19,0,(i%3-1)*56]:[(i%3-1)*36,0,(i<3?-1:1)*30];f.holder.position.set(...f.home);school.push(f)}}
@@ -249,7 +252,7 @@ const say=w=>{const v=KINDS[w.kind],n=total(w.kind);
   return w.kind==='ogon'?`<b>${v.shade[v.ground.indexOf(w.ground)]}</b><br>มี ${n} เฉดสี`:w.kind==='showa'?`<b>แดงแบบ ${w.hi+1} ดำแบบ ${w.sumi+1}${w.turned?' กลับข้าง':''}</b><br>ผสมกันได้ ${n} ลาย`:`<b>${v.hi[w.hi]}${w.turned?' กลับข้าง':''}</b><br>มี ${n} ลาย`};
 function tell(){
   const pond=tab==='pond',v=KINDS[tab];document.body.classList.toggle('pond',pond);$('title').textContent=pond?'ทั้งบ่อ':v.name;$('about').textContent=pond?'14 ตัวว่ายเป็นฝูง แตะผิวน้ำเพื่อโปรยอาหาร':v.about;
-  told='';$('which').setAttribute('aria-live',pond?'off':'polite');$('feed').textContent=pond?'โปรยอาหาร':'ให้อาหาร';if(!pond)$('which').innerHTML=six?`<b>${v.name} 6 ตัว</b><br>สุ่มได้ทั้งหมด ${total(tab)} ${tab==='ogon'?'เฉดสี':'ลาย'}`:say(one.w);$('roll').textContent=pond?'สุ่มใหม่ทั้งบ่อ':tab==='ogon'?'สุ่มสี':'สุ่มลาย';$('many').setAttribute('aria-pressed',six);$('many').textContent=six?'ดูตัวเดียว':'ดู 6 ตัว';
+  told='';$('which').setAttribute('aria-live',pond?'off':'polite');$('feed').textContent=pond?'อาหารเร่งโต':'ให้อาหาร';if(!pond)$('which').innerHTML=six?`<b>${v.name} 6 ตัว</b><br>สุ่มได้ทั้งหมด ${total(tab)} ${tab==='ogon'?'เฉดสี':'ลาย'}`:say(one.w);$('roll').textContent=pond?'สุ่มใหม่ทั้งบ่อ':tab==='ogon'?'สุ่มสี':'สุ่มลาย';$('many').setAttribute('aria-pressed',six);$('many').textContent=six?'ดูตัวเดียว':'ดู 6 ตัว';
   document.querySelectorAll('#tabs button').forEach(b=>{const on=b.id==='tab-'+tab;b.setAttribute('aria-selected',on);if(on)b.parentNode.scrollLeft=b.offsetLeft-60});
 }
 function label(){$('len').textContent=`ยาว ${blocks(size).toFixed(2)} บล็อก`;$('size').value=size;$('feed').disabled=false}
@@ -266,8 +269,8 @@ $('acts').innerHTML=ACTS.map(([a,n])=>`<button id="a-${a}" aria-pressed="false">
 $('roll').onclick=()=>{if(tab!=='pond'){let w;do w=deal(tab);while(same(w,one.w));one.wear(worn[tab]=w)}if(six||tab==='pond')lay();tell()};
 $('many').onclick=()=>{six=!six;lay();tell();setting();six?face('top',-90,86,near()):face('',-62,34,near())};
 $('size').oninput=e=>{size=+e.target.value;label();setting()};
-$('go').onclick=()=>{if(brain)brain.until=0};$('frame').onclick=()=>$('frame').setAttribute('aria-pressed',framed=!framed);
-$('feed').onclick=()=>{if(tab==='pond'){const m=brain.middle,a=Math.random()*6.3;return scatter(m.x+Math.cos(a),m.z+Math.sin(a))}if(act!=='feed')pick('feed');size=Math.min(1,+(size+.1).toFixed(2));label();setting()};
+$('light').onclick=()=>throwing(false);$('go').onclick=()=>{if(brain)brain.until=0};$('frame').onclick=()=>$('frame').setAttribute('aria-pressed',framed=!framed);
+$('feed').onclick=()=>{if(tab==='pond')return throwing(true);if(act!=='feed')pick('feed');size=Math.min(1,+(size+.1).toFixed(2));label();setting()};
 $('slow').onclick=()=>$('slow').setAttribute('aria-pressed',slow=!slow);$('pause').onclick=()=>$('pause').setAttribute('aria-pressed',paused=!paused);$('pause').setAttribute('aria-pressed',paused);
 
 const PACK='resource_pack/',json=u=>fetch(PACK+u).then(r=>{if(!r.ok)throw Error(u);return r.json()});

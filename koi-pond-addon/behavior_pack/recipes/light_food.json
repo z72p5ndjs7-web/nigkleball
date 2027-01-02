@@ -1,0 +1,1 @@
+{"format_version":"1.20.10","minecraft:recipe_shapeless":{"description":{"identifier":"koi:light_food"},"tags":["crafting_table"],"unlock":[{"item":"minecraft:dried_kelp"}],"ingredients":[{"item":"minecraft:dried_kelp"},{"item":"minecraft:wheat_seeds"},{"item":"minecraft:wheat_seeds"}],"result":{"item":"koi:light_food","count":8}}}

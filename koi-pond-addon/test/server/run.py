@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock Dedicated Server with a simulated player.
-usage: run.py <unpacked server folder> school|food|ponds [seconds] [port]     (get the server from minecraft.net; it must match the game version)
+usage: run.py <unpacked server folder> school|food|light|ponds [seconds] [port]     (get the server from minecraft.net; it must match the game version)
 Suites can run at the same time, each in its own copy of the folder with its own port."""
 import json, os, re, shutil, struct, subprocess, sys, threading, time
 srv, suite = sys.argv[1], sys.argv[2]; limit = float(sys.argv[3]) if len(sys.argv) > 3 else 150; port = int(sys.argv[4]) if len(sys.argv) > 4 else 19132

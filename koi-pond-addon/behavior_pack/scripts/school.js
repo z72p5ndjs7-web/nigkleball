@@ -27,10 +27,12 @@ const yawOf = (dx, dz) => Math.atan2(-dx, dz) / RAD;
 const key = (x, z) => Math.floor(x) + ',' + Math.floor(z);
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** The column of water a fish is in. Looked for a little above its belly, as it may rest right on the floor; but fry at the surface have air there. */
+export const columnOf = (water, f) => water.column(f.x, f.y + .2, f.z) ?? water.column(f.x, f.y, f.z);
 /** Every column of water joined to this one, as a map: key -> { x, z (its middle), clear (how many columns to the bank) }.
  *  A generator, so that the looking can be spread over many ticks. */
 export function* survey(water, at, reach = RULES.reach) {
-  const top = water.column(at.x, at.y + .2, at.z)?.top; if (top === undefined) return undefined;
+  const top = columnOf(water, at)?.top; if (top === undefined) return undefined;
   const y = top - .5, first = { x: Math.floor(at.x) + .5, z: Math.floor(at.z) + .5, clear: 0 }, cells = new Map([[key(first.x, first.z), first]]), heap = [first], SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   for (let n = 0; n < heap.length; n++) {
     for (const [i, j] of SIDES) { const c = { x: heap[n].x + i, z: heap[n].z + j, clear: 0 }, k = key(c.x, c.z); if (!cells.has(k) && far(c, first) <= reach && water.wet(c.x, y, c.z)) { cells.set(k, c); heap.push(c); } }
@@ -110,7 +112,7 @@ export class School {
       let x = 0, z = 0, n = 0; for (const f of this.fish) if (f.act === SWIM && !f.meal && !f.bite) { const a = Math.atan2(f.z - this.home.z, f.x - this.home.x), k = n++ ? 1 : 2; x += Math.cos(a) * k; z += Math.sin(a) * k; } this.at = Math.atan2(z, x); this.wide = clamp(this.fish.length * .14, .3, 1.3);
     }
     for (const f of this.fish) {
-      if (!f.c || t % 10 === f.beat % 10) f.c = this.water.column(f.x, f.y + .2, f.z) ?? f.c; if (!f.c) { this.coast(f); continue; }
+      if (!f.c || t % 10 === f.beat % 10) f.c = columnOf(this.water, f) ?? f.c; if (!f.c) { this.coast(f); continue; }
       if (t > f.vary) { f.vary = t + this.between([200, 600]); f.lvl = this.random(); f.ring = .42 + .58 * Math.sqrt(this.random()); }
       if (this.dine(f, t) || this.graze(f, t)) continue;
       if (this.way) this.follow(f, t); else this.circle(f, t);

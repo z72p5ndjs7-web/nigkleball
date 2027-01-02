@@ -49,6 +49,13 @@ const suites = {
     cmd(`summon koi:koi 13 ${Y + 3} 13`); await wait(5); pass('a summoned one gets a marking', fish().every(x => x.getProperty('koi:hi') >= 0 || x.getProperty('koi:ground') > 0), fish().length);
     cmd(`fill 8 ${Y + 2} 8 18 ${Y + 3} 18 air`); await wait(60); pass('left dry they lie on the ground', fish().length > 0 && fish().every(x => !x.isInWater && x.location.y < Y + 2.3)); pond(8, 8, 18, 18, 2); await wait(100); const p = fish().map(x => x.location); await wait(60); pass('and swim off when the water is back', fish().filter((x, i) => flat(x.location, p[i]) > .5).length >= fish().length - 1);
   },
+  async light() {
+    pond(8, 8, 18, 18, 2); const k = await keeper({ x: 13.5, z: 7.5 }), at = { x: 13.5, y: Y + 3.9, z: 11.5 }, sizes = () => fish().map(f => `${f.id}:${size(f)}`).sort().join();
+    await k.use('koi:showa_bag', at, 4); await wait(100); const before = sizes(), left = await k.use('koi:light_food', at); await wait(3); pass('a handful of the other food', pellets().length === 1 && pellets()[0].getProperty('koi:look') === 1 && left === 15);
+    let bites = 0, gone = false; let t0 = 0, sunk = 0, n = 0; await watch(800, (now, t) => { t0 = t; for (const f of now) { if (f.getProperty('koi:act') === 1) { bites++; n++; if (Y + 3.88 - f.location.y > .4) sunk++; } } return gone = !pellets().length; }); pass('they eat it all, and soon', bites > 0 && gone && t0 < 500, `gone after ${Math.round(t0 / 20)} s`); pass('and stay up while they eat', sunk <= n * .02, `${sunk} of ${n}`); pass('and none grows', sizes() === before, fish().map(f => size(f).toFixed(2)).join(' '));
+    await k.use('koi:food', at); await watch(800, () => !pellets().length); pass('while the first kind still makes them grow', sizes() !== before, fish().map(f => size(f).toFixed(2)).join(' '));
+    pass('feeding at the surface does them no harm', fish().every(f => f.getComponent('minecraft:health').currentValue === 10));
+  },
   async ponds() {
     pond(2, 2, 13, 13, 1); pond(16, 2, 30, 13, 2); pond(2, 18, 5, 21, 2); cmd(`fill 20 ${Y + 2} 6 22 ${Y + 3} 8 stone`);                   // one block deep; next to it one with an island; and a tiny one
     const k = await keeper({ x: 15, z: 15 }), put = (x, z, n, len) => { for (let i = 0; i < n; i++) { const f = dim.spawnEntity('koi:koi', { x: x + (i % 3) * .6, y: Y + 3.1, z: z + Math.floor(i / 3) * .6 }); system.runTimeout(() => f.setProperty('koi:size', len), 3); } };

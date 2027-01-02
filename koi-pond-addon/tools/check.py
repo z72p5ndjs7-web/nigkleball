@@ -52,6 +52,7 @@ for n, g in geos.items():
         for c in b.get('cubes', []):
             cubes += 1
             for f in c['uv'].values(): u, v, w, h = *f['uv'], *f['uv_size']; need(min(u, u + w) >= 0 and min(v, v + h) >= 0 and max(u, u + w) <= W and max(v, v + h) <= H, n, b['name'], 'uv outside', f)
+need('pbr' in J(f'{RP}/manifest.json').get('capabilities', []), 'without "pbr" in the manifest the game will not run the pack under Vibrant Visuals')
 need(used == set(anims), 'unused animations', set(anims) - used)
 ids = {J(p)['minecraft:item']['description']['identifier']: J(p)['minecraft:item']['components'] for p in every(BP, 'items/*.json')}; tex = J(f'{RP}/textures/item_texture.json')['texture_data']; lang = open(f'{RP}/texts/en_US.lang').read()
 for i, c in ids.items(): need(c['minecraft:icon'] in tex, i, 'icon'); need(f"\n{c['minecraft:display_name']['value']}=" in '\n' + lang, i, 'name')

@@ -24,15 +24,16 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
       for (const k in HALF) { const y = +k, r = HALF[k]; for (let x = 16 - r; x < 16 + r; x++) { const edge = x === 16 - r || x === 15 + r || !HALF[y + 1] || (HALF[y - 1] ?? 0) < Math.abs(x + .5 - 16) || (HALF[y + 1] ?? 0) < Math.abs(x + .5 - 16); dot(x, y, y > 4 && y < 8 ? (y === 6 ? '#b92c13' : '#e0492c') : edge ? (y < 13 ? '#9fc6cf' : '#4f97ac') : y < 13 ? '#e3f3f5' : y === 13 ? '#c9f0f2' : y > 25 ? '#6fb9cb' : '#86cbd8'); } }
       g.drawImage(portrait(w, 27, { lean: 12, up: 62, grow: .55 }), 3, 7); for (const [x, y] of [[4, 17], [4, 18], [5, 16], [6, 15], [27, 25], [26, 26]]) dot(x, y, '#ffffff'); return C;
     };
-    window.food = () => {
+    window.food = (P = ['#c4803c', '#a8642c', '#8d4f22'], top = '#d99a55', low = '#6d3b18', B = ['#5d8298', '#466a80', '#243a49', '#335163', '#16232e']) => {
       const C = document.createElement('canvas'); C.width = C.height = 32; const g = C.getContext('2d'), any = (() => { let s = 11; return a => a[(s = s * 16807 % 2147483647) % a.length]; })(), dot = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
-      for (let y = 15; y < 30; y++) { const r = y < 18 ? 14 : y < 22 ? 13 : y < 25 ? 12 : y < 27 ? 10 : 8; for (let x = 16 - r; x < 16 + r; x++) dot(x, y, x === 16 - r || x === 15 + r || y === 29 ? '#16232e' : y < 17 ? '#5d8298' : x < 16 - r + 4 ? '#466a80' : x > 12 + r ? '#243a49' : y === 20 || y === 21 ? '#e9e2d2' : '#335163'); }
-      const P = ['#c4803c', '#a8642c', '#8d4f22']; for (const [x, y] of [[4, 12], [8, 12], [12, 12], [16, 12], [20, 12], [24, 12], [6, 9], [10, 9], [14, 9], [18, 9], [22, 9], [9, 6], [13, 6], [17, 6], [20, 6], [12, 3], [16, 3]]) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (!((i === 0 || i === 3) && (j === 0 || j === 3))) dot(x + i, y + j, j === 0 ? '#d99a55' : i === 3 || j === 3 ? '#6d3b18' : any(P)); return C;
+      for (let y = 15; y < 30; y++) { const r = y < 18 ? 14 : y < 22 ? 13 : y < 25 ? 12 : y < 27 ? 10 : 8; for (let x = 16 - r; x < 16 + r; x++) dot(x, y, x === 16 - r || x === 15 + r || y === 29 ? B[4] : y < 17 ? B[0] : x < 16 - r + 4 ? B[1] : x > 12 + r ? B[2] : y === 20 || y === 21 ? '#e9e2d2' : B[3]); }
+      for (const [x, y] of [[4, 12], [8, 12], [12, 12], [16, 12], [20, 12], [24, 12], [6, 9], [10, 9], [14, 9], [18, 9], [22, 9], [9, 6], [13, 6], [17, 6], [20, 6], [12, 3], [16, 3]]) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (!((i === 0 || i === 3) && (j === 0 || j === 3))) dot(x + i, y + j, j === 0 ? top : i === 3 || j === 3 ? low : any(P)); return C;
     };
   });
   const save = async (file, js) => { const d = await p.evaluate(`(${js}).toDataURL().split(',')[1]`); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(d, 'base64')); };
   for (const [k, w] of Object.entries({ kohaku: { kind: 'kohaku', hi: 2 }, showa: { kind: 'showa', hi: 0, sumi: 3 }, tancho: { kind: 'tancho', hi: 1 }, ogon: { kind: 'ogon', ground: 'yamabuki' } })) await save(`${OUT}/koi_${k}_bag.png`, `bag(${JSON.stringify(w)})`);
   await save(`${OUT}/koi_food.png`, 'food()');
+  await save(`${OUT}/koi_light_food.png`, "food(['#7aa44a', '#608c3a', '#4c742e'], '#9cc268', '#34541f', ['#a86a4c', '#8c5238', '#4d2618', '#6e3a26', '#2a130c'])");
   for (const d of ['resource_pack', 'behavior_pack']) await save(path.join(ROOT, d, 'pack_icon.png'), `portrait({ kind: 'showa', hi: 0, sumi: 3 }, 256, { lean: 24, up: 70, bg: 0x2f6f66 })`);
   await b.close(); srv.close();
 })();
