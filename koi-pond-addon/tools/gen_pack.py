@@ -3,7 +3,7 @@
 import json, math, multiprocessing, os, uuid
 from PIL import Image, ImageDraw
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); BP, RP = (os.path.join(ROOT, k) for k in ('behavior_pack', 'resource_pack'))
-VERSION, ENGINE = [1, 3, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 4, 0], [1, 26, 70]
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w') as f: f.write(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
@@ -49,9 +49,11 @@ A = lambda n: f'animation.koi.{n}'
 put(f'{RP}/entity/koi.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'koi:koi', 'materials': {'default': 'entity_alphatest'},
     'textures': {k: f'textures/entity/koi/{k}' for k in SKINS}, 'geometry': {'default': 'geometry.koi', 'turned': 'geometry.koi_turned'},
     'animations': {**{n: A(n) for n in ('idle', 'swim', 'burst', 'turn', 'feed', 'graze', 'flop', 'young', 'tilt')}, 'state': 'controller.animation.koi.state'},
-    'scripts': {'scale': f"{P('size')} / 3.0", 'initialize': ['variable.turn = 0;', 'variable.pitch = 0;', 'variable.move = 0;', 'variable.rush = 0;', 'variable.young = 1;'],
+    'scripts': {'scale': f"{P('size')} / 3.0", 'initialize': ['variable.turn = 0;', 'variable.pitch = 0;', 'variable.move = 0;', 'variable.rush = 0;', 'variable.young = 1;', 'variable.beat = 1;', 'variable.flick = 1;'],
         'pre_animation': ['variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.10);', 'variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);',
-            'variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.4, 0, 1), 0.08);', 'variable.rush = math.lerp(variable.rush, math.clamp((query.ground_speed - 1.2) / 0.5, 0, 1), 0.08);', f"variable.young = math.clamp(1 - ({P('size')} - 0.2) / 0.7, 0, 1);"],
+            'variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.4, 0, 1), 0.08);', 'variable.rush = math.lerp(variable.rush, math.clamp((query.ground_speed - 1.2) / 0.5, 0, 1), 0.08);', f"variable.young = math.clamp(1 - ({P('size')} - 0.2) / 0.7, 0, 1);",
+            # how fast the tail goes: about 2.8 strokes a second for fry, 0.7 for the largest. Short fish need more strokes for the same way
+            f"variable.beat = math.pow(0.95 / {P('size')}, 0.75);", f"variable.flick = math.pow(0.95 / {P('size')}, 0.45);"],
         'animate': ['state', 'young', {'turn': 'query.is_in_water'}, {'tilt': f"query.is_in_water && {P('act')} == 0"}]},
     'render_controllers': ['controller.render.koi'], 'spawn_egg': {'base_color': '#F4EFE6', 'overlay_color': '#E93A12'}}}})
 put(f'{RP}/render_controllers/koi.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {

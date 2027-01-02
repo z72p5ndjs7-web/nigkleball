@@ -9,7 +9,7 @@ def need(ok, *msg):
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; anims = {k: v for p in every(RP, 'animations/*.json') for k, v in J(p)['animations'].items()}
 ctrl = {k: v for p in every(RP, 'animation_controllers/*.json') for k, v in J(p)['animation_controllers'].items()}; rend = {k: v for p in every(RP, 'render_controllers/*.json') for k, v in J(p)['render_controllers'].items()}
 props = {p: v for f in every(BP, 'entities/*.json') for p, v in J(f)['minecraft:entity']['description'].get('properties', {}).items()}; cubes = 0
-QUERIES = set('anim_time ground_speed vertical_speed yaw_speed is_in_water property'.split()); MATHS = set('abs atan2 clamp cos floor lerp max min mod sin sqrt'.split())
+QUERIES = set('anim_time delta_time ground_speed vertical_speed yaw_speed is_in_water property'.split()); MATHS = set('abs atan2 clamp cos floor lerp max min mod pow sin sqrt'.split())
 def molang(s, where, known):
     if not isinstance(s, str): return
     need(s.count('(') == s.count(')'), where, 'brackets', s)

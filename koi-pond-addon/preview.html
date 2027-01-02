@@ -129,7 +129,7 @@ const pads=new THREE.Group(),pad=pixels(16,16,(x,y,r)=>{const a=x-7.5,b=y-7.5,d=
 [[-11.5,-3.5,.3],[-10.5,-4.5,1.9],[-12.5,-2.5,2.6],[10.5,5.5,4],[9.5,6.5,.9],[11.5,4.5,5.2],[-2.5,6.5,3.3],[-3.5,7.5,1],[3.5,-4.5,2]].forEach(([x,z,r],i)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(BLOCK*.92,BLOCK*.92),new THREE.MeshLambertMaterial({map:pad,alphaTest:.5,side:THREE.DoubleSide}));m.rotation.set(-Math.PI/2,0,r);m.position.set(x*BLOCK,.5+i*.05,z*BLOCK);pads.add(m)});scene.add(pads);
 
 // Bedrock files have X mirrored against the renderer, so x and the x/y turns flip sign.
-let MOULD=[],anims={};const ART={};
+let MOULD=[],anims={},clocks={};const ART={};
 function mould(g){
   const FACE={north:{n:[0,0,-1],c:(x,y,z,w,h)=>[[x+w,y+h,z],[x,y+h,z],[x+w,y,z],[x,y,z]]},south:{n:[0,0,1],c:(x,y,z,w,h)=>[[x,y+h,z],[x+w,y+h,z],[x,y,z],[x+w,y,z]]}},v=new THREE.Vector3(),q=new THREE.Quaternion();
   return g.bones.map(b=>{const piv=new THREE.Vector3(-b.pivot[0],b.pivot[1],b.pivot[2]),P=[],N=[],U=[],I=[];
@@ -152,9 +152,9 @@ class Koi{
   grow(g){this.g=g;this.young=Math.max(0,1-g/.7);this.holder.scale.setScalar(scaleOf(g))}
   // every playing animation adds its weighted share, as in the game
   animate(want,dt,fade=.35){
-    const{play,bones}=this,ctx={'variable.turn':this.turn,'variable.young':this.young,'variable.pitch':this.pitch||0};
+    const{play,bones}=this,fast=.95/blocks(this.g),ctx={'query.delta_time':dt,'variable.beat':fast**.75,'variable.flick':fast**.45,'variable.turn':this.turn,'variable.young':this.young,'variable.pitch':this.pitch||0};
     for(const k in want)if(!play.has(k))play.set(k,{t:this.lag||0,w:play.size?0:1});
-    let tot=0;for(const[k,p]of play){p.t+=dt;p.w=Math.max(0,Math.min(1,p.w+(want[k]?dt:-dt)/fade));if(!p.w&&!want[k])play.delete(k);else tot+=p.w}
+    let tot=0;for(const[k,p]of play){ctx['query.anim_time']=p.t;p.t=clocks[k]?clocks[k](ctx):p.t+dt;p.w=Math.max(0,Math.min(1,p.w+(want[k]?dt:-dt)/fade));if(!p.w&&!want[k])play.delete(k);else tot+=p.w}
     const acc={};for(const n in bones)acc[n]=[0,0,0,0,0,0,1,1,1];
     const lay=(k,t,w)=>{ctx['query.anim_time']=t;for(const n in anims[k]){const a=acc[n],b=anims[k][n];if(!a)continue;if(b.rotation)b.rotation(ctx).forEach((x,i)=>a[i]+=w*x);if(b.position)b.position(ctx).forEach((x,i)=>a[3+i]+=w*x);if(b.scale)b.scale(ctx).forEach((x,i)=>a[6+i]*=1+w*(x-1))}};
     for(const[k,p]of play)lay(k,p.t,p.w/Math.max(tot,1e-4));lay('turn',0,1);lay('young',0,1);lay('tilt',0,1);
@@ -277,7 +277,7 @@ const PACK='resource_pack/',json=u=>fetch(PACK+u).then(r=>{if(!r.ok)throw Error(
 const need=new Set(['ground_white']);for(const[k,v]of Object.entries(KINDS)){for(const g of v.ground||[])need.add('ground_'+g);for(let i=0;i<count(v.hi);i++)need.add((k==='showa'?'showa_hi_':k+'_')+i);for(let i=0;i<(v.sumi||0);i++)need.add('showa_sumi_'+i)}
 let got=0,School,grown;const art=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{ART[n]=i;$('msg').textContent=`กำลังโหลดลายปลา ${++got} จาก ${need.size}`;ok()};i.onerror=()=>no(Error(n));i.src='art/koi/'+n+'.png'});
 Promise.all([import('./behavior_pack/scripts/school.js').then(m=>({School,grown}=m)),json('models/entity/koi.geo.json'),json('animations/koi.animation.json'),...[...need].map(art)]).then(([,geo,moves])=>{
-  MOULD=geo['minecraft:geometry'].map(mould);for(const[k,a]of Object.entries(moves.animations)){const o=anims[k.split('.').pop()]={};for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
+  MOULD=geo['minecraft:geometry'].map(mould);for(const[k,a]of Object.entries(moves.animations)){const n=k.split('.').pop(),o=anims[n]={};if(a.anim_time_update)clocks[n]=molang(a.anim_time_update);for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
   one=new Koi(worn.kohaku={kind:'kohaku',ground:'white',hi:2,sumi:-1,turned:0});worn.showa={kind:'showa',ground:'white',hi:0,sumi:1,turned:0};worn.tancho={kind:'tancho',ground:'white',hi:0,sumi:-1,turned:0};worn.ogon={kind:'ogon',ground:'yamabuki',hi:-1,sumi:-1,turned:0};
   label();open('kohaku');pick('swim');$('msg').remove();let last=performance.now(),first=true;
   const frame=now=>{const dt=Math.min(.05,(now-last)/1e3);last=now;if(!paused||first){const q=paused?.3:slow?dt/4:dt;pose(q);bits(q)}first=false;look();renderer.render(scene,cam)};renderer.setAnimationLoop(frame);

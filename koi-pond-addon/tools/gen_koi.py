@@ -295,9 +295,13 @@ def paint_coat(name):
     global COAT
     COAT = coats.wardrobe()[name]; write_png(f'art/koi/{name}.png', M.atlas.image(), ROOT)        # one layer; gen_pack.py puts them together
 
+# small fish beat their tails faster: time itself runs quicker for them in these. gen_pack.py sets the two rates from the size;
+# feeding keeps its own time, as the script counts the gulps
+PACE = {'swim': 'beat', 'idle': 'flick', 'burst': 'flick'}
+
 if __name__ == '__main__':
     used = M.atlas.pack(); geo = M.geometry('geometry.koi'); write_geo('models/entity/koi.geo.json', geo, mirrored(geo, 'geometry.koi_turned'))
-    write_json('animations/koi.animation.json', {'format_version': '1.8.0', 'animations': {f'animation.koi.{nm}': {'loop': True, **({'animation_length': n} if n else {}), 'bones': b} for nm, (b, n) in A.items()}})
+    write_json('animations/koi.animation.json', {'format_version': '1.8.0', 'animations': {f'animation.koi.{nm}': {'loop': True, **({'animation_length': n} if n else {}), **({'anim_time_update': f'query.anim_time + query.delta_time * variable.{PACE[nm]}'} if nm in PACE else {}), 'bones': b} for nm, (b, n) in A.items()}})
     print('pieces', M.pieces(), 'bones', len(M.bones), 'texture rows', used, '/', M.tex[1]); only = sys.argv[1:]; todo = [q for q in coats.wardrobe().items() if not only or any(q[0].startswith(o) for o in only)]
     with multiprocessing.get_context('fork').Pool() as pool: pool.map(paint_coat, [n for n, _ in todo])
     print(len(todo), 'pictures')
