@@ -76,7 +76,9 @@ const KINDS={
   ogon:{name:'Ogon',about:'เมทัลลิกสีเดียวทั้งตัว',ground:['yamabuki','kin','orenji','platinum','matsuba'],shade:['Yamabuki ทองเหลือง','Ogon ทองเข้ม','Orenji ส้ม','Platinum ขาวเงิน','Matsuba ทองลายเกล็ดสน']}};
 const TABS={...Object.fromEntries(Object.entries(KINDS).map(([k,v])=>[k,v.name])),pond:'ทั้งบ่อ'};
 const count=v=>Array.isArray(v)?v.length:v||0,total=k=>{const v=KINDS[k];return(count(v.ground)||1)*(count(v.hi)||1)*(count(v.sumi)||1)*(v.turn?2:1)};
-const ACTS=[['idle','ลอยนิ่ง',0],['swim','ว่าย',24],['turn','เลี้ยว',18],['burst','พุ่งเร็ว',110],['feed','กินที่ผิวน้ำ',0],['graze','ก้มกินที่พื้น',2],['flop','ดิ้นบนบก',0]];
+const ACTS=[['idle','ลอยนิ่ง',0],['swim','ว่าย',24],['turn','เลี้ยว',18],['burst','พุ่งเร็ว',110],['feed','กินที่ผิวน้ำ',0],['graze','ก้มกินที่พื้น',2],['flop','ดิ้นบนบก',0],['bagged','ในถุงใส',0]];
+// the three bags a koi is carried in: up to which length, which bag, how large it is drawn, how much of it the koi fills (SIZES in tools/gen_bag.py), and how far its bottom is from where it is held
+const BAGS=[[.45,2,.185,.62,23.5],[.8,2,.235,.85,23.5],[9,4,.367,1,-11.8]],bagOf=g=>BAGS.find(b=>blocks(g)<b[0]);
 const BLOCK=40,blocks=g=>.2+g,scaleOf=g=>blocks(g)*BLOCK/48;      // a grown koi is 1.2 blocks long
 
 // Molang, just the part the animations use, evaluated in degrees like the game.
@@ -144,15 +146,15 @@ const rnd=n=>Math.floor(Math.random()*n);
 function deal(kind){const v=KINDS[kind];return{kind,ground:v.ground?v.ground[rnd(v.ground.length)]:'white',hi:v.hi?rnd(count(v.hi)):-1,sumi:v.sumi?rnd(v.sumi):-1,turned:v.turn?rnd(2):0}}
 const same=(a,b)=>a&&['kind','ground','hi','sumi','turned'].every(k=>a[k]===b[k]);
 function layers(w){return['ground_'+w.ground,...w.hi>=0?[(w.kind==='showa'?'showa_hi_':w.kind+'_')+w.hi]:[],...w.sumi>=0?['showa_sumi_'+w.sumi]:[]]}
-function dress(w){const c=document.createElement('canvas');c.width=TW;c.height=TH;const g=c.getContext('2d');for(const n of layers(w))g.drawImage(ART[n],0,0);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t}
+function dress(w){const c=document.createElement('canvas');c.width=TW;c.height=TH;const g=c.getContext('2d');for(const n of[...layers(w),'bag'])g.drawImage(ART[n],0,0);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t}
 class Koi{
   constructor(w){this.holder=new THREE.Group();this.fit=new THREE.Group();this.holder.add(this.fit);scene.add(this.holder);this.play=new Map();this.turn=0;this.young=0;this.wear(w)}
   wear(w){this.w=w;this.fit.clear();this.mat?.map.dispose();this.mat=new THREE.MeshLambertMaterial({map:dress(w),alphaTest:.5});this.bones={};
-    for(const{name,parent,piv,geo}of MOULD[w.turned]){const o=new THREE.Group(),up=this.bones[parent];o.rotation.order='ZYX';o.position.copy(piv);if(up)o.position.sub(up.piv);(up?up.o:this.fit).add(o);this.bones[name]={o,piv,base:o.position.clone()};if(geo)o.add(new THREE.Mesh(geo,this.mat))}}
-  grow(g){this.g=g;this.young=Math.max(0,1-g/.7);this.holder.scale.setScalar(scaleOf(g))}
+    for(const{name,parent,piv,geo}of MOULD[w.turned+(this.bag?bagOf(this.g)[1]:0)]){const o=new THREE.Group(),up=this.bones[parent];o.rotation.order='ZYX';o.position.copy(piv);if(up)o.position.sub(up.piv);(up?up.o:this.fit).add(o);this.bones[name]={o,piv,base:o.position.clone()};if(geo)o.add(new THREE.Mesh(geo,this.mat))}}
+  grow(g){this.g=g;this.young=Math.max(0,1-g/.7);const b=this.bag&&bagOf(g);if(b&&b!==this.in){this.in=b;this.wear(this.w)}this.holder.scale.setScalar(b?b[2]*BLOCK/16:scaleOf(g))}
   // every playing animation adds its weighted share, as in the game
   animate(want,dt,fade=.35){
-    const{play,bones}=this,fast=.95/blocks(this.g),ctx={'query.delta_time':dt,'variable.beat':fast**.75,'variable.flick':fast**.45,'variable.turn':this.turn,'variable.young':this.young,'variable.pitch':this.pitch||0};
+    const{play,bones}=this,fast=.95/blocks(this.g),ctx={'query.delta_time':dt,'variable.beat':fast**.75,'variable.flick':fast**.45,'variable.turn':this.turn,'variable.young':this.young,'variable.pitch':this.pitch||0,'variable.fit':bagOf(this.g)[3]};
     for(const k in want)if(!play.has(k))play.set(k,{t:this.lag||0,w:play.size?0:1});
     let tot=0;for(const[k,p]of play){ctx['query.anim_time']=p.t;p.t=clocks[k]?clocks[k](ctx):p.t+dt;p.w=Math.max(0,Math.min(1,p.w+(want[k]?dt:-dt)/fade));if(!p.w&&!want[k])play.delete(k);else tot+=p.w}
     const acc={};for(const n in bones)acc[n]=[0,0,0,0,0,0,1,1,1];
@@ -201,7 +203,7 @@ function swimming(dt){
     k.turn+=(Math.max(-1,Math.min(1,-f.spin*20/110))-k.turn)*Math.min(1,dt*6);k.pitch+=((calm?Math.max(-55,Math.min(55,Math.atan2(f.vy,Math.max(v,.03))/RAD*-.8)):0)-k.pitch)*Math.min(1,dt*6);
     k.g+=(f.len-.2-k.g)*Math.min(1,dt*2);k.grow(k.g);k.animate({[f.act===1?'feed':f.act===2?'graze':v>.07?'burst':v<.008?'idle':'swim']:1},dt)}
   const on=!brain.way&&brain.home&&framed;if(on)square.position.set(brain.home.x*BLOCK,up(POOL.top)+1,brain.home.z*BLOCK);square.material.opacity+=((on?.75:0)-square.material.opacity)*Math.min(1,dt*3);square.visible=square.material.opacity>.02;
-  const low=school.filter(k=>k.s.act===2).length,say=(brain.foods.length&&school.some(k=>k.s.bite)?'<b>กำลังกินอาหาร</b>':brain.way?'<b>ฝูงกำลังว่ายไปจุดใหม่</b>':`<b>ฝูงกำลังว่ายวนในกรอบ 7×7</b><br>อีก ${Math.max(1,Math.ceil((brain.until-tick)/20))} วินาทีจะย้ายที่`)+(low?`<br>มี ${low} ตัวลงไปดูดอาหารที่พื้น`:'');if(say!==told)$('which').innerHTML=told=say;
+  const low=school.filter(k=>k.s.act===2).length,say=(brain.foods.length&&school.some(k=>k.s.bite)?'<b>กำลังกินอาหาร</b>':brain.way?`<b>${tick<brain.wait?'กำลังรวมฝูงเพื่อย้ายที่':'ฝูงกำลังว่ายไปจุดใหม่'}</b>`:`<b>${brain.loose?'กระจายตัวหากินในกรอบ 7×7':'ว่ายวนเป็นฝูงในกรอบ 7×7'}</b><br>อีก ${Math.max(1,Math.ceil((brain.until-tick)/20))} วินาทีจะย้ายที่`)+(low?`<br>มี ${low} ตัวลงไปดูดอาหารที่พื้น`:'');if(say!==told)$('which').innerHTML=told=say;
 }
 const wrap=(v,s)=>((v+s/2)%s+s)%s-s/2;
 function pose(dt){
@@ -211,17 +213,17 @@ function pose(dt){
     return}
   const go=ACTS.find(a=>a[0]===act)[2]*dt*(six?0:1),list=six?school:[one];
   const turning=act==='turn'?Math.max(-1,Math.min(1,1.5*Math.sin(since*1.05))):0;
-  list.forEach((f,i)=>{f.grow(shown);f.turn+=(turning-f.turn)*Math.min(1,dt*8);f.animate({[act==='turn'?'swim':act]:1},dt);if(!six)f.holder.position.set(0,0,0);f.holder.rotation.set(0,0,0);
-    if(six)f.holder.position.y=f.home[1]});
+  list.forEach((f,i)=>{f.grow(shown);f.turn+=(turning-f.turn)*Math.min(1,dt*8);f.animate({[act==='turn'?'swim':act]:1},dt);if(!six)f.holder.position.set(0,f.bag?f.in[4]*f.holder.scale.x:0,0);f.holder.rotation.set(0,0,0);
+    if(six){f.holder.position.y=f.home[1]+(f.bag?f.in[4]*f.holder.scale.x:0);f.holder.position.z=f.home[2]*(f.bag&&f.in[1]===4?1.45:1)}});
   heading=act==='turn'?heading+turning*dt*1.1:heading*.94;if(!six)one.holder.rotation.y=heading;
   for(const m of rocks.children){m.position.z=wrap(m.position.z+Math.cos(heading)*go,BLOCK*22);m.position.x=wrap(m.position.x+Math.sin(heading)*go,BLOCK*18);m.visible=Math.abs(m.position.x)>BLOCK*1.3||Math.abs(m.position.z)>BLOCK*2.4}
   floor.material.map.offset.x+=Math.sin(heading)*go*8/SPAN*-1;floor.material.map.offset.y+=Math.cos(heading)*go*8/SPAN;
 }
 
-const orbit={yaw:-62,pitch:34,dist:100},goal={...orbit};let fitted=1,mid=4,drop=0;
+const orbit={yaw:-62,pitch:34,dist:100},goal={...orbit};let fitted=1,mid=4,drop=0,back=1;
 function look(){
-  for(const k in orbit)orbit[k]+=(goal[k]-orbit[k])*.16;
-  const y=orbit.yaw*RAD,p=orbit.pitch*RAD,reach=tab==='pond'?Math.sqrt(fitted):fitted,d=orbit.dist*reach,at=tab==='pond'?eye:{x:0,z:0},m=tab==='pond'?up(1.2):six?0:act==='graze'?11*scaleOf(shown):8*scaleOf(shown);mid+=(m-mid)*.16;
+  for(const k in orbit)orbit[k]+=(goal[k]-orbit[k])*.16;back+=((tab!=='pond'&&act==='bagged'&&bagOf(shown)[1]===4?1.5:1)-back)*.16;      // the long bag needs room
+  const y=orbit.yaw*RAD,p=orbit.pitch*RAD,reach=tab==='pond'?Math.sqrt(fitted):fitted,d=orbit.dist*reach*back,at=tab==='pond'?eye:{x:0,z:0},m=tab==='pond'?up(1.2):six?0:act==='bagged'?(bagOf(shown)[1]===4?12:24)*bagOf(shown)[2]*BLOCK/16:act==='graze'?11*scaleOf(shown):8*scaleOf(shown);mid+=(m-mid)*.16;
   cam.position.set(at.x-Math.sin(y)*Math.cos(p)*d,Math.max(Math.sin(p)*d+mid,tab==='pond'?up(2.3):floor.position.y+3),at.z-Math.cos(y)*Math.cos(p)*d+2);cam.up.set(0,1,0);if(orbit.pitch>86)cam.up.set(Math.sin(y),0,Math.cos(y)).negate().multiplyScalar(-1);cam.lookAt(at.x,mid,at.z+2);
   const w=V.clientWidth,h=V.clientHeight,want=six||tab==='pond'?$('title').parentNode.offsetHeight*(cam.aspect>1.3?.36:.08):0;drop+=(want-drop)*.16;if(scene.fog){scene.fog.near=scene.fog.from*reach;scene.fog.far=scene.fog.to*reach}cam.setViewOffset(w,h,0,-drop,w,h);
 }
@@ -243,41 +245,42 @@ $('v-top').onclick=()=>face('top',-90,86,near());$('v-side').onclick=()=>face('s
 function lay(){                                            // six of a kind, two rows, heads the same way
   for(const f of school)f.gone();school=[];one.holder.visible=!six&&tab!=='pond';
   if(tab==='pond'){settle();const ks=['showa','kohaku','tancho','showa','ogon','kohaku','showa','ogon','showa','showa','kohaku','tancho','showa','ogon'],food=brain?.foods;brain=new School(tank,{foods:food,on:{
-      eat:(f,p)=>{if(p.home.grows)f.len=grown(f.len);ring(p.x*BLOCK,up(POOL.top)+.6,p.z*BLOCK,f.len*.8)},sip:(f,x,y,z)=>silt(x*BLOCK,up(y),z*BLOCK,f.len*.83)}});
+      eat:(f,p)=>{if(p.home.grows)f.len=grown(f.len);ring(p.x*BLOCK,up(POOL.top)+.6,p.z*BLOCK,f.len*.8)},ripple:(f,x,z)=>ring(x*BLOCK,up(POOL.top)+.6,z*BLOCK,f.len*.7),sip:(f,x,y,z)=>silt(x*BLOCK,up(y),z*BLOCK,f.len*.83)}});
     ks.forEach((k,i)=>{let w;do w=deal(k);while(school.some(f=>same(f.w,w)));const f=new Koi(w),len=[1.15,1,.75,1.2,.9,.55,1.05,.65,.8,1.1,.92,1,.4,1.15][i];f.pitch=0;f.lag=i*.7;f.s={x:-3+Math.cos(i*2.4)*(.6+i*.17),y:.8+(i*5%4)*.2,z:Math.sin(i*2.4)*(.6+i*.17),yaw:180-i*137.5,len};f.grow(len-.2);brain.add(f.s,tick);school.push(f)});
     for(let i=0;i<200;i++)stir();eye.x=brain.middle.x*BLOCK;eye.z=brain.middle.z*BLOCK}
-  else if(six){for(let i=0;i<6;i++){let w,n=0;do w=i?deal(tab):one.w;while(i&&school.some(f=>same(f.w,w)||(KINDS[tab].hi&&n++<30&&f.w.hi===w.hi)));const f=new Koi(w);f.lag=i*.37;f.home=cam.aspect>1.3?[(i<3?-1:1)*19,0,(i%3-1)*56]:[(i%3-1)*36,0,(i<3?-1:1)*30];f.holder.position.set(...f.home);school.push(f)}}
+  else if(six){for(let i=0;i<6;i++){let w,n=0;do w=i?deal(tab):one.w;while(i&&school.some(f=>same(f.w,w)||(KINDS[tab].hi&&n++<30&&f.w.hi===w.hi)));const f=new Koi(w);f.lag=i*.37;if(act==='bagged'){f.grow(shown);f.bag=true;f.wear(w)}f.home=cam.aspect>1.3?[(i<3?-1:1)*19,0,(i%3-1)*56]:[(i%3-1)*36,0,(i<3?-1:1)*30];f.holder.position.set(...f.home);school.push(f)}}
 }
 const say=w=>{const v=KINDS[w.kind],n=total(w.kind);
   return w.kind==='ogon'?`<b>${v.shade[v.ground.indexOf(w.ground)]}</b><br>มี ${n} เฉดสี`:w.kind==='showa'?`<b>แดงแบบ ${w.hi+1} ดำแบบ ${w.sumi+1}${w.turned?' กลับข้าง':''}</b><br>ผสมกันได้ ${n} ลาย`:`<b>${v.hi[w.hi]}${w.turned?' กลับข้าง':''}</b><br>มี ${n} ลาย`};
 function tell(){
-  const pond=tab==='pond',v=KINDS[tab];document.body.classList.toggle('pond',pond);$('title').textContent=pond?'ทั้งบ่อ':v.name;$('about').textContent=pond?'14 ตัวว่ายเป็นฝูง แตะผิวน้ำเพื่อโปรยอาหาร':v.about;
+  const pond=tab==='pond',v=KINDS[tab];document.body.classList.toggle('pond',pond);$('title').textContent=pond?'ทั้งบ่อ':v.name;$('about').textContent=pond?'14 ตัวในบ่อเดียวกัน แตะผิวน้ำเพื่อโปรยอาหาร':v.about;
   told='';$('which').setAttribute('aria-live',pond?'off':'polite');$('feed').textContent=pond?'อาหารเร่งโต':'ให้อาหาร';if(!pond)$('which').innerHTML=six?`<b>${v.name} 6 ตัว</b><br>สุ่มได้ทั้งหมด ${total(tab)} ${tab==='ogon'?'เฉดสี':'ลาย'}`:say(one.w);$('roll').textContent=pond?'สุ่มใหม่ทั้งบ่อ':tab==='ogon'?'สุ่มสี':'สุ่มลาย';$('many').setAttribute('aria-pressed',six);$('many').textContent=six?'ดูตัวเดียว':'ดู 6 ตัว';
   document.querySelectorAll('#tabs button').forEach(b=>{const on=b.id==='tab-'+tab;b.setAttribute('aria-selected',on);if(on)b.parentNode.scrollLeft=b.offsetLeft-60});
 }
 function label(){$('len').textContent=`ยาว ${blocks(size).toFixed(2)} บล็อก`;$('size').value=size;$('feed').disabled=false}
 function setting(){                                        // where the scene stands for each movement
-  const pond=tab==='pond',land=!pond&&act==='flop',bottom=!pond&&act==='graze',s=scaleOf(shown);
+  const pond=tab==='pond',land=!pond&&(act==='flop'||act==='bagged'),bottom=!pond&&act==='graze',s=scaleOf(shown);
   floor.material.map=land?grass:bed;floor.material.needsUpdate=true;floor.position.y=land||bottom?0:pond?POOL.floor:-30;rocks.position.y=floor.position.y;rocks.visible=!pond&&!land&&!six;
   basin.visible=pond;square.visible=false;top.visible=pond||(!pond&&act==='feed');top.position.y=pond?up(POOL.top):SURFACE*scaleOf(size)+.1;top.material.opacity=pond?.16:.28;pads.visible=pond;pads.position.y=up(POOL.top)+.6;
   const sky=land?0xbfe0e6:0x2c625a;scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(sky);Object.assign(scene.fog,{from:land?400:pond?700:six?230:130,to:land?1000:pond?1500:620});
 }
-function pick(a){act=a;settle();since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a));setting()}
+function pick(a){act=a;for(const f of[one,...tab==='pond'?[]:school])if(!f.bag!==(a!=='bagged')){f.bag=a==='bagged';f.in=0;f.wear(f.w);f.play.clear()}settle();since=0;document.querySelectorAll('#acts button').forEach(b=>b.setAttribute('aria-pressed',b.id==='a-'+a));setting()}
 function open(t){const was=tab;tab=t;if(t!=='pond'){one.wear(worn[t]=worn[t]||deal(t));one.play.clear()}lay();tell();setting();if((t==='pond')!==(was==='pond'))t==='pond'?face('',-50,cam.aspect>1.3?58:70,near()):face('',-62,34,near())}
 $('tabs').innerHTML=Object.keys(TABS).map(t=>`<button id="tab-${t}" role="tab" aria-selected="false">${TABS[t]}</button>`).join('');Object.keys(TABS).forEach(t=>$('tab-'+t).onclick=()=>open(t));
 $('acts').innerHTML=ACTS.map(([a,n])=>`<button id="a-${a}" aria-pressed="false">${n}</button>`).join('');ACTS.forEach(([a])=>$('a-'+a).onclick=()=>pick(a));
 $('roll').onclick=()=>{if(tab!=='pond'){let w;do w=deal(tab);while(same(w,one.w));one.wear(worn[tab]=w)}if(six||tab==='pond')lay();tell()};
-$('many').onclick=()=>{six=!six;lay();tell();setting();six?face('top',-90,86,near()):face('',-62,34,near())};
+$('many').onclick=()=>{six=!six;lay();tell();setting();six?act==='bagged'?face('',-62,42,near()):face('top',-90,86,near()):face('',-62,34,near())};
 $('size').oninput=e=>{size=+e.target.value;label();setting()};
 $('light').onclick=()=>throwing(false);$('go').onclick=()=>{if(brain)brain.until=0};$('frame').onclick=()=>$('frame').setAttribute('aria-pressed',framed=!framed);
 $('feed').onclick=()=>{if(tab==='pond')return throwing(true);if(act!=='feed')pick('feed');size=Math.min(1,+(size+.1).toFixed(2));label();setting()};
 $('slow').onclick=()=>$('slow').setAttribute('aria-pressed',slow=!slow);$('pause').onclick=()=>$('pause').setAttribute('aria-pressed',paused=!paused);$('pause').setAttribute('aria-pressed',paused);
 
 const PACK='resource_pack/',json=u=>fetch(PACK+u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
-const need=new Set(['ground_white']);for(const[k,v]of Object.entries(KINDS)){for(const g of v.ground||[])need.add('ground_'+g);for(let i=0;i<count(v.hi);i++)need.add((k==='showa'?'showa_hi_':k+'_')+i);for(let i=0;i<(v.sumi||0);i++)need.add('showa_sumi_'+i)}
+const need=new Set(['ground_white','bag']);for(const[k,v]of Object.entries(KINDS)){for(const g of v.ground||[])need.add('ground_'+g);for(let i=0;i<count(v.hi);i++)need.add((k==='showa'?'showa_hi_':k+'_')+i);for(let i=0;i<(v.sumi||0);i++)need.add('showa_sumi_'+i)}
 let got=0,School,grown;const art=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{ART[n]=i;$('msg').textContent=`กำลังโหลดลายปลา ${++got} จาก ${need.size}`;ok()};i.onerror=()=>no(Error(n));i.src='art/koi/'+n+'.png'});
-Promise.all([import('./behavior_pack/scripts/school.js').then(m=>({School,grown}=m)),json('models/entity/koi.geo.json'),json('animations/koi.animation.json'),...[...need].map(art)]).then(([,geo,moves])=>{
-  MOULD=geo['minecraft:geometry'].map(mould);for(const[k,a]of Object.entries(moves.animations)){const n=k.split('.').pop(),o=anims[n]={};if(a.anim_time_update)clocks[n]=molang(a.anim_time_update);for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
+Promise.all([import('./behavior_pack/scripts/school.js').then(m=>({School,grown}=m)),json('models/entity/koi.geo.json'),json('models/entity/koi_bagged.geo.json'),json('animations/koi.animation.json'),json('animations/koi_bagged.animation.json'),...[...need].map(art)]).then(([,geo,held,moves,carried])=>{
+  const bare=n=>n&&n.replace('koi_','');for(const g of held['minecraft:geometry'])for(const b of g.bones){b.name=bare(b.name);b.parent=bare(b.parent)}
+  MOULD=[...geo['minecraft:geometry'],...held['minecraft:geometry']].map(mould);for(const[k,a]of Object.entries({...moves.animations,...carried.animations})){const n=k.split('.').pop(),o=anims[n]={};if(a.anim_time_update)clocks[n]=molang(a.anim_time_update);for(const b in a.bones)o[bare(b)]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
   one=new Koi(worn.kohaku={kind:'kohaku',ground:'white',hi:2,sumi:-1,turned:0});worn.showa={kind:'showa',ground:'white',hi:0,sumi:1,turned:0};worn.tancho={kind:'tancho',ground:'white',hi:0,sumi:-1,turned:0};worn.ogon={kind:'ogon',ground:'yamabuki',hi:-1,sumi:-1,turned:0};
   label();open('kohaku');pick('swim');$('msg').remove();let last=performance.now(),first=true;
   const frame=now=>{const dt=Math.min(.05,(now-last)/1e3);last=now;if(!paused||first){const q=paused?.3:slow?dt/4:dt;pose(q);bits(q)}first=false;look();renderer.render(scene,cam)};renderer.setAnimationLoop(frame);

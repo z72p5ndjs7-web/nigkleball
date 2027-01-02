@@ -9,7 +9,7 @@ def need(ok, *msg):
 geos = {g['description']['identifier']: g for p in every(RP, 'models/**/*.json') for g in J(p)['minecraft:geometry']}; anims = {k: v for p in every(RP, 'animations/*.json') for k, v in J(p)['animations'].items()}
 ctrl = {k: v for p in every(RP, 'animation_controllers/*.json') for k, v in J(p)['animation_controllers'].items()}; rend = {k: v for p in every(RP, 'render_controllers/*.json') for k, v in J(p)['render_controllers'].items()}
 props = {p: v for f in every(BP, 'entities/*.json') for p, v in J(f)['minecraft:entity']['description'].get('properties', {}).items()}; cubes = 0
-QUERIES = set('anim_time delta_time ground_speed vertical_speed yaw_speed is_in_water property'.split()); MATHS = set('abs atan2 clamp cos floor lerp max min mod pow sin sqrt'.split())
+QUERIES = set('anim_time delta_time ground_speed vertical_speed yaw_speed is_in_water property item_slot_to_bone_name'.split()); MATHS = set('abs atan2 clamp cos floor lerp max min mod pow sin sqrt'.split())
 def molang(s, where, known):
     if not isinstance(s, str): return
     need(s.count('(') == s.count(')'), where, 'brackets', s)
@@ -45,6 +45,21 @@ for p in every(RP, 'entity/*.json'):
     for a in play:
         need(a in anims, who, a); used.add(a); walk(anims[a], lambda s: molang(s, a, known))
         for k in D['geometry'].values(): miss = set(anims[a]['bones']) - {b['name'] for b in geos[k]['bones']}; need(not miss, a, 'no bone', miss, 'in', k)
+# held models: a bone called like one of the player's would be pinned to the player instead of the hand
+PLAYER = set('root waist body head hat helmet cape jacket cloak rightarm leftarm rightsleeve leftsleeve rightleg leftleg rightpants leftpants rightboot leftboot rightitem leftitem'.split()); held = set()
+for p in every(RP, 'attachables/*.json'):
+    D = J(p)['minecraft:attachable']['description']; who = os.path.basename(p); S = D['scripts']; known = set(re.findall(r'variable\.(\w+) *=[^=]', json.dumps(S))); held.add(D['identifier']); walk(S, lambda s: molang(s, who, known))
+    for k in D['render_controllers']: need(k in rend, who, k)
+    for k, t in D['textures'].items(): need(k == 'enchanted' or os.path.exists(f'{RP}/{t}.png'), who, t)
+    for n in S['animate']: need(name(n) in D['animations'], who, name(n))
+    for a in D['animations'].values():
+        need(a in anims, who, a); fresh = a not in used; used.add(a)
+        for k in D['geometry'].values():
+            need(k in geos, who, k); bones = {b['name'] for b in geos[k]['bones']} if k in geos else set(); need(not {b for b in bones if b.lower() in PLAYER}, who, k, 'has bones named like the player\'s'); need(a not in anims or not set(anims[a]['bones']) - bones, a, 'bones missing in', k)
+        if fresh and a in anims: walk(anims[a], lambda s: molang(s, a, known))
+bags = {J(p)['minecraft:item']['description']['identifier'] for p in every(BP, 'items/bagged_*.json')}; need(bags == held, 'bags and held models differ:', sorted(bags ^ held)[:5])
+# movements the script has a player make
+for a in re.findall(r"playAnimation\('([\w.]+)'", ''.join(open(p).read() for p in every(BP, 'scripts/*.js'))): need(a in anims, 'script', a); used.add(a); need(a not in anims or {b.lower() for b in anims[a]['bones']} <= PLAYER, a, 'moves something a player does not have'); walk(anims.get(a, {}), lambda s: molang(s, a, {'is_first_person'}))
 for n, g in geos.items():
     W, H, seen = g['description']['texture_width'], g['description']['texture_height'], set()
     for b in g['bones']:

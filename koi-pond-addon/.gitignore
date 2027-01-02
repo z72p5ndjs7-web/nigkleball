@@ -1,3 +1,7 @@
 __pycache__/
 # put together from art/koi by tools/gen_pack.py
 resource_pack/textures/entity/koi/
+# one file for every marking and size of a bagged koi, and their icons cut from art/bags.png, by tools/gen_pack.py
+behavior_pack/items/bagged_*
+resource_pack/attachables/
+resource_pack/textures/items/bagged/

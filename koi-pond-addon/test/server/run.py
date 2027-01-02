@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the add-on on a real Bedrock Dedicated Server with a simulated player.
-usage: run.py <unpacked server folder> school|food|light|shy|ponds|net [seconds] [port] [other add-on]     (get the server from minecraft.net; it must match the game version)
+usage: run.py <unpacked server folder> school|food|light|fry|shy|bag|ponds|net [seconds] [port] [other add-on]     (get the server from minecraft.net; it must match the game version)
 The net suite needs the folder of the Bass Fishing add-on as the last argument.
 Suites can run at the same time, each in its own copy of the folder with its own port."""
 import json, os, re, shutil, struct, subprocess, sys, threading, time

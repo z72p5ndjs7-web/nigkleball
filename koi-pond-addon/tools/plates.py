@@ -60,6 +60,19 @@ def matrix(a):
     X = np.array([[1,0,0],[0,c(x),-s(x)],[0,s(x),c(x)]]); Y = np.array([[c(y),0,s(y)],[0,1,0],[-s(y),0,c(y)]])
     return np.array([[c(z),-s(z),0],[s(z),c(z),0],[0,0,1]]) @ Y @ X
 
+# Holding things. The hand bone meets a held model at y 24. In first person the arm is
+# parked at a fixed angle and the camera looks along +Z of that space; `hold` works back
+# from where the model should appear in view (right, up, toward the viewer).
+_ITEM, _ARM, EYE_Y = np.array([6., 15, 1]), np.array([5., 22, 0]), 27.0
+FIRST_PERSON = ([95, -45, 115], [13.5, -10, 12], np.diag([-1., 1, -1]))
+def hold(arm_rot, arm_pos, view, want_rot, want_pos):
+    A = matrix(arm_rot); p = _ARM + np.array([-arm_pos[0], arm_pos[1], arm_pos[2]]) + A @ (_ITEM - _ARM)
+    A, p = view @ A, view @ p; off = A.T @ (np.array(want_pos, float) - p)
+    return file_angles(A.T @ want_rot), [round(-off[0], 2) + 0., round(off[1], 2) + 0., round(off[2], 2) + 0.]
+def facing(head, back):
+    """Rotation taking a model (nose -Z, back +Y) to the given directions."""
+    z = -unit(np.array(head, float)); y = np.array(back, float); y = unit(y - z*(y @ z)); return np.column_stack([np.cross(y, z), y, z])
+
 class Atlas:
     """Cells are laid out in rows inside a block (so a block still looks like an
     unrolled piece of skin); blocks are then packed together."""
