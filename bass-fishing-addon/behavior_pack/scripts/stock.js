@@ -34,7 +34,8 @@ function settle(dim, p, S) {
     const at = { x: c.x + .5, y: c.y + .5, z: c.z + .5 }, depth = column(dim, at)?.depth ?? 0; if (depth < S.deep) continue; const biome = biomeAt(dim, c); if (!biome || biome.hasTags(['ocean'])) continue;
     const here = belongs(c, S); if (S.mild && biome.hasTags([COLD]) || S.cliff && (biome.hasTags(['spawns_warm_variant_farm_animals']) || !underCliff(dim, c)) || S.near && !here && !country(dim, c, S.near)) continue; const wide = width(dim, at); if (wide < (S.wide ?? 3) || S.river && !here && !biome.hasTags(['river']) && wide > 11) continue;
     const h = HABIT[S.kind], low = h.hugs ? Math.max(0, depth - .9) : lerp(h.level[0], h.level[1], .5) * clamp(depth - .6, 0, h.reach), first = wildFish(S.kind), class_ = h.pack?.[sizeOf(S.kind, first.cm)];
-    for (let k = Math.min(Math.round(between(S.group)), class_ ?? 99), n = 0; k > 0; k--, n++) {
+    // in mild country only a couple of trout under a cliff; whole schools in the cold, and in the lake map
+    for (let k = Math.min(Math.round(between(S.group)), class_ ?? 99, S.cliff && !waters?.length && !biome.hasTags([COLD]) ? 2 : 99), n = 0; k > 0; k--, n++) {
       let d = n ? wildFish(S.kind) : first; for (let j = 0; j < 12 && h.pack?.[sizeOf(S.kind, d.cm)] !== class_; j++) d = wildFish(S.kind);                     // a school is of fish that keep together
       const q = add(at, { x: Math.random() * 1.8 - .9, y: .2 - low, z: Math.random() * 1.8 - .9 }), f = quietly(() => dim.spawnEntity(/** @type {any} */ (SPECIES[S.kind].type), isWater(dim, q) ? q : at)); if (f) dress(f, d);
     }
