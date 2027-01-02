@@ -51,6 +51,8 @@ export function dress(f, d) {
 export const greet = f => { if (f.getDynamicProperty('bass:gp') === undefined) dress(f, wildFish(kindOf(f))); };
 export const readFish = f => ({ kind: kindOf(f), cm: cmOf(f), gp: f.getDynamicProperty('bass:gp') ?? cmOf(f), sex: f.getDynamicProperty('bass:sex') ?? 0, name: f.nameTag || undefined });
 export function keep(f) { if (!f.getDynamicProperty('bass:kept')) { f.setDynamicProperty('bass:kept', true); f.triggerEvent('bass:keep'); } }
+// the same by command: /event entity @e[...] bass:keep
+world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity: f }) => { if (isFish(f)) f.setDynamicProperty('bass:kept', true); }, { eventTypes: ['bass:keep'] });
 export function spawnFish(dim, p, d) {
   const f = dim.spawnEntity(SPECIES[d.kind].type, p);
   dress(f, { ...d, kept: true });

@@ -367,8 +367,8 @@ async function run() {
       pass('a fish that jumps ashore is landed', r.landed && r.fight < 80, `fight ${r.fight} ticks`);
     },
   };
-  if (/^(fresh|newcomers|tackle)/.test(SUITE)) { cmd('tickingarea remove fresh'); await wait(5); cmd(`tickingarea add 0 ${Y} 116 47 ${Y} 255 fresh true`); let ready = 0; for (let i = 0; i < 80 && !ready; i++) { try { for (const x of [1, 24, 46]) for (const z of [118, 135, 150, 167, 183, 200, 216, 232, 250]) dim.spawnEntity('bass:lure', { x, y: Y + 8, z }).remove(); ready = 1; } catch { } await wait(10); } if (!ready) say('the far pools never loaded'); for (const f of dim.getEntities(ANY)) if (f.location.z > 112) f.remove(); }
-  if (/^(habits|wood|gill|taste|fresh|newcomers|tackle)/.test(SUITE)) { const s = spawnSimulatedPlayer({ dimension: dim, x: 38, y: Y + 12, z: 50 }, 'Onlooker', GameMode.Spectator); await wait(10); s.fly(); }          // fish only stir where there are players
+  if (/^(fresh|trout|newcomers|tackle)/.test(SUITE)) { cmd('tickingarea remove fresh'); await wait(5); cmd(`tickingarea add 0 ${Y} 116 47 ${Y} 255 fresh true`); let ready = 0; for (let i = 0; i < 80 && !ready; i++) { try { for (const x of [1, 24, 46]) for (const z of [118, 135, 150, 167, 183, 200, 216, 232, 250]) dim.spawnEntity('bass:lure', { x, y: Y + 8, z }).remove(); ready = 1; } catch { } await wait(10); } if (!ready) say('the far pools never loaded'); for (const f of dim.getEntities(ANY)) if (f.location.z > 112) f.remove(); }
+  if (/^(habits|wood|gill|taste|fresh|trout|newcomers|tackle)/.test(SUITE)) { const s = spawnSimulatedPlayer({ dimension: dim, x: 38, y: Y + 12, z: 50 }, 'Onlooker', GameMode.Spectator); await wait(10); s.fly(); }          // fish only stir where there are players
   const near = (f, x, z) => Math.hypot(f.location.x - x, f.location.z - z), avg = a => a.reduce((n, x) => n + x, 0) / a.length;
   /** Watches fish for a while: how much of the time each hangs still, and whatever else `look` reports. */
   async function watch(fish, ticks, look) {
@@ -403,7 +403,7 @@ async function run() {
       const z = 84; cmd(`fill 0 ${Y - 9} ${z} 34 ${Y + 5} ${z + 10} stone`); cmd(`fill 0 ${Y + 6} ${z} 34 ${Y + 14} ${z + 10} air`); cmd(`fill 4 ${Y - 8} ${z + 1} 16 ${Y + 4} ${z + 9} water`); cmd(`fill 17 ${Y + 2} ${z + 1} 32 ${Y + 4} ${z + 9} water`); cmd(`fill 4 ${Y + 5} ${z + 1} 32 ${Y + 5} ${z + 9} air`); await wait(20);
       const p = { z: z + 5.5, at: x => ({ x, y: Y - 2, z: z + 5.5 }) }, fish = [8, 10, 12, 14].map(x => stock(p, x, 34, RT)); let leaps = 0; const up = new Set();
       await wait(200); const w = await watch(fish, 1100, f => { const s = f.getProperty('bass:state'); if (s === 6) { if (!up.has(f.id)) { up.add(f.id); leaps++; } } else up.delete(f.id); return { y: Y + 4.9 - f.location.y, x: f.location.x, s, dry: s !== 6 && !f.isInWater, high: f.location.y - Y - 4.9 }; });
-      pass('trout keep swimming', w.still < .04, `still ${pct(w.still)}`); pass('trout leap by themselves', leaps >= 3 && leaps < 20, `${leaps} leaps of 4 fish in 55 s, up to ${Math.max(...w.all.map(r => r.high)).toFixed(1)} blocks`); pass('and land in the water', fish.every(f => f.isValid) && !w.all.some(r => r.dry), `dry ${w.all.filter(r => r.dry).length}`);
+      pass('trout keep swimming', w.still < .04, `still ${pct(w.still)}`); pass('trout leap by themselves', leaps >= 3 && leaps < 20, `${leaps} leaps of 4 fish in 55 s, up to ${Math.max(...w.all.map(r => r.high)).toFixed(1)} blocks`); pass('and land in the water', fish.every(f => f.isValid) && !w.all.some(r => r.dry), `dry ${w.all.filter(r => r.dry).length}: ${w.rows.map(l => l.map((r, i) => r.dry ? `${i}@${r.high.toFixed(1)}/${r.x.toFixed(0)}` : 0).filter(Boolean)).join(' | ')}`);
       pass('trout keep to 1-4 blocks of water', part(w.all, r => r.y < 4.4) > .97 && part(w.all, r => r.x > 17) > .5, `deepest ${Math.max(...w.all.map(r => r.y)).toFixed(1)}, in the shallow part ${pct(part(w.all, r => r.x > 17))}`);
     },
     // up a stream, up a two-block fall, to the source; four blocks square and one deep is enough to live and leap in
@@ -455,6 +455,29 @@ async function run() {
       const w = await watch(fish, 700, f => ({ x: f.location.x, z: f.location.z })); pass('peacock bass live among mangrove roots', part(w.all, r => r.x > 28.5 && r.x < 41) > .8, `${pct(part(w.all, r => r.x > 28.5 && r.x < 41))} of the time, still ${pct(w.still)}, spread ${apart(fish).toFixed(1)}`); for (const f of fish) f.remove();
     },
     async crowd() { const p = await pool(230, 20, 5); const fish = Array.from({ length: 40 }, (_, i) => drop([GD, GM, PB, BT][i % 4], 4 + i % 36, Y - 2, p.z + i % 5, 24 + i)); await wait(100); const t0 = Date.now(), k0 = system.currentTick; await wait(300); const ms = (Date.now() - t0) / (system.currentTick - k0); pass('40 of the new fish keep the server at full speed', ms < 52, `${ms.toFixed(1)} ms per tick`); for (const f of fish) f.remove(); },
+  };
+  const trout = {
+    // trout: eight rainbows or six browns swim the same way, but not in a tight bunch
+    async loose() {
+      const p = await pool(120, 20, 7), rt = Array.from({ length: 8 }, (_, i) => drop(RT, 8 + i % 4, Y - 2, p.z - 2 + i % 4, [20, 34, 54][i % 3])), q = await pool(150, 20, 9), bt = Array.from({ length: 6 }, (_, i) => drop(BT, 8 + i % 3, Y - 5, q.z - 2 + i % 3, [20, 34, 54][i % 3])); await wait(260); const log = [[], []], same = [[], []], alike = f => { const r = f.map(o => o.getRotation().y * Math.PI / 180); return Math.hypot(avg(r.map(Math.cos)), avg(r.map(Math.sin))); };
+      for (let i = 0; i < 110; i++) { await wait(10); [rt, bt].forEach((f, k) => { log[k].push(apart(f)); same[k].push(alike(f)); }); }
+      ['rainbows', 'browns'].forEach((n, k) => pass(`${n} swim in a loose school`, avg(log[k]) > 2.2 && avg(log[k]) < 8 && avg(same[k]) > .6, `furthest from the middle ${avg(log[k]).toFixed(1)} (${Math.min(...log[k]).toFixed(1)} to ${Math.max(...log[k]).toFixed(1)}), heading alike ${avg(same[k]).toFixed(2)}`)); for (const f of [...rt, ...bt]) f.remove();
+    },
+    // two piles of logs on the bottom, one overgrown
+    async bare() {
+      const p = await pool(172, 18, 8), z = Math.floor(p.z); for (const x of [12, 31]) for (const k of [-2, 0, 2]) cmd(`fill ${x} ${Y - 7} ${z + k} ${x + 2} ${Y - 5} ${z + k} oak_log`); for (let x = 9; x < 18; x++) for (let k = -4; k < 5; k++) cmd(`setblock ${x} ${Y - 7} ${z + k} seagrass`);
+      let n = 0; for (let x = 9; x < 18; x++) for (let k = -4; k < 5; k++) if (dim.getBlock({ x, y: Y - 7, z: z + k })?.typeId.includes('seagrass')) n++; const fish = [0, 1, 2, 3].map(i => drop(BT, 22 + i % 2, Y - 4, p.z + i - 2, 34)); await wait(400);
+      const w = await watch(fish, 1200, f => ({ x: f.location.x })), a = part(w.all, r => r.x > 26), b = part(w.all, r => r.x < 19); pass('brown trout prefer bare timber', a > b + .1, `${pct(a)} near the bare logs, ${pct(b)} near the overgrown ones (${n} sea grass)`); for (const f of fish) f.remove();
+    },
+    // the bigger the arowana, the slower
+    async slow() {
+      const p = await pool(192, 20, 5), fish = [20, 45, 85].map((cm, i) => drop(AR, 6 + i * 15, Y - 1, p.z, cm)); await wait(160); const v = (await speeds(fish, 600)).map(l => avg(l.filter(r => r.s === 0).map(r => r.v))); pass('big arowana swim slower', v[0] > v[1] * 1.1 && v[1] > v[2] * 1.1 && v[2] > .03, v.map(x => x.toFixed(3)).join(' > ')); for (const f of fish) f.remove();
+    },
+    // wild trout do not live in ponds
+    async ponds() {
+      const a = await pool(215, 12, 3), z = 236; cmd(`fill 18 ${Y - 3} ${z} 28 ${Y} ${z + 9} stone`); cmd(`fill 18 ${Y + 1} ${z} 28 ${Y + 4} ${z + 9} air`); cmd(`fill 20 ${Y - 1} ${z + 2} 24 ${Y} ${z + 6} water`); await wait(20); const at = { x: 22.5, y: Y - .6, z: z + 4.5 }, wild = [RT, BT].map(t => dim.spawnEntity(t, at)), kept = drop(RT, at.x, at.y, at.z, 30), lake = dim.spawnEntity(RT, { x: 20, y: Y - 1, z: a.z }); await wait(40);
+      pass('wild trout are taken out of a pond, others stay', wild.every(f => !f.isValid) && kept.isValid && lake.isValid, `wild ${wild.map(f => f.isValid)}, put there ${kept.isValid}, in the lake ${lake.isValid}`); for (const f of [kept, lake]) if (f.isValid) f.remove();
+    },
   };
   const hook = (i, name, lure, style, type, cm, item, more) => async () => { const p = P[i]; for (const x of [12, 15, 18, 21]) stock(p, x, cm, type); const s = await angler(name, p, ['bass:rod', 'bass:lure_' + lure]); let leaps = 0, up = false; const id = system.runInterval(() => { const on = fishIn(p).some(f => f.getProperty('bass:state') === 5); if (on && !up) leaps++; up = on; });
     const r = await fishFor(s, p, style, 1500, name); system.clearRun(id); pass(`${name} takes a ${lure}`, r.landed && catches(s)[0]?.id === item, `bite ${r.bite} fight ${r.fight} ticks, leapt ${leaps} times, ${catches(s)[0]?.id} "${catches(s)[0]?.name}"`); if (!r.landed) say(name, 'trace', r.line.join(' ')); if (more) more(leaps, r); };
@@ -577,7 +600,7 @@ async function run() {
       pass('trout can be bred', fry.filter(f => f.typeId === RT).length >= 2, `${fry.map(f => f.typeId.slice(5)).join(', ')} after ${system.currentTick - t0} ticks`);
     },
   };
-  await Promise.all(Object.entries({ fishing: tests, keeping: more, land, habits, kinds, fresh, hooks, rigs, newcomers, schools, wood, gill, small, taste, tackle }[SUITE.split('/')[0]]).filter(([k]) => !SUITE.includes('/') || SUITE.endsWith('/' + k)).map(([k, f]) => f().catch(e => pass(k, false, e + ' ' + e.stack))));
+  await Promise.all(Object.entries({ fishing: tests, keeping: more, land, habits, kinds, fresh, trout, hooks, rigs, newcomers, schools, wood, gill, small, taste, tackle }[SUITE.split('/')[0]]).filter(([k]) => !SUITE.includes('/') || SUITE.endsWith('/' + k)).map(([k, f]) => f().catch(e => pass(k, false, e + ' ' + e.stack))));
   say('DONE', JSON.stringify(Object.fromEntries(Object.entries(results).filter(([, v]) => typeof v === 'boolean'))));
 }
 /** Waits in real places, warm and cold, for fish to turn up. run.py finds the places with /locate. */
@@ -623,16 +646,16 @@ async function natural() {
     let most = -1; const o = { ...at }; if (name !== 'minecraft:river') for (let i = -40; i <= 40; i += 10) for (let j = -40; j <= 40; j += 10) { let n = 0; for (let u = -30; u <= 30; u += 10) for (let w = -30; w <= 30; w += 10) n += right(o.x + i + u, o.z + j + w); if (n > most) { most = n; at.x = o.x + i; at.z = o.z + j; } }
     let g; for (let i = 0; i < 30 && !g; i++) { try { g = dim.getTopmostBlock({ x: at.x + 26, z: at.z }); if (!g.typeId || g.y > 300) g = undefined; } catch { g = undefined; } if (!g) await wait(10); }
     const y = g?.location.y ?? 64, dig = (x0, z0, w, deep) => { cmd(`fill ${x0 - 1} ${y + 1} ${z0 - 1} ${x0 + w} ${y + 14} ${z0 + w} air`); cmd(`fill ${x0 - 1} ${y - deep} ${z0 - 1} ${x0 + w} ${y} ${z0 + w} dirt`); cmd(`fill ${x0} ${y - deep + 1} ${z0} ${x0 + w - 1} ${y} ${z0 + w - 1} water`); };
-    if (g && !river) { if (!cold || name.includes('hills')) dig(at.x + 16, at.z - 10, 20, 4); for (const q of small(at)) dig(...q, 1); at.y = y + 6; }          // a lake, and ponds one deep: 4x4, 3x3, 5x5
+    if (g && !river) { dig(at.x + 16, at.z - 10, 20, 4); for (const q of small(at)) dig(...q, 1); at.y = y + 6; }          // a lake, and ponds one deep: 4x4, 3x3, 5x5
     const s = spawnSimulatedPlayer({ dimension: dim, ...at }, 'Walker' + k, GameMode.Creative); s.fly(); const here = () => dim.getEntities(ANY).filter(f => [FISH, SB, RT].includes(f.typeId) && Math.hypot(f.location.x - at.x, f.location.z - at.z) < 90), n = { lb: 0, sb: 0, rt: 0 };
     await wait(1100); const all = here(); for (const f of all) n[{ [FISH]: 'lb', [SB]: 'sb', [RT]: 'rt' }[f.typeId]]++;
-    const inPond = (f, x0, z0, w) => f.location.x >= x0 && f.location.x <= x0 + w && f.location.z >= z0 && f.location.z <= z0 + w, ponds = river ? [] : small(at).map(q => `${q[2]}:` + (all.filter(f => inPond(f, ...q)).map(f => f.typeId.slice(5, 7)).join('+') || '-'));
+    const inPond = (f, x0, z0, w) => f.location.x >= x0 && f.location.x <= x0 + w && f.location.z >= z0 && f.location.z <= z0 + w && f.location.y > y - 1.3, ponds = river ? [] : small(at).map(q => `${q[2]}:` + (all.filter(f => inPond(f, ...q)).map(f => f.typeId.slice(5, 7)).join('+') || '-'));
     const by = { warm: { lb: 0, sb: 0, rt: 0 }, cold: { lb: 0, sb: 0, rt: 0 } }; for (const f of all) by[(first.get(f.id) ?? dim.getBiome(f.location)).hasTags(['spawns_cold_variant_farm_animals']) ? 'cold' : 'warm'][{ [FISH]: 'lb', [SB]: 'sb', [RT]: 'rt' }[f.typeId]]++;
     seen[name] = { ...n, by, cold, river, ponds }; let tags = ''; try { tags = dim.getBiome({ ...at, y }).id; } catch {}
     say(name, `(${tags})`, at.x, at.z, `${most} of 49 right,`, JSON.stringify(n), river ? '' : `ponds ${ponds.join(' ')};`, all.map(f => `${f.typeId.slice(5, 7)} ${f.getProperty('bass:cm').toFixed(0)}@${(first.get(f.id) ?? dim.getBiome(f.location)).id.slice(10)}${f.isInWater ? '' : ` (dry at ${(f.location.x - at.x).toFixed(1)} ${(f.location.y - y).toFixed(1)} ${(f.location.z - at.z).toFixed(1)} in ${dim.getBlock(f.location).typeId}, below ${dim.getBlock(f.location).below().typeId}, state ${f.getProperty('bass:state')})`}`).join(', '));
   }));
   const v = Object.values(seen), sum = (where, k) => v.reduce((n, o) => n + o.by[where][k], 0), row = w => `largemouth ${sum(w, 'lb')}, smallmouth ${sum(w, 'sb')}, trout ${sum(w, 'rt')}`;
   pass('fish spawn by themselves everywhere', v.every(o => o.lb + o.sb + o.rt > 0)); pass('ordinary biomes: mostly largemouth', sum('warm', 'lb') > sum('warm', 'sb') && sum('warm', 'rt') < sum('cold', 'rt') / 3, row('warm') );
-  pass('cold biomes: mostly smallmouth and trout', sum('cold', 'sb') > sum('cold', 'lb') && sum('cold', 'rt') > sum('cold', 'lb'), row('cold')); const p = v.filter(o => !o.river && o.by.cold.rt).flatMap(o => o.ponds); pass('trout turn up in cold ponds one deep, larger than 3 by 3', p.some(q => /^[45].*tr/.test(q)), p.join(' ')); say('DONE');
+  pass('cold biomes: mostly smallmouth and trout', sum('cold', 'sb') > sum('cold', 'lb') && sum('cold', 'rt') > sum('cold', 'lb'), row('cold')); const p = v.filter(o => !o.river && o.by.cold.rt).flatMap(o => o.ponds); pass('no trout in cold ponds', p.length > 0 && !p.some(q => /tr|br/.test(q)), p.join(' ')); say('DONE');
 }
 world.afterEvents.worldLoad.subscribe(() => system.runTimeout(() => run().catch(e => say('CRASH', e, e.stack)), 20));

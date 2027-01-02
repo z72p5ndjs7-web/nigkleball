@@ -3,17 +3,17 @@
 import json, os, subprocess, uuid
 from plates import ROOT, RP, write_json
 BP = os.path.join(ROOT, 'behavior_pack')
-VERSION, ENGINE = [1, 8, 0], [1, 26, 70]
+VERSION, ENGINE = [2, 0, 0], [1, 26, 70]
 uid = lambda k: str(uuid.uuid5(uuid.NAMESPACE_URL, 'bass-fishing-addon/' + k))
 bp = lambda path, data: write_json(path, data, BP)
 
 # ---------------------------------------------------------------- manifests
 head = lambda k, name, text: {'name': name, 'description': text, 'uuid': uid(k), 'version': VERSION, 'min_engine_version': ENGINE}
-bp('manifest.json', {'format_version': 2, 'header': head('bp', 'Bass Fishing (Behavior)', 'ตกปลาแบส เทราต์ peacock bass dorado mahseer arowana barramundi carp และ bluegill ด้วยเหยื่อปลอมและเหยื่อสด'),
+bp('manifest.json', {'format_version': 2, 'header': head('bp', 'Bass Fishing 2.0 (Behavior)', 'ตกปลาแบส เทราต์ peacock bass dorado mahseer arowana barramundi carp และ bluegill ด้วยเหยื่อปลอมและเหยื่อสด'),
     'modules': [{'type': 'data', 'uuid': uid('bp-data'), 'version': VERSION}, {'type': 'script', 'language': 'javascript', 'entry': 'scripts/main.js', 'uuid': uid('bp-script'), 'version': VERSION}],
     'dependencies': [{'uuid': uid('rp'), 'version': VERSION}, {'module_name': '@minecraft/server', 'version': '2.12.0'}, {'module_name': '@minecraft/server-ui', 'version': '2.4.0'}],
     'metadata': {'product_type': 'addon'}})
-write_json('manifest.json', {'format_version': 2, 'header': head('rp', 'Bass Fishing (Resources)', 'โมเดลและท่าทางของปลาทุกชนิด'),
+write_json('manifest.json', {'format_version': 2, 'header': head('rp', 'Bass Fishing 2.0 (Resources)', 'โมเดลและท่าทางของปลาทุกชนิด'),
     'modules': [{'type': 'resources', 'uuid': uid('rp-data'), 'version': VERSION}], 'dependencies': [{'uuid': uid('bp'), 'version': VERSION}], 'capabilities': ['pbr'], 'metadata': {'product_type': 'addon'}})
 
 # ---------------------------------------------------------------- the fish
@@ -34,7 +34,7 @@ RIVERS = {'any_of': [tag('river'), tag('swamp'), tag('mangrove_swamp')]}
 LAND = [{'any_of': [tag('overworld'), tag('overworld_generation')]}, *not_any('ocean', 'river', 'swamp', 'mangrove_swamp', 'caves')]
 # (weight, most in one area, herd) in ordinary country and in the cold; None: not there at all
 # Bluegill come in groups, which scripts/bait.js puts out itself; peacock bass, dorado and mahseer likewise, by scripts/stock.js.
-WHERE = {'lb': ((80, 9, 3), (8, 2, 1)), 'sb': ((12, 2, 1), (80, 7, 2)), 'rt': (None, (80, 7, 3)), 'bt': (None, (40, 3, 2)), 'pb': (None, None), 'gd': (None, None), 'gm': (None, None), 'ar': (None, None), 'bm': (None, None), 'cp': (None, None), 'bg': (None, None)}
+WHERE = {'lb': ((80, 9, 3), (8, 2, 1)), 'sb': ((12, 2, 1), (80, 7, 2)), 'rt': (None, (60, 8, 5)), 'bt': (None, (30, 6, 4)), 'pb': (None, None), 'gd': (None, None), 'gm': (None, None), 'ar': (None, None), 'bm': (None, None), 'cp': (None, None), 'bg': (None, None)}
 EGG = {'lb': ('#4B5A3C', '#DDDCC4'), 'sb': ('#6B4E2C', '#D9C08C'), 'rt': ('#A79A62', '#D58F86'), 'bt': ('#8A6A34', '#E8C66A'), 'pb': ('#7E8A34', '#D8421E'), 'gd': ('#D9A21C', '#C24A12'), 'gm': ('#A8A294', '#F0B83C'), 'ar': ('#3A1E1A', '#D8A63A'), 'bm': ('#7C868A', '#E8ECEC'), 'cp': ('#6E4A1C', '#C98A34'), 'bg': ('#35504A', '#E39A3C')}
 P = "query.property('bass:%s')"
 CM, ST = P % 'cm', P % 'state'

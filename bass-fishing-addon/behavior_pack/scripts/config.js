@@ -132,13 +132,13 @@ export const CHASE = { notice: 7, odds: .05, bigger: 2.2, success: .35, eaters: 
 // bottom, in the top `reach` blocks of the water; `hugs` instead keeps it within that many blocks of the bottom. `depth` is the water it looks for: [at least, at most] blocks. `rock` and `wood` are how much it is drawn to stones and
 // to timber (`roots` times that for mangrove roots, and with `high` only to wood that comes up to the surface), `weeds` to plants, `pads` to lily pads where that differs
 // (0: not at all). `open`: tours the open water and only now and then calls at rocks or timber. `ease`: its everyday pace by size, as a share of `pace` (others: the bigger the quicker).
-// `leaps` may be a number: that many times as long between leaps. `alone`: keeps that many blocks between its place and that of the next of its kind. `pack` is how many keep together at most, by size; `spread` how loosely, in blocks. `leaps`: jumps for the fun of it.
+// `leaps` may be a number: that many times as long between leaps. `alone`: keeps that many blocks between its place and that of the next of its kind. `pack` is how many keep together at most, by size; `spread` how loosely, in blocks; `loose`: now and then one leaves its place and swims on by itself the same way as the rest. `bare`: what is left of its liking for timber where plants grow about it. `leaps`: jumps for the fun of it.
 export const HABIT = {
-  rt: { roams: true, level: [0, 1], reach: 2.8, depth: [0, 4], rock: .8, wood: 0, weeds: 0, leaps: true },
-  bt: { roams: true, level: [.45, 1], reach: 9, depth: [2, 9], rock: 1, wood: .8, weeds: 0, leaps: true },
+  rt: { roams: true, level: [0, 1], reach: 2.8, depth: [0, 4], rock: .8, wood: 0, weeds: 0, leaps: true, pack: [8, 8, 8], spread: 2.1, loose: true },
+  bt: { roams: true, level: [.55, 1], reach: 16, depth: [4, 16], rock: .95, wood: 1.1, bare: .25, weeds: 0, leaps: true, pack: [6, 6, 6], spread: 2.1, loose: true },
   gd: { roams: true, open: true, level: [.4, .65], reach: 12, depth: [3, 12], rock: 1.2, wood: .55, weeds: 0, pack: [10, 10, 10], spread: 1.9, leaps: 2, ease: [1.15, .95, .75] },
   gm: { roams: true, level: [.82, 1], reach: 40, depth: [2.4, 3.6], rock: 1.2, wood: .4, weeds: 0, pack: [20, 20, 20, 20], spread: 1.4 },
-  ar: { roams: true, level: [0, .45], reach: 1.6, depth: [1.2, 5], rock: 0, wood: 1, high: true, weeds: .15, pads: 1.8, roots: 1.4, alone: 14, leaps: true },
+  ar: { roams: true, level: [0, .45], reach: 1.6, depth: [1.2, 5], rock: 0, wood: 1, high: true, weeds: .15, pads: 1.8, roots: 1.4, alone: 14, leaps: true, ease: [1.1, .85, .65] },
   bm: { level: [.25, 1], reach: 5, depth: [1.5, 7], rock: .95, wood: .7, weeds: 1.2, roots: 1.9, pack: [8, 8, 4], spread: 1.5 },
   cp: { roams: true, grazes: true, hugs: 1, depth: [1.6, 40], rock: 0, wood: 0, weeds: 0, pack: [5, 5, 5], spread: 1.7 },
   pb: { level: [.1, 1], reach: 3.4, depth: [1.5, 5], rock: 0, wood: 1, weeds: .45, roots: 1.35, pack: [5, 5, 5], spread: 1.2 },
@@ -157,11 +157,11 @@ export const STOCK = { every: 220, tries: 20, from: 14, to: 38, kinds: [
   { kind: 'cp', mild: true, wide: 13, group: [5, 5], most: 2, deep: 1.8 },
   { kind: 'gd', near: ['jungle', 'savanna', 'mangrove_swamp'], river: true, group: [4, 10], most: 1, deep: 1.4 },
   { kind: 'gm', near: ['extreme_hills', 'mountain', 'mountains', 'jungle'], river: true, group: [8, 20], most: 1, deep: 1.4 },
-  { kind: 'bt', cliff: true, group: [1, 2], most: 3, deep: 5 },
-  { kind: 'rt', cliff: true, group: [1, 3], most: 3, deep: 3 },
+  { kind: 'bt', cliff: true, group: [3, 6], most: 1, deep: 5 },
+  { kind: 'rt', cliff: true, group: [4, 8], most: 1, deep: 3 },
 ] };
-// Trout: water they like, in blocks deep; ticks between leaps; how high a leap goes; and how the small cold ponds are stocked.
-export const TROUT = { deep: 4, leap: [300, 1100], rise: .37, pond: { every: 300, tries: 90, from: 12, to: 42 } };
+// Trout: water they like, in blocks deep; ticks between leaps; how high a leap goes; and how cold lakes and streams are stocked: `least` is how many blocks of water, side by side, make one.
+export const TROUT = { deep: 4, leap: [300, 1100], rise: .37, cold: { every: 300, tries: 90, from: 12, to: 42, least: 60, kinds: { rt: { group: [2, 4], most: 8 }, bt: { group: [2, 3], most: 6, deep: 3.6 }, sb: { group: [1, 1], most: 4, deep: 2.5 } } } };
 // How close a person can come before fish bolt, in blocks. Fish after a lure or being fed do not mind.
 // `ashore` holds for anyone out of the water: on the bank, a pier or a boat. The rest are for people in the water.
 export const FEAR = { ashore: 1, moving: 5, still: 2.5, sneaking: 1.5 };
