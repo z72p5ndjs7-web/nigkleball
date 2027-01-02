@@ -21,6 +21,19 @@ def walk(o, f):
     if isinstance(o, dict): [walk(v, f) for v in o.values()]
     elif isinstance(o, list): [walk(v, f) for v in o]
     else: f(o)
+import numpy as np
+solid = {}
+def drawn(tex, geo, who):
+    """Every piece of the model must find something to show in the picture: a picture without the bag in it once made the bag invisible."""
+    if (tex, geo) in solid: return
+    if tex not in solid: a = np.array(Image.open(f'{RP}/{tex}.png').convert('RGBA'))[..., 3] > 127; solid[tex] = np.pad(a, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    S = solid[tex]; solid[tex, geo] = True; empty = total = 0
+    for c in (c for b in geos[geo]['bones'] for c in b.get('cubes', ())):
+        n = 0
+        for f in c['uv'].values():
+            (u, v), (w, h) = f['uv'], f['uv_size']; x0, x1, y0, y1 = (int(round(k)) for k in (min(u, u + w), max(u, u + w), min(v, v + h), max(v, v + h))); n += S[y1, x1] - S[y0, x1] - S[y1, x0] + S[y0, x0]
+        total += 1; empty += n == 0
+    need(not empty, who, f'{empty} of {total} pieces of {geo} are blank in {tex}')
 name = lambda k: k if isinstance(k, str) else next(iter(k)); used = set()
 for p in every(RP, 'entity/*.json'):
     D = J(p)['minecraft:client_entity']['description']; who = os.path.basename(p); S = D['scripts']; known = set(re.findall(r'variable\.(\w+) *=[^=]', json.dumps(S))); short = D['animations']; play = set()
@@ -33,6 +46,7 @@ for p in every(RP, 'entity/*.json'):
             n = len(next(v for kind in R['arrays'].values() for a, v in kind.items() if a == arr)); v = props[prop]; need(n == (2 if v['type'] == 'bool' else v['range'][1] + 1), name(k), arr, 'holds', n, 'but', prop, 'goes to', v.get('range'))
     for t in D['textures'].values():
         need(os.path.exists(f'{RP}/{t}.png'), who, t); img = Image.open(f'{RP}/{t}.png')
+        for k in D['geometry'].values(): drawn(t, k, who)
         for k in D['geometry'].values(): d = geos[k]['description']; need(img.size == (d['texture_width'], d['texture_height']), t, img.size, 'is not the size', k, 'expects')
     for n in S['animate']:
         full = short[name(n)]
@@ -51,6 +65,7 @@ for p in every(RP, 'attachables/*.json'):
     D = J(p)['minecraft:attachable']['description']; who = os.path.basename(p); S = D['scripts']; known = set(re.findall(r'variable\.(\w+) *=[^=]', json.dumps(S))); held.add(D['identifier']); walk(S, lambda s: molang(s, who, known))
     for k in D['render_controllers']: need(k in rend, who, k)
     for k, t in D['textures'].items(): need(k == 'enchanted' or os.path.exists(f'{RP}/{t}.png'), who, t)
+    for k in D['geometry'].values(): drawn(D['textures']['default'], k, who)
     for n in S['animate']: need(name(n) in D['animations'], who, name(n))
     for a in D['animations'].values():
         need(a in anims, who, a); fresh = a not in used; used.add(a)

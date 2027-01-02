@@ -96,7 +96,8 @@ for b, k in zip(['head'] + K.SPINE, [-3, 2, 3, 4, 4, 4, 5, 4]): a[b]['rotation']
 K.scull(a, .7, 9, 9, 7, -26, 4); K.pair(a, 'pelvic', y=-8, z=K.S(5, .5, 40)); K.fins(a, .62, .9, 2, .5)
 a['root'] = {'rotation': [K.S(1.2, .23), 0, K.S(1.6, .31, 40)], 'position': [0, K.S(.35, .27, 60), 0]}
 PRE = 'koi_'; named = lambda bones: {PRE + b: v for b, v in bones.items()}           # a bone called like one of the player's (body, head, root) would be pinned to the player
-HELD = {**named(a), 'fish': {'rotation': [0, 0, 26], 'scale': ['variable.fit'] * 3}, 'bag': {'rotation': [K.S(.8, .31), 0, K.S(1.1, .23, 30)]}}
+HELD = {**named(a), 'fish': {'rotation': [0, 0, 26], 'scale': ['variable.fit'] * 3}}
+SWAY = {'rotation': [K.S(.8, .31), 0, K.S(1.1, .23, 30)]}                            # a bag in the hand is never quite still
 # The three sizes: which bag, how large it is drawn, and how much of it the koi fills. The long one comes out at two blocks in the hand of a player, who is drawn at 15/16
 SIZES = [('', .185, .62), ('', .235, .85), ('_long', round(32 / .9375 / LONG, 4), 1.0)]
 def line(pose):
@@ -111,10 +112,11 @@ still = lambda p: {'rotation': p[0], 'position': p[1], 'scale': ['variable.bag']
 FP2, TP2 = still(hold(*FIRST_PERSON, VIEW2, WHERE2)), still(hold(ARMS, [0, 0, 0], np.eye(3), ACROSS, LAP))
 CARRY = {b: K.rot(*[f'variable.is_first_person ? 0 : {v} - this' for v in (ARMS[0], ARMS[1]*k, 0)]) for b, k in (('rightarm', 1), ('leftarm', -1))}      # whatever the walk would do with them
 
-def bagged(koi, m, ident):
-    """Bag and koi as one held model. What the bag is held by (its bone) is brought to the hand, which meets held models at y 24."""
-    grip = m.bones['bag']['pivot']; shift = (0, 24 - grip[1], -grip[2]); s = lambda p: [round(float(a) + b, 3) + 0. for a, b in zip(p, shift)]
+def bagged(koi, m, ident, bottom=None):
+    """Bag and koi as one held model. What the bag is held by (its bone) is brought to the hand, which meets held models at y 24. With `bottom`, the height of its underside, the model of one that stands on the ground."""
+    grip = m.bones['bag']['pivot']; shift = (0, 24 - grip[1] if bottom is None else -bottom, -grip[2]); s = lambda p: [round(float(a) + b, 3) + 0. for a, b in zip(p, shift)]
     wrap = [{'name': 'hand', 'pivot': [0, 24, 0], 'binding': 'query.item_slot_to_bone_name(context.item_slot)'}, {'name': 'grip', 'parent': 'hand', 'pivot': [0, 24, 0]}]
+    if bottom is not None: wrap = [{'name': 'ground', 'pivot': [0, 0, 0]}]
     out = m.geometry(ident, shift, wrap, (5, 5, [0, 1, 0])); out['description'] |= {'texture_width': 256, 'texture_height': 512}
     out['bones'].append({'name': 'fish', 'parent': 'bag', 'pivot': s([0, K.Y0, MID])})
     for b in koi['bones']: out['bones'].append({**b, 'name': PRE + b['name'], 'parent': PRE + b['parent'] if 'parent' in b else 'fish', 'pivot': s(b['pivot']), **({'cubes': [{**c, 'origin': s(c['origin']), 'pivot': s(c['pivot'])} for c in b['cubes']]} if 'cubes' in b else {})})
@@ -128,8 +130,9 @@ if __name__ == '__main__':
     plain, turned = json.load(open(f'{RP}/models/entity/koi.geo.json'))['minecraft:geometry']
     need = max(f['uv'][1] + max(f['uv_size'][1], 0) for b in plain['bones'] for c in b.get('cubes', ()) for f in c['uv'].values()); assert need < ROW - 1, need
     write_geo('models/entity/koi_bagged.geo.json', *(bagged(koi, m, f'geometry.koi_bagged{long}{way}') for long, m in (('', B), ('_long', L)) for koi, way in ((plain, ''), (turned, '_turned'))))
+    write_geo('models/entity/koi_bag_standing.geo.json', *(bagged(koi, m, f'geometry.koi_bag_standing{long}{way}', low) for long, m, low in (('', B, FLOOR), ('_long', L, HIGH - 12.8)) for koi, way in ((plain, ''), (turned, '_turned'))))
     write_json('animations/koi_bagged.animation.json', {'format_version': '1.8.0', 'animations': {'animation.koi.bagged': {'loop': True, 'bones': HELD}, 'animation.koi.bagged_young': {'loop': True, 'bones': named(K.A['young'][0])},
-        'animation.koi.bagged_first_person': {'loop': True, 'bones': {'grip': FP}}, 'animation.koi.bagged_third_person': {'loop': True, 'bones': {'grip': TP}},
-        'animation.koi.bagged_long_first_person': {'loop': True, 'bones': {'grip': FP2}}, 'animation.koi.bagged_long_third_person': {'loop': True, 'bones': {'grip': TP2}},
+        'animation.koi.bagged_first_person': {'loop': True, 'bones': {'grip': FP, 'bag': SWAY}}, 'animation.koi.bagged_third_person': {'loop': True, 'bones': {'grip': TP, 'bag': SWAY}},
+        'animation.koi.bagged_long_first_person': {'loop': True, 'bones': {'grip': FP2, 'bag': SWAY}}, 'animation.koi.bagged_long_third_person': {'loop': True, 'bones': {'grip': TP2, 'bag': SWAY}},
         'animation.koi.player_carry': {'loop': True, 'bones': CARRY}, 'animation.koi.player_rest': {'loop': True, 'bones': {'rightarm': K.rot()}}}})
     print('bag pieces', B.pieces(), L.pieces(), 'texture rows', used, '/', 512 - ROW)

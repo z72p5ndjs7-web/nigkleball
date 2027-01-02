@@ -4,7 +4,7 @@ import json, math, multiprocessing, os, uuid
 from PIL import Image, ImageDraw
 from gen_bag import SIZES
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); BP, RP = (os.path.join(ROOT, k) for k in ('behavior_pack', 'resource_pack'))
-VERSION, ENGINE = [1, 5, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 6, 0], [1, 26, 70]
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w') as f: f.write(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
@@ -24,7 +24,7 @@ HI = [f'kohaku_{i}' for i in range(12)] + [f'showa_hi_{i}' for i in range(10)] +
 SKINS = {**{k: [f'ground_{k}'] for k in GROUND[1:]}, **{k: ['ground_white', k] for k in HI[:12] + HI[22:]}, **{f'showa_{i}_{j}': ['ground_white', hi, sumi] for i, hi in enumerate(HI[12:22]) for j, sumi in enumerate(SUMI)}}
 def paint(name):
     layers = [Image.open(f'{ROOT}/art/koi/{n}.png').convert('RGBA') for n in SKINS[name]]; img = layers[0]
-    for top in layers[1:]: img.alpha_composite(top)
+    for top in layers[1:] + [Image.open(f'{ROOT}/art/koi/bag.png')]: img.alpha_composite(top)          # the clear bag is in the rows the koi leaves free
     img.save(f'{RP}/textures/entity/koi/{name}.png')
 os.makedirs(f'{RP}/textures/entity/koi', exist_ok=True)
 for f in os.listdir(f'{RP}/textures/entity/koi'):
@@ -63,11 +63,27 @@ put(f'{RP}/entity/koi.entity.json', {'format_version': '1.10.0', 'minecraft:clie
 put(f'{RP}/render_controllers/koi.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {
     'controller.render.koi': {'arrays': {'textures': {'Array.skin': [f'Texture.{k}' for k in SKINS]}, 'geometries': {'Array.shape': ['Geometry.default', 'Geometry.turned']}}, 'geometry': f"Array.shape[{P('side')}]", 'materials': [{'*': 'Material.default'}], 'textures': [f"Array.skin[{P('skin')}]"]},
     'controller.render.koi_held': {'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': ['Texture.default']},
+    'controller.render.koi_bag': {'arrays': {'textures': {'Array.skin': [f'Texture.{k}' for k in SKINS]}, 'geometries': {'Array.shape': [f'Geometry.{k}' for k in ('default', 'turned', 'long', 'long_turned')]}}, 'geometry': f"Array.shape[{P('shape')}]", 'materials': [{'*': 'Material.default'}], 'textures': [f"Array.skin[{P('skin')}]"]},
     'controller.render.koi_pellets': {'arrays': {'textures': {'Array.look': ['Texture.default', 'Texture.light']}}, 'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': [f"Array.look[{P('look')}]"], 'part_visibility': [{f'p{i}': f"math.mod(math.floor({P('left')} / {2 ** i}), 2) > 0"} for i in range(10)]}}})
 # the script says who is out of the water (3). query.is_in_water will not do: it is false for fry that feed right under the surface
 ways = [(n, f"{P('act')} == {i}") for i, n in enumerate(('roam', 'feed', 'graze', 'flop'))]
 put(f'{RP}/animation_controllers/koi.animation_controllers.json', {'format_version': '1.10.0', 'animation_controllers': {'controller.animation.koi.state': {'initial_state': 'roam', 'states': {
     n: {'animations': [{'idle': '1 - variable.move'}, {'swim': 'variable.move * (1 - variable.rush)'}, {'burst': 'variable.move * variable.rush'}] if n == 'roam' else [n], 'transitions': [{m: q} for m, q in ways if m != n], 'blend_transition': .35} for n, _ in ways}}}})
+
+# ------------------------------------------------------------------ a clear bag with its koi, set down on the ground
+# The bag is as large as in the hand, where everything is drawn at 15/16, or a little larger where the koi needs it; the koi in it has its true size
+LONG_BAG = round(SIZES[2][1] * .9375, 4); SCALE = f"({P('size')} >= 0.8 ? {LONG_BAG} : math.max({SIZES[0][1] * .9375:.4f}, {P('size')} / 2.7))"
+def reach(w, h): return {'minecraft:custom_hit_test': {'hitboxes': [{'pivot': [0, round(h / 2, 2), 0], 'width': w, 'height': h}]}}
+put(f'{BP}/entities/full_bag.json', {'format_version': '1.21.100', 'minecraft:entity': {
+    'description': {'identifier': 'koi:full_bag', 'is_spawnable': False, 'is_summonable': True, 'properties': {'koi:size': number('float', .2, 1.2, .2), 'koi:skin': number('int', 0, len(SKINS) - 1, 0), 'koi:shape': number('int', 0, 3, 0)}},
+    'component_groups': {'koi:long': reach(1.5, .6)},
+    'components': {'minecraft:type_family': {'family': ['koi_bag', 'inanimate']}, 'minecraft:collision_box': {'width': .5, 'height': .5}, **reach(.8, .8), 'minecraft:health': {'value': 1, 'max': 1}, 'minecraft:persistent': {}, 'minecraft:fire_immune': {},
+        'minecraft:damage_sensor': {'triggers': [{'cause': 'all', 'deals_damage': 'no'}]}, 'minecraft:breathable': {'breathes_water': True, 'breathes_air': True, 'breathes_lava': True, 'breathes_solids': True},
+        'minecraft:interact': {'interactions': [{'interact_text': 'action.interact.koi_lift', 'swing': True, 'cooldown': .3, 'on_interact': {'event': 'koi:handled', 'target': 'self', 'filters': {'test': 'is_family', 'subject': 'other', 'operator': '==', 'value': 'player'}}}]},
+        'minecraft:physics': {}, 'minecraft:conditional_bandwidth_optimization': {}, **still}, 'events': {'koi:handled': {}, 'koi:is_long': {'add': {'component_groups': ['koi:long']}}}}})
+put(f'{RP}/entity/koi_full_bag.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'koi:full_bag', 'materials': {'default': 'entity_alphatest'}, 'textures': {k: f'textures/entity/koi/{k}' for k in SKINS},
+    'geometry': {k or 'default': 'geometry.koi_bag_standing' + ('_' + k if k else '') for k in ('', 'turned', 'long', 'long_turned')}, 'animations': {'swim': A('bagged'), 'young': A('bagged_young')},
+    'scripts': {'scale': SCALE, 'initialize': ['variable.fit = 1;', 'variable.young = 0;'], 'pre_animation': [f"variable.fit = {P('size')} / 3.0 / {SCALE};", f"variable.young = math.clamp(1 - ({P('size')} - 0.2) / 0.7, 0, 1);"], 'animate': ['swim', 'young']}, 'render_controllers': ['controller.render.koi_bag']}}})
 
 # ------------------------------------------------------------------ a handful of pellets on the water. SPREAD in scripts/main.js places the same ten
 at = [(math.cos(i * 2.4) * .32 * math.sqrt(i) * 16, math.sin(i * 2.4) * .32 * math.sqrt(i) * -16) for i in range(10)]
@@ -113,11 +129,11 @@ sheet = Image.open(f'{ROOT}/art/bags.png'); os.makedirs(f'{RP}/textures/items/ba
 for n, (i, side) in enumerate(SIDES):
     sheet.crop((n % 16 * 32, n // 16 * 32, n % 16 * 32 + 32, n // 16 * 32 + 32)).save(f'{RP}/textures/items/bagged/{i}{side}.png')
     for size, (long, bag, fit) in enumerate(SIZES, 1):
-        name = f'bagged_{i}{side}{size}'; item(name, 'ปล่อยปลา', 1, 'none', f'{KIND(i)}_catch', f'bagged_{i}{side}'); young = {1: 1, 2: .4, 3: 0}[size]
+        name = f'bagged_{i}{side}{size}'; item(name, 'วาง/ปล่อย', 1, 'none', f'{KIND(i)}_catch', f'bagged_{i}{side}'); young = {1: 1, 2: .4, 3: 0}[size]
         put(f'{RP}/attachables/{name}.json', {'format_version': '1.20.30', 'minecraft:attachable': {'description': {'identifier': f'koi:{name}', 'materials': {'default': 'entity_alphatest', 'enchanted': 'entity_alphatest_glint'}, 'textures': {'default': f'textures/entity/koi/{NAMES[i]}', 'enchanted': 'textures/misc/enchanted_item_glint'},
             'geometry': {'default': f'geometry.koi_bagged{long}' + ('_turned' if side == 'b' else '')}, 'animations': {k: A(f'bagged{v}') for k, v in (('swim', ''), ('young', '_young'), ('first', f'{long}_first_person'), ('third', f'{long}_third_person'))},
             'scripts': {'pre_animation': [f'variable.bag = {bag};', f'variable.fit = {fit};', f'variable.young = {young};'], 'animate': ['swim', 'young', {'first': 'context.is_first_person == 1.0'}, {'third': 'context.is_first_person == 0.0'}]}, 'render_controllers': ['controller.render.koi_held']}}})
 put(f'{RP}/textures/item_texture.json', {'resource_pack_name': 'koi', 'texture_name': 'atlas.items', 'texture_data': {f'koi_{k}': {'textures': f'textures/items/koi_{k}'} for k in ['food', 'light_food', 'clear_bag'] + [f'{b}_{form}' for form in ('bag', 'catch') for b in BAGS]} | {f'koi_bagged_{i}{s}': {'textures': f'textures/items/bagged/{i}{s}'} for i, s in SIDES}})
-words = {'pack.name': 'Koi Pond', 'entity.koi:koi.name': 'ปลาคราฟ', 'entity.koi:pellets.name': 'อาหารปลาคราฟ', 'item.spawn_egg.entity.koi:koi.name': 'ไข่เกิดปลาคราฟ (สุ่มสายพันธุ์)', 'item.koi:food': 'อาหารปลาคราฟ สูตรเร่งโต', 'item.koi:light_food': 'อาหารปลาคราฟ สูตรไม่โต', 'item.koi:clear_bag': 'ถุงใสใส่ปลา', 'action.interact.koi_pickup': 'จับปลาใส่ถุง', **{f'item.koi:{k}_bag': f'ลูกปลาคราฟ {k.capitalize()} (สุ่มลาย)' for k in BAGS}, **{f'item.koi:{k}_catch': f'ปลาคราฟ {k.capitalize()} (ในถุงใส)' for k in BAGS}}
+words = {'pack.name': 'Koi Pond', 'entity.koi:koi.name': 'ปลาคราฟ', 'entity.koi:pellets.name': 'อาหารปลาคราฟ', 'item.spawn_egg.entity.koi:koi.name': 'ไข่เกิดปลาคราฟ (สุ่มสายพันธุ์)', 'item.koi:food': 'อาหารปลาคราฟ สูตรเร่งโต', 'item.koi:light_food': 'อาหารปลาคราฟ สูตรไม่โต', 'item.koi:clear_bag': 'ถุงใสใส่ปลา', 'action.interact.koi_pickup': 'จับปลาใส่ถุง', 'action.interact.koi_lift': 'ยกถุงปลา', 'entity.koi:full_bag.name': 'ปลาคราฟในถุงใส', **{f'item.koi:{k}_bag': f'ลูกปลาคราฟ {k.capitalize()} (สุ่มลาย)' for k in BAGS}, **{f'item.koi:{k}_catch': f'ปลาคราฟ {k.capitalize()} (ในถุงใส)' for k in BAGS}}
 for d in (BP, RP): put(f'{d}/texts/en_US.lang', ''.join(f'{k}={v}\n' for k, v in words.items())); put(f'{d}/texts/languages.json', ['en_US'])
 print('packs written')

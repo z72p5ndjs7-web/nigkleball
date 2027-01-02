@@ -3,7 +3,7 @@ import { world, system, GameMode, ItemStack, MolangVariableMap } from '@minecraf
 import { KINDS, NAMES, bagId, deal, skinOf } from './looks.js';
 import { columnOf, School, RULES, SWIM, SMALL, GROWN, grown } from './school.js';
 
-const KOI = 'koi:koi', PELLETS = 'koi:pellets', LAND = 3;      // LAND: the koi:act of one that lies out of the water
+const KOI = 'koi:koi', BAG = 'koi:full_bag', PELLETS = 'koi:pellets', LAND = 3;      // LAND: the koi:act of one that lies out of the water
 // The two kinds of food: one makes them grow and fills them, of the other they never have enough. `look` is which picture the pellets wear, in the order of the texture list in tools/gen_pack.py.
 const FOODS = { 'koi:food': { grows: true, look: 0 }, 'koi:light_food': { grows: false, look: 1 } };
 
@@ -103,10 +103,10 @@ const FULL = /^koi:(bagged_\w+|(\w+)_catch)$/;                                  
 function inBag(item) { const [, , old] = FULL.exec(item?.typeId ?? '') ?? [], was = item?.getDynamicProperty('koi:fish'); return was ? { kind: old, ...JSON.parse(String(was)) } : old ? { kind: old, size: SMALL } : undefined; }
 function bagged(fish) {
   const item = new ItemStack(bagId(fish.look, fish.size), 1); item.setDynamicProperty('koi:fish', JSON.stringify(fish));
-  item.nameTag = `§r§f${fish.name || CALLED[fish.kind]} §7${fish.size.toFixed(2)} บล็อก`; item.setLore(['§r§7ใช้กับน้ำเพื่อปล่อย หรือกับพื้นเพื่อวาง']); return item;
+  item.nameTag = `§r§f${fish.name || CALLED[fish.kind]} §7${fish.size.toFixed(2)} บล็อก`; item.setLore(['§r§7ใช้กับน้ำ: ปล่อยปลา', '§r§7ใช้กับพื้น: วางทั้งถุง', '§r§7ย่อแล้วใช้กับพื้น: วางตัวปลา']); return item;
 }
 const FACES = { Up: [0, 1, 0], Down: [0, -1, 0], North: [0, 0, -1], South: [0, 0, 1], West: [-1, 0, 0], East: [1, 0, 0] };
-/** Where a koi out of its bag goes: the water or the ground the player looks at, else the nearest water in front of them, else the ground before their feet. */
+/** Where a bag, or the koi out of it, goes: the water or the ground the player looks at, else the nearest water in front of them, else the ground before their feet. */
 function setDown(player) {
   const water = placeOf(player.dimension).water, hit = quietly(() => player.getBlockFromViewDirection({ includeLiquidBlocks: true, maxDistance: 6 })), b = hit?.block.location;
   if (hit && b) {
@@ -118,8 +118,22 @@ function setDown(player) {
 }
 function release(player, id) {
   const bag = bagOf(player), i = player.selectedSlotIndex, item = bag?.getItem(i), fish = item?.typeId === id && inBag(item); if (!bag || !fish) return;
-  const { p, wet } = setDown(player); if (!letGo(player.dimension, p, wet, fish)) return;
-  bag.setItem(i); if (fish.own) bag.addItem(new ItemStack(EMPTY, 1)); scooped.set(player.id, now() + 4); player.onScreenDisplay.setActionBar(`§a${wet ? 'ปล่อย' : 'วาง'} ${fish.name || CALLED[fish.kind]} ${wet ? 'ลงน้ำ' : 'บนพื้น'}แล้ว`);
+  const { p, wet } = setDown(player), whole = !wet && !player.isSneaking, name = fish.name || CALLED[fish.kind]; if (!(whole ? stand(player, p, fish) : letGo(player.dimension, p, wet, fish))) return;
+  bag.setItem(i); if (fish.own && !whole) bag.addItem(new ItemStack(EMPTY, 1)); scooped.set(player.id, now() + 4); player.onScreenDisplay.setActionBar(wet ? `§aปล่อย ${name} ลงน้ำแล้ว` : whole ? `§aวางถุง ${name} แล้ว §7แตะที่ถุงเพื่อยก` : `§aวาง ${name} บนพื้นแล้ว`);
+}
+/** Sets the whole bag down on the ground, its side to the player. A long one turns to fit where there are walls. */
+function stand(player, p, fish) {
+  const dim = player.dimension, long = fish.size >= .8, room = yaw => [-.85, .85].every(k => { const a = yaw * Math.PI / 180, b = quietly(() => dim.getBlock({ x: p.x - Math.sin(a) * k, y: p.y + .2, z: p.z + Math.cos(a) * k })); return !b || b.isAir || b.isLiquid; });
+  let yaw = player.getRotation().y - 90; if (long && !room(yaw) && room(yaw + 90)) yaw += 90; if (yaw < -180) yaw += 360;
+  const e = quietly(() => dim.spawnEntity(BAG, p, { initialRotation: yaw })); if (!e) return undefined; fish.look ??= deal(fish.kind);
+  e.setRotation({ x: 0, y: yaw }); e.setProperty('koi:size', fish.size); e.setProperty('koi:skin', skinOf(fish.look)); e.setProperty('koi:shape', (long ? 2 : 0) + (fish.look[3] ? 1 : 0)); if (long) e.triggerEvent('koi:is_long'); if (fish.name) e.nameTag = fish.name;
+  e.setDynamicProperty('koi:fish', JSON.stringify(fish)); quietly(() => dim.playSound('random.splash', p, { volume: .25, pitch: 1.7 })); return e;
+}
+/** Takes a bag off the ground again, into the hand if it is free. */
+function lift(player, e) {
+  const fish = quietly(() => JSON.parse(String(e.getDynamicProperty('koi:fish')))), bag = bagOf(player), i = player.selectedSlotIndex; if (!fish || !bag) return;
+  const slot = !bag.getItem(i) ? i : [...Array(bag.size).keys()].find(k => !bag.getItem(k)); if (slot === undefined) return void player.onScreenDisplay.setActionBar('§eช่องเก็บของเต็ม');
+  bag.setItem(slot, bagged(fish)); const at = e.location; e.remove(); used.set(player.id, now() + 5); if (slot < 9) player.selectedSlotIndex = slot; quietly(() => player.dimension.playSound('random.splash', at, { volume: .25, pitch: 1.4 })); player.onScreenDisplay.setActionBar(`§aยกถุง ${fish.name || CALLED[fish.kind]} แล้ว`);
 }
 const scooped = new Map();    // when they last caught or let go of one
 /** Moves a koi into a bag in the player's inventory. `tool` is what they caught it with, nothing for the bare hand. */
@@ -138,22 +152,23 @@ function scoop(player, tool, struck) {
   if (justDone(player)) return; scooped.set(player.id, now());
   const eye = player.getHeadLocation(), v = player.getViewDirection();
   const aimed = f => { const p = f.location, d = { x: p.x - eye.x, y: p.y + .15 - eye.y, z: p.z - eye.z }, along = d.x * v.x + d.y * v.y + d.z * v.z; return { f, along, side: Math.sqrt(Math.max(0, d.x ** 2 + d.y ** 2 + d.z ** 2 - along ** 2)) }; };
-  const f = struck ?? player.dimension.getEntities({ type: KOI, location: eye, maxDistance: SCOOP.reach + 1 }).map(aimed).filter(o => o.along > 0 && o.along < SCOOP.reach && o.side < SCOOP.width).sort((a, b) => a.side - b.side)[0]?.f;
-  if (f) take(player, f, tool); else if (tool === EMPTY) player.onScreenDisplay.setActionBar('§7ไม่มีปลาใกล้พอ เล็งให้ตรงตัวปลาแล้วใช้อีกครั้ง');
+  const f = struck ?? [KOI, BAG].flatMap(type => player.dimension.getEntities({ type, location: eye, maxDistance: SCOOP.reach + 1 })).map(aimed).filter(o => o.along > 0 && o.along < SCOOP.reach && o.side < SCOOP.width).sort((a, b) => a.side - b.side)[0]?.f;
+  if (f?.typeId === BAG) lift(player, f); else if (f) take(player, f, tool); else if (tool === EMPTY) player.onScreenDisplay.setActionBar('§7ไม่มีปลาใกล้พอ เล็งให้ตรงตัวปลาแล้วใช้อีกครั้ง');
 }
 const inHand = player => bagOf(player)?.getItem(player.selectedSlotIndex)?.typeId, catches = id => id === NET || id === EMPTY;
-/** A player reached out for this koi: into the bag with it if it lies on the ground, or if they hold something to catch it with. */
+/** A player reached out for this bag, or this koi: into a bag with it if it lies on the ground, or if they hold something to catch it with. */
 function pickUp(player, f) {
-  if (!alive(f) || f.typeId !== KOI || justDone(player)) return; const tool = inHand(player); if (catches(tool)) return void scoop(player, tool, f);
+  if (!alive(f) || f.typeId !== KOI && f.typeId !== BAG || justDone(player)) return; const tool = inHand(player); if (catches(tool)) return void scoop(player, tool, f);
+  if (f.typeId === BAG) { scooped.set(player.id, now()); return lift(player, f); }
   if (f.getProperty('koi:act') !== LAND || tool === 'minecraft:name_tag') return; scooped.set(player.id, now()); take(player, f);
 }
 for (const event of [world.afterEvents.itemStartUse, world.afterEvents.itemUse]) event.subscribe(({ source, itemStack }) => { if (catches(itemStack?.typeId)) scoop(source, itemStack.typeId); });
 world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => pickUp(player, target));
-// the koi itself also reports being reached for, without saying by whom: take whoever looks at it
+// what is reached for also reports being reached for, without saying by whom: take whoever looks at it
 world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity: f, eventId }) => {
   if (eventId !== 'koi:handled') return;
   system.run(() => { if (!alive(f)) return; const off = p => { const e = p.getHeadLocation(), v = p.getViewDirection(), d = far(e, f.location) || 1, q = f.location; return -((q.x - e.x) * v.x + (q.y - e.y) * v.y + (q.z - e.z) * v.z) / d; }, who = f.dimension.getPlayers({ location: f.location, maxDistance: 8 }).sort((a, b) => off(a) - off(b))[0]; if (who) pickUp(who, f); });
-}, { entityTypes: [KOI] });
+}, { entityTypes: [KOI, BAG] });
 /** Who holds out both arms, with the long bag of a large koi on them. */
 const carrying = new Map();
 system.runInterval(() => {
@@ -166,7 +181,7 @@ system.runInterval(() => {
 }, 4);
 world.afterEvents.playerLeave.subscribe(({ playerId }) => { used.delete(playerId); scooped.delete(playerId); carrying.delete(playerId); });
 // on a touch screen a tap on a fish counts as a hit: with food in the hand, feed it there, and otherwise reach for it
-world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId !== 'minecraft:player' || !alive(f) || f.typeId !== KOI) return; const player = /** @type {import('@minecraft/server').Player} */ (who), id = inHand(player); if (FOODS[id]) use(player, id, { ...f.location, y: f.location.y + .2 }); else if (!player.isSneaking) pickUp(player, f); });
+world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: who, hitEntity: f }) => { if (who.typeId !== 'minecraft:player' || !alive(f) || f.typeId !== KOI && f.typeId !== BAG) return; const player = /** @type {import('@minecraft/server').Player} */ (who), id = inHand(player); if (f.typeId === BAG) pickUp(player, f); else if (FOODS[id]) use(player, id, { ...f.location, y: f.location.y + .2 }); else if (!player.isSneaking) pickUp(player, f); });
 
 // ------------------------------------------------------------------ every tick
 const minds = new Map();      // entity id -> the fish as school.js knows it
