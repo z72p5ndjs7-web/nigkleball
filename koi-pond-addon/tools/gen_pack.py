@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Writes everything of the two packs that is not the koi model itself: entities, items, recipes, particles, names and manifests."""
-import json, math, os, uuid
+import json, math, multiprocessing, os, uuid
 from PIL import Image, ImageDraw
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); BP, RP = (os.path.join(ROOT, k) for k in ('behavior_pack', 'resource_pack'))
-VERSION, ENGINE = [1, 2, 0], [1, 26, 70]
+VERSION, ENGINE = [1, 3, 0], [1, 26, 70]
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w') as f: f.write(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n')
@@ -16,17 +16,29 @@ put(f'{RP}/manifest.json', {'format_version': 2, 'header': head('rp', 'Koi Pond 
     'modules': [{'type': 'resources', 'uuid': uid('rp-data'), 'version': VERSION}], 'dependencies': [{'uuid': uid('bp'), 'version': VERSION}],
     'capabilities': ['pbr'], 'metadata': {'product_type': 'addon'}})
 
-# ------------------------------------------------------------------ the pictures, in the order the script counts them (KINDS in scripts/main.js)
+# ------------------------------------------------------------------ the pictures, in the order scripts/looks.js counts them
 GROUND = ['white', 'yamabuki', 'kin', 'orenji', 'platinum', 'matsuba']
 HI = [f'kohaku_{i}' for i in range(12)] + [f'showa_hi_{i}' for i in range(10)] + [f'tancho_{i}' for i in range(8)]; SUMI = [f'showa_sumi_{i}' for i in range(12)]
+# One finished picture for every marking. Drawing the layers over each other in the game does not work: it shows only the lowest.
+SKINS = {**{k: [f'ground_{k}'] for k in GROUND[1:]}, **{k: ['ground_white', k] for k in HI[:12] + HI[22:]}, **{f'showa_{i}_{j}': ['ground_white', hi, sumi] for i, hi in enumerate(HI[12:22]) for j, sumi in enumerate(SUMI)}}
+def paint(name):
+    layers = [Image.open(f'{ROOT}/art/koi/{n}.png').convert('RGBA') for n in SKINS[name]]; img = layers[0]
+    for top in layers[1:]: img.alpha_composite(top)
+    img.save(f'{RP}/textures/entity/koi/{name}.png')
+os.makedirs(f'{RP}/textures/entity/koi', exist_ok=True)
+for f in os.listdir(f'{RP}/textures/entity/koi'):
+    if f[:-4] not in SKINS: os.remove(f'{RP}/textures/entity/koi/{f}')
+with multiprocessing.get_context('fork').Pool() as pool: pool.map(paint, SKINS)
 P = lambda k: f"query.property('koi:{k}')"
 
 # ------------------------------------------------------------------ the koi
-number = lambda kind, lo, hi, first: {'type': kind, 'range': [lo, hi], 'default': first, 'client_sync': True}
+number = lambda kind, lo, hi, first, shown=True: {'type': kind, 'range': [lo, hi], 'default': first, 'client_sync': shown}
 still = {'minecraft:pushable': {'is_pushable': False, 'is_pushable_by_piston': True}, 'minecraft:knockback_resistance': {'value': 1.0}}
 put(f'{BP}/entities/koi.json', {'format_version': '1.21.100', 'minecraft:entity': {
     'description': {'identifier': 'koi:koi', 'is_spawnable': True, 'is_summonable': True, 'spawn_category': 'water_creature', 'properties': {
-        'koi:size': number('float', .2, 1.2, .2), 'koi:act': number('int', 0, 2, 0), 'koi:ground': number('int', 0, len(GROUND) - 1, 0), 'koi:hi': number('int', -1, len(HI) - 1, -1), 'koi:sumi': number('int', -1, len(SUMI) - 1, -1), 'koi:turned': {'type': 'bool', 'default': False, 'client_sync': True}}},
+        'koi:size': number('float', .2, 1.2, .2), 'koi:act': number('int', 0, 2, 0), 'koi:skin': number('int', 0, len(SKINS) - 1, 0), 'koi:side': number('int', 0, 1, 0),
+        # what the marking is made of, for the script alone
+        'koi:ground': number('int', 0, len(GROUND) - 1, 0, False), 'koi:hi': number('int', -1, len(HI) - 1, -1, False), 'koi:sumi': number('int', -1, len(SUMI) - 1, -1, False), 'koi:turned': {'type': 'bool', 'default': False, 'client_sync': False}}},
     'components': {'minecraft:type_family': {'family': ['fish', 'koi', 'mob']}, 'minecraft:collision_box': {'width': .5, 'height': .45}, 'minecraft:health': {'value': 10, 'max': 10}, 'minecraft:persistent': {},
         'minecraft:breathable': {'total_supply': 60, 'suffocate_time': 0, 'breathes_water': True, 'breathes_air': False, 'generates_bubbles': False}, 'minecraft:nameable': {},
         # a tap by mistake does not hurt them; hitting while sneaking does
@@ -35,16 +47,15 @@ put(f'{BP}/entities/koi.json', {'format_version': '1.21.100', 'minecraft:entity'
         'minecraft:physics': {}, 'minecraft:jump.static': {}, 'minecraft:conditional_bandwidth_optimization': {}, **still}}})
 A = lambda n: f'animation.koi.{n}'
 put(f'{RP}/entity/koi.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {'identifier': 'koi:koi', 'materials': {'default': 'entity_alphatest'},
-    'textures': {n: f'textures/entity/koi/{f}' for n, f in [(f'ground_{k}', f'ground_{k}') for k in GROUND] + [(k, k) for k in HI + SUMI]}, 'geometry': {'default': 'geometry.koi', 'turned': 'geometry.koi_turned'},
+    'textures': {k: f'textures/entity/koi/{k}' for k in SKINS}, 'geometry': {'default': 'geometry.koi', 'turned': 'geometry.koi_turned'},
     'animations': {**{n: A(n) for n in ('idle', 'swim', 'burst', 'turn', 'feed', 'graze', 'flop', 'young', 'tilt')}, 'state': 'controller.animation.koi.state'},
     'scripts': {'scale': f"{P('size')} / 3.0", 'initialize': ['variable.turn = 0;', 'variable.pitch = 0;', 'variable.move = 0;', 'variable.rush = 0;', 'variable.young = 1;'],
         'pre_animation': ['variable.turn = math.lerp(variable.turn, math.clamp(query.yaw_speed / -110, -1, 1), 0.10);', 'variable.pitch = math.lerp(variable.pitch, math.clamp(math.atan2(query.vertical_speed, math.max(query.ground_speed, 0.6)) * -0.8, -55, 55), 0.12);',
             'variable.move = math.lerp(variable.move, math.clamp(query.ground_speed / 0.4, 0, 1), 0.08);', 'variable.rush = math.lerp(variable.rush, math.clamp((query.ground_speed - 1.2) / 0.5, 0, 1), 0.08);', f"variable.young = math.clamp(1 - ({P('size')} - 0.2) / 0.7, 0, 1);"],
         'animate': ['state', 'young', {'turn': 'query.is_in_water'}, {'tilt': f"query.is_in_water && {P('act')} == 0"}]},
-    'render_controllers': [{'controller.render.koi_ground': f"{P('ground')} >= 0"}, {'controller.render.koi_hi': f"{P('hi')} >= 0"}, {'controller.render.koi_sumi': f"{P('sumi')} >= 0"}], 'spawn_egg': {'base_color': '#F4EFE6', 'overlay_color': '#E93A12'}}}})
-# three layers of one shape: the ground, the red and the black, each see-through where the one below should show
-def layer(name, names, k): return {'arrays': {'textures': {f'Array.{name}': [f'Texture.{n}' for n in names]}, 'geometries': {'Array.shape': ['Geometry.default', 'Geometry.turned']}}, 'geometry': f"Array.shape[{P('turned')}]", 'materials': [{'*': 'Material.default'}], 'textures': [f'Array.{name}[{P(k)}]']}
-put(f'{RP}/render_controllers/koi.render_controllers.json', {'format_version': '1.10.0', 'render_controllers': {'controller.render.koi_ground': layer('ground', [f'ground_{k}' for k in GROUND], 'ground'), 'controller.render.koi_hi': layer('hi', HI, 'hi'), 'controller.render.koi_sumi': layer('sumi', SUMI, 'sumi'),
+    'render_controllers': ['controller.render.koi'], 'spawn_egg': {'base_color': '#F4EFE6', 'overlay_color': '#E93A12'}}}})
+put(f'{RP}/render_controllers/koi.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {
+    'controller.render.koi': {'arrays': {'textures': {'Array.skin': [f'Texture.{k}' for k in SKINS]}, 'geometries': {'Array.shape': ['Geometry.default', 'Geometry.turned']}}, 'geometry': f"Array.shape[{P('side')}]", 'materials': [{'*': 'Material.default'}], 'textures': [f"Array.skin[{P('skin')}]"]},
     'controller.render.koi_pellets': {'arrays': {'textures': {'Array.look': ['Texture.default', 'Texture.light']}}, 'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}], 'textures': [f"Array.look[{P('look')}]"], 'part_visibility': [{f'p{i}': f"math.mod(math.floor({P('left')} / {2 ** i}), 2) > 0"} for i in range(10)]}}})
 dry, act = '!query.is_in_water', lambda n: f"query.is_in_water && {P('act')} == {n}"
 ways = [('flop', dry), ('roam', act(0)), ('feed', act(1)), ('graze', act(2))]

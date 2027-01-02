@@ -68,7 +68,7 @@ body.pond #row{margin-top:0}body.pond #row div button{flex:1 1 120px}body.pond #
 <script>
 {
 const $=i=>document.getElementById(i),RAD=Math.PI/180,TW=256,TH=512;
-// what each variety can wear; the game picks from the same pictures
+// what each variety can wear; the game's pictures are put together from the same layers
 const KINDS={
   kohaku:{name:'Kohaku',about:'พื้นขาว ลายแดงบนหลัง',hi:['Nidan ลาย 2 ก้อน','Nidan หัวแยกก้อน','Sandan ลาย 3 ก้อน','Sandan ลายเยื้องข้าง','Yondan ลาย 4 ก้อน','Yondan ลายสลับซ้ายขวา','Inazuma ลายสายฟ้า','Inazuma สายฟ้าตัวใหญ่','Maruten จุดกลมบนหัว','Maruten กับสายฟ้า','Ippon ลายยาวผืนเดียว','Kanoko ลายจุดเกล็ด'],turn:true},
   showa:{name:'Showa',about:'ดำ แดง ขาว ลายดำพาดทั้งตัวและบนหน้า',hi:10,sumi:12,turn:true},
@@ -187,7 +187,7 @@ function bits(dt){
 // the school of the pond tab runs on the same file as the one in the game, twenty ticks a second
 let brain,tick=0,part=0,told='';const eye={x:0,z:0};
 let grows=true;      // which of the two foods was thrown last; a tap on the water throws that one again
-const scatter=(x,z)=>{if(brain.foods.length>3)return;const home={x,z,y:POOL.top,t:tick,grows};home.pellets=[...Array(10)].map((_,i)=>({home,x:x+Math.cos(i*2.4)*.32*Math.sqrt(i),z:z+Math.sin(i*2.4)*.32*Math.sqrt(i)})).filter(p=>POOL.has(Math.floor(p.x)+.5,Math.floor(p.z)+.5));brain.foods.push(home)};
+const scatter=(x,z)=>{if(brain.foods.length>3)return;const home={x,z,y:POOL.top,t:tick,grows,fills:grows};home.pellets=[...Array(10)].map((_,i)=>({home,x:x+Math.cos(i*2.4)*.32*Math.sqrt(i),z:z+Math.sin(i*2.4)*.32*Math.sqrt(i)})).filter(p=>POOL.has(Math.floor(p.x)+.5,Math.floor(p.z)+.5));brain.foods.push(home)};
 const throwing=g=>{grows=g;const m=brain.middle,a=Math.random()*6.3;scatter(m.x+Math.cos(a),m.z+Math.sin(a))};
 function stir(){
   tick++;for(const q of brain.foods)if(tick-q.t>900||q.pellets.every(p=>p.gone))q.gone=true;brain.foods=brain.foods.filter(q=>!q.gone);brain.tick(tick);
@@ -275,7 +275,7 @@ $('slow').onclick=()=>$('slow').setAttribute('aria-pressed',slow=!slow);$('pause
 
 const PACK='resource_pack/',json=u=>fetch(PACK+u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
 const need=new Set(['ground_white']);for(const[k,v]of Object.entries(KINDS)){for(const g of v.ground||[])need.add('ground_'+g);for(let i=0;i<count(v.hi);i++)need.add((k==='showa'?'showa_hi_':k+'_')+i);for(let i=0;i<(v.sumi||0);i++)need.add('showa_sumi_'+i)}
-let got=0,School,grown;const art=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{ART[n]=i;$('msg').textContent=`กำลังโหลดลายปลา ${++got} จาก ${need.size}`;ok()};i.onerror=()=>no(Error(n));i.src=PACK+'textures/entity/koi/'+n+'.png'});
+let got=0,School,grown;const art=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{ART[n]=i;$('msg').textContent=`กำลังโหลดลายปลา ${++got} จาก ${need.size}`;ok()};i.onerror=()=>no(Error(n));i.src='art/koi/'+n+'.png'});
 Promise.all([import('./behavior_pack/scripts/school.js').then(m=>({School,grown}=m)),json('models/entity/koi.geo.json'),json('animations/koi.animation.json'),...[...need].map(art)]).then(([,geo,moves])=>{
   MOULD=geo['minecraft:geometry'].map(mould);for(const[k,a]of Object.entries(moves.animations)){const o=anims[k.split('.').pop()]={};for(const b in a.bones)o[b]=Object.fromEntries(Object.entries(a.bones[b]).map(([c,v])=>[c,channel(v)]))}
   one=new Koi(worn.kohaku={kind:'kohaku',ground:'white',hi:2,sumi:-1,turned:0});worn.showa={kind:'showa',ground:'white',hi:0,sumi:1,turned:0};worn.tancho={kind:'tancho',ground:'white',hi:0,sumi:-1,turned:0};worn.ogon={kind:'ogon',ground:'yamabuki',hi:-1,sumi:-1,turned:0};

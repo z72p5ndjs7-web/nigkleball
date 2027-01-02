@@ -1,1 +1,3 @@
 __pycache__/
+# put together from art/koi by tools/gen_pack.py
+resource_pack/textures/entity/koi/

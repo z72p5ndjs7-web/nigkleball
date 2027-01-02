@@ -293,7 +293,7 @@ def mirrored(geo, ident):
 
 def paint_coat(name):
     global COAT
-    COAT = coats.wardrobe()[name]; write_png(f'textures/entity/koi/{name}.png', M.atlas.image())
+    COAT = coats.wardrobe()[name]; write_png(f'art/koi/{name}.png', M.atlas.image(), ROOT)        # one layer; gen_pack.py puts them together
 
 if __name__ == '__main__':
     used = M.atlas.pack(); geo = M.geometry('geometry.koi'); write_geo('models/entity/koi.geo.json', geo, mirrored(geo, 'geometry.koi_turned'))

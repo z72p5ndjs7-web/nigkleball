@@ -25,5 +25,18 @@ for (const [name, wet, o] of [['lake', lake, {}], ['lake with food', lake, { foo
   if (name !== 'tiny pond') { ok('moves on', r.moves >= 8, r.moves); ok('stays differ', new Set(r.stays.map(x => Math.round(x / 50))).size > 3); ok('circles inside 7x7', r.inside > .97, r.inside.toFixed(3)); } else ok('stays put in a small pond', r.inside > .97);
   ok('keeps off the bank', r.dry < 24000 * .002 * (o?.n ?? 8), r.dry); ok('feeds off the bottom, but seldom', r.grazes > 0 && r.grazes < .6 * minutes * (o?.n ?? 8), r.grazes); if (o?.food) ok('eats', r.eaten.length >= 40, r.eaten.length);
 }
+// someone wades into the middle of the school, or stands on the bank
+for (const wading of [true, false]) {
+  const random = seeded(5), people = [], s = new School(pond(lake), { random, people }), at = { x: 0, y: 1.6, z: 0 }; for (let i = 0; i < 8; i++) s.add({ x: random() * 2 - 1, y: 2, z: random() * 2 - 1, yaw: random() * 360 - 180, len: .3 + .1 * i }); let close = 0, n = 0, most = 0, darts = 0;
+  for (let t = 1; t < 2400; t++) {
+    if (t === 200 && wading) people.push(at); if (t > 200 && s.home && t % 200 === 0) Object.assign(at, { x: s.home.x + 2, z: s.home.z }); s.tick(t);
+    for (const f of s.fish) { f.x += f.vx; f.z += f.vz; f.y += f.vy; if (t > 260) { n++; if (t < f.dart) darts++; if (Math.hypot(f.x - at.x, f.z - at.z) < .5) close++; most = Math.max(most, Math.hypot(f.x - s.middle.x, f.z - s.middle.z)); } }
+  }
+  if (wading) { ok('shies from someone in the water', darts > 0 && close / n < .01, `${(100 * darts / n).toFixed(1)}% of the time darting, ${(100 * close / n).toFixed(2)}% right beside them`); ok('but only a little way', most < 8 && darts / n < .25, most.toFixed(1)); } else ok('not from someone on land', !darts);
+}
+// the food that does not fill them
+{ const w = pond(lake), foods = [], random = seeded(3); let eaten = 0; const s = new School(w, { random, foods, on: { eat: () => eaten++ } }), lay = (t, fills) => foods.splice(0, 9, { x: s.middle.x, z: s.middle.z, y: 3 - .12, fills, pellets: [...Array(10)].map((_, i) => ({ x: s.middle.x + Math.cos(i * 2.4) * .3 * Math.sqrt(i), z: s.middle.z + Math.sin(i * 2.4) * .3 * Math.sqrt(i) })) });
+  for (const f of [0, 1]) s.add({ x: f * .5, y: 2, z: 0, yaw: 0, len: .6 }); const feast = (fills, from) => { eaten = 0; for (let t = from; t < from + 1000; t++) { if (!foods.length || foods[0].pellets.every(p => p.gone)) lay(t, fills); s.tick(t); for (const f of s.fish) { f.x += f.vx; f.y += f.vy; f.z += f.vz; } } foods.length = 0; return eaten; };
+  const a = feast(true, 1), b = feast(false, 1100); ok('two fish are full after twelve pellets', a === 12, a); ok('but still eat the food that does not fill', b > 30, b); }
 { const w = pond(lake); ok('fry right under the surface is still in the water', !!columnOf(w, { x: .5, y: 3 - .12 - .06, z: .5 })); ok('a fish on the floor is too', !!columnOf(w, { x: .5, y: -.01, z: .5 })); ok('one on the bank is not', !columnOf(w, { x: 40.5, y: 1, z: .5 })); }
 process.exit(bad ? 1 : 0);

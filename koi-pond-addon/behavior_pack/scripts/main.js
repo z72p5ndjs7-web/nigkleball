@@ -1,12 +1,11 @@
 // The koi in the game: how one is born, where its school is, and what happens to food thrown on the water. How they swim is in school.js.
 import { world, system, GameMode, ItemStack, MolangVariableMap } from '@minecraft/server';
+import { KINDS, NAMES, deal, skinOf } from './looks.js';
 import { columnOf, School, RULES, SWIM, SMALL, GROWN, grown } from './school.js';
 
 const KOI = 'koi:koi', PELLETS = 'koi:pellets';
-// The two kinds of food. `look` is which picture the pellets wear, in the order of the texture list in tools/gen_pack.py.
+// The two kinds of food: one makes them grow and fills them, of the other they never have enough. `look` is which picture the pellets wear, in the order of the texture list in tools/gen_pack.py.
 const FOODS = { 'koi:food': { grows: true, look: 0 }, 'koi:light_food': { grows: false, look: 1 } };
-// What each variety can wear. `hi` is the first red picture and how many there are, in the order of the texture list in the render controllers.
-const KINDS = { kohaku: { ground: [0, 1], hi: [0, 12], turns: true }, showa: { ground: [0, 1], hi: [12, 10], sumi: 12, turns: true }, tancho: { ground: [0, 1], hi: [22, 8] }, ogon: { ground: [1, 5] } }, NAMES = Object.keys(KINDS);
 
 const now = () => system.currentTick, any = n => Math.floor(Math.random() * n), alive = e => !!e && e.isValid;
 /** Runs `f`, leaving out only the error a script gets when a chunk or an entity has unloaded. */
@@ -29,15 +28,16 @@ class Water {
   }
 }
 const places = new Map();     // dimension id -> its water, its schools and the food in it
-const placeOf = dim => { let p = places.get(dim.id); if (!p) places.set(dim.id, p = { dim, water: new Water(dim), schools: [], foods: [] }); return p; };
+const placeOf = dim => { let p = places.get(dim.id); if (!p) places.set(dim.id, p = { dim, water: new Water(dim), schools: [], foods: [], people: [] }); return p; };
 
 // ------------------------------------------------------------------ birth
 const WORN = ['koi:ground', 'koi:hi', 'koi:sumi', 'koi:turned'];
+const wear = (e, look) => { WORN.forEach((k, i) => e.setProperty(k, look[i])); e.setProperty('koi:skin', skinOf(look)); e.setProperty('koi:side', look[3] ? 1 : 0); };
 /** Gives a fish its marking: the one it had before, or for a new fish one that no other koi near it wears, if there is one left. */
 function dress(e, kind, size, look) {
-  const K = KINDS[kind], near = new Set((quietly(() => e.dimension.getEntities({ type: KOI, location: e.location, maxDistance: 24 })) ?? []).filter(o => o.id !== e.id).map(o => WORN.map(k => o.getProperty(k)).join())), worn = !!look;
-  for (let i = 0; i < 60 && !worn && (!look || near.has(look.join())); i++) look = [K.ground[0] + any(K.ground[1]), K.hi ? K.hi[0] + any(K.hi[1]) : -1, K.sumi ? any(K.sumi) : -1, !!K.turns && Math.random() < .5];
-  WORN.forEach((k, i) => e.setProperty(k, look[i]));
+  const near = new Set((quietly(() => e.dimension.getEntities({ type: KOI, location: e.location, maxDistance: 24 })) ?? []).filter(o => o.id !== e.id).map(o => WORN.map(k => o.getProperty(k)).join())), worn = !!look;
+  for (let i = 0; i < 60 && !worn && (!look || near.has(look.join())); i++) look = deal(kind);
+  wear(e, look);
   e.setProperty('koi:size', size); e.setDynamicProperty('koi:kind', kind);
 }
 // from the spawn egg or a command: any variety, a young one
@@ -50,7 +50,7 @@ const SPREAD = [...Array(10)].map((_, i) => ({ x: Math.cos(i * 2.4) * .32 * Math
 function scatter(dim, at, { grows, look }) {
   const place = placeOf(dim), c = place.water.column(at.x, at.y, at.z); if (!c || place.foods.filter(f => Math.hypot(f.x - at.x, f.z - at.z) < 8).length >= 6) return false;
   const e = quietly(() => dim.spawnEntity(PELLETS, { x: at.x, y: c.top, z: at.z })); if (!e) return false; quietly(() => e.setRotation({ x: 0, y: 0 }));
-  const food = { x: at.x, z: at.z, y: c.top, e, until: now() + 900, grows, left: 0, pellets: [] };
+  const food = { x: at.x, z: at.z, y: c.top, e, until: now() + 900, grows, fills: grows, left: 0, pellets: [] };
   SPREAD.forEach((o, i) => { const p = { x: at.x + o.x, z: at.z + o.z, bit: 2 ** i }; if (place.water.wet(p.x, c.top - .5, p.z)) { food.pellets.push(p); food.left += p.bit; } });
   e.setProperty('koi:left', food.left); e.setProperty('koi:look', look); place.foods.push(food); ring(dim, { x: at.x, y: c.top + .04, z: at.z }, .6); quietly(() => dim.playSound('random.splash', at, { volume: .25, pitch: 1.9 })); return true;
 }
@@ -58,7 +58,7 @@ const on = {
   eat(f, p, food) {
     const e = f.e; food.left -= p.bit; if (alive(food.e)) food.e.setProperty('koi:left', food.left);
     if (food.grows) { f.len = grown(e.getProperty('koi:size')); e.setProperty('koi:size', f.len); } ring(e.dimension, { x: p.x, y: food.y + .05, z: p.z }, .15 + .35 * f.len); quietly(() => e.dimension.playSound('random.splash', { x: p.x, y: food.y, z: p.z }, { volume: .12 + .12 * f.len, pitch: 2.1 - .5 * f.len }));
-    if (f.ate === RULES.food.fill - 1) quietly(() => e.dimension.spawnParticle('minecraft:heart_particle', { x: f.x, y: food.y + .5, z: f.z }));                                  // full
+    if (food.fills && f.ate === RULES.food.fill - 1) quietly(() => e.dimension.spawnParticle('minecraft:heart_particle', { x: f.x, y: food.y + .5, z: f.z }));                                  // full
   },
   sip: (f, x, y, z) => void quietly(() => f.e.dimension.spawnParticle('koi:silt', { x, y, z })),
 };
@@ -122,7 +122,7 @@ function gather(place, t) {
     if (f.school || !f.wet || f.place !== place) continue;
     const s = schools.find(s => s.fish.length < RULES.most && same(s, f) && Math.hypot(s.middle.x - f.x, s.middle.z - f.z) < 24); if (s) { s.add(f, t); continue; }
     if (schools.some(s => !s.cells && s.fish.length && Math.hypot(s.middle.x - f.x, s.middle.z - f.z) < 24)) continue;                                      // one is still finding out how large this pond is: wait for it
-    const own = new School(place.water, { on, foods: place.foods }); own.add(f, t); schools.push(own);
+    const own = new School(place.water, { on, foods: place.foods, people: place.people }); own.add(f, t); schools.push(own);
   }
   for (let i = schools.length; i--;) if (!schools[i].fish.length) schools.splice(i, 1);
 }
@@ -131,7 +131,7 @@ function scan(t) {
   for (const dim of new Map(world.getAllPlayers().map(p => [p.dimension.id, p.dimension])).values()) {
     const place = placeOf(dim);
     for (const e of quietly(() => dim.getEntities({ type: KOI })) ?? []) {
-      if (!alive(e)) continue; here.add(e.id); let f = minds.get(e.id); if (!f) minds.set(e.id, f = { e, yaw: e.getRotation().y, vx: 0, vy: 0, vz: 0, spin: 0, v: 0, act: SWIM });
+      if (!alive(e)) continue; here.add(e.id); let f = minds.get(e.id); if (!f) minds.set(e.id, f = { e, yaw: e.getRotation().y, vx: 0, vy: 0, vz: 0, spin: 0, v: 0, act: SWIM }), system.runTimeout(() => { if (alive(e)) wear(e, WORN.map(k => e.getProperty(k))); }, 3);       // koi from before 1.3.0 know their marking, but not its picture
       const p = e.location; f.place = place; f.len = e.getProperty('koi:size'); const c = columnOf(place.water, p); f.wet = !!c; if (!c) {       // not e.isInWater: the game answers no for fry right under the surface
         f.school?.drop(f); continue; } f.top = c.top; f.x = p.x; f.y = p.y; f.z = p.z;
     }
@@ -143,6 +143,7 @@ function scan(t) {
 system.runInterval(() => {
   const t = now(); if (t % 10 === 0) scan(t);
   for (const place of places.values()) {
+    place.people.splice(0, Infinity, ...world.getAllPlayers().filter(p => p.dimension.id === place.dim.id && p.isInWater && p.getGameMode() !== GameMode.Spectator).map(p => p.location));
     for (let i = place.foods.length; i--;) { const f = place.foods[i]; if (!f.left || t > f.until || !alive(f.e)) { f.gone = true; place.foods.splice(i, 1); if (alive(f.e)) f.e.remove(); } }
     for (const s of place.schools) { for (const f of [...s.fish]) { if (!alive(f.e)) { s.drop(f); minds.delete(f.e.id); continue; } const p = f.e.location; f.x = p.x; f.y = p.y; f.z = p.z; } s.tick(t); for (const f of s.fish) show(f); }
   }

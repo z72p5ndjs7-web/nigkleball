@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 for f in gen_koi gen_pack check; do python3 $f.py; done
-cd .. && node test/school.mjs && mkdir -p dist && python3 - <<'PY'
+cd .. && node test/looks.mjs && node test/school.mjs && mkdir -p dist && python3 - <<'PY'
 import os, zipfile
 with zipfile.ZipFile('dist/KoiPond.mcaddon', 'w', zipfile.ZIP_DEFLATED) as z:
     for src, name in (('behavior_pack', 'KoiPond_BP'), ('resource_pack', 'KoiPond_RP')):

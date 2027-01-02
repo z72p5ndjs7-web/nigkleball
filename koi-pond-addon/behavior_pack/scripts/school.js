@@ -10,6 +10,7 @@ export const RULES = {
   pace: .034, travel: .048, hurry: .09,                                        // blocks a tick: circling, moving on, racing for food
   most: 24,                                                                    // fish in one school
   graze: { every: 300, chance: .06, rounds: [1, 2], deep: 6, together: 2 },    // every 300 ticks each fish has this small chance of a turn at the bottom
+  shy: { near: .6, pace: .1, time: [14, 26] },                                 // from a person in the water this close to its side a fish darts off, for about a second
   food: { far: 12, fill: 6, rest: 1200 },                                      // a fish is full after six pellets, and hungry again a minute later
 };
 export const SWIM = 0, FEED = 1, GRAZE = 2;                                    // what a fish is doing
@@ -45,14 +46,15 @@ export function* survey(water, at, reach = RULES.reach) {
 
 export class School {
   /** `water` answers wet(x, y, z) and column(x, y, z) -> { top, floor } or undefined. `on` may hold eat(fish, pellet, food) and sip(fish, x, y, z).
-   *  `foods` is a list of { x, z, y, pellets: [{ x, z }] } that its owner keeps. */
-  constructor(water, { on = {}, foods = [], random = Math.random } = {}) { Object.assign(this, { water, on, foods, random, fish: [], dir: random() < .5 ? -1 : 1, until: 0, flip: 0 }); }
+   *  `foods` is a list of { x, z, y, pellets: [{ x, z }] } that its owner keeps; of food with `fills` false they never have enough.
+   *  `people` is a list of { x, y, z } for everyone who is in the water. */
+  constructor(water, { on = {}, foods = [], people = [], random = Math.random } = {}) { Object.assign(this, { water, on, foods, people, random, fish: [], dir: random() < .5 ? -1 : 1, until: 0, flip: 0 }); }
   between([a, b]) { return lerp(a, b, this.random()); }
 
   /** A fish is any object with x, y, z, yaw and len. Its owner moves it by vx, vy, vz each tick and shows `act`. */
   add(f, t = 0) {
     Object.assign(f, { school: this, v: f.v ?? 0, spin: 0, vx: 0, vy: 0, vz: 0, act: SWIM, ring: .42 + .58 * Math.sqrt(this.random()), slot: this.random() * 2 - 1, lvl: this.random(), side: this.random() * 2 - 1, sway: this.random() * 6.28, beat: Math.floor(this.random() * 20),
-      vary: t + this.between([200, 600]), think: t + this.between([0, RULES.graze.every]), ate: f.ate ?? 0, full: f.full ?? 0, meal: undefined, bite: undefined, way: undefined, c: undefined, block: 0, dodge: 0 });
+      vary: t + this.between([200, 600]), think: t + this.between([0, RULES.graze.every]), ate: f.ate ?? 0, full: f.full ?? 0, meal: undefined, bite: undefined, way: undefined, c: undefined, block: 0, dodge: 0, dart: 0 });
     this.fish.push(f);
   }
   drop(f) { const i = this.fish.indexOf(f); if (i >= 0) this.fish.splice(i, 1); if (f.school === this) f.school = undefined; }
@@ -114,7 +116,7 @@ export class School {
     for (const f of this.fish) {
       if (!f.c || t % 10 === f.beat % 10) f.c = columnOf(this.water, f) ?? f.c; if (!f.c) { this.coast(f); continue; }
       if (t > f.vary) { f.vary = t + this.between([200, 600]); f.lvl = this.random(); f.ring = .42 + .58 * Math.sqrt(this.random()); }
-      if (this.dine(f, t) || this.graze(f, t)) continue;
+      if (this.startle(f, t) || this.dine(f, t) || this.graze(f, t)) continue;
       if (this.way) this.follow(f, t); else this.circle(f, t);
     }
   }
@@ -151,21 +153,30 @@ export class School {
   /** Nothing to do yet: glide to a stop. */
   coast(f) { f.v *= .94; f.spin *= .9; f.yaw = wrap(f.yaw + f.spin); const a = f.yaw * RAD; f.vx = -Math.sin(a) * f.v; f.vz = Math.cos(a) * f.v; f.vy *= .9; }
 
+  /** Darts a little way off from a person who wades right up to it. True while it is at that. */
+  startle(f, t) {
+    const S = RULES.shy; let near = S.near + .4 * f.len, by; for (const p of this.people) { const d = far(p, f); if (d < near && f.y > p.y - .6 && f.y < p.y + 2) { near = d; by = p; } }
+    if (by) { f.dart = t + this.between(S.time); f.from = { x: by.x, z: by.z }; f.bite = f.meal = f.way = undefined; f.act = SWIM; } else if (t >= f.dart) return false;
+    let dx = f.x - f.from.x, dz = f.z - f.from.z, d = Math.hypot(dx, dz); if (d < .05) { dx = -Math.sin(f.yaw * RAD); dz = Math.cos(f.yaw * RAD); d = 1; }
+    this.swim(f, f.x + dx / d * 2, this.level(f), f.z + dz / d * 2, S.pace, t); return true;
+  }
+
   // ---------------------------------------------------------------- eating
   /** Goes for pellets on the surface. True while it is at that. */
   dine(f, t) {
     const done = () => { if (f.act === FEED) f.act = SWIM; f.bite = undefined; return false; };
-    if (!this.foods.length || t < f.full || f.meal) return f.bite || f.act === FEED ? done() : false;
+    const wants = food => !food.gone && (t >= f.full || food.fills === false);
+    if (f.meal || !this.foods.some(wants)) return f.bite || f.act === FEED ? done() : false;
     const a = f.yaw * RAD, reach = MOUTH * f.len, mouth = { x: f.x - Math.sin(a) * reach, z: f.z + Math.cos(a) * reach };
-    if (!f.bite || f.bite.gone || f.bite.food.gone || t % 20 === f.beat && f.act !== FEED) {
-      let best, top = 1e9; for (const food of this.foods) if (!food.gone && Math.abs(food.y - f.c.top) < 1 && far(food, f) < RULES.food.far && this.holds(food.x, food.z)) for (const p of food.pellets) { if (p.gone) continue; const w = far(p, mouth) + (p.by && p.by !== f && p.by.bite === p ? 1.2 : 0); if (w < top) { top = w; best = p; p.food = food; } }
+    if (!f.bite || f.bite.gone || !wants(f.bite.food) || t % 20 === f.beat && f.act !== FEED) {
+      let best, top = 1e9; for (const food of this.foods) if (wants(food) && Math.abs(food.y - f.c.top) < 1 && far(food, f) < RULES.food.far && this.holds(food.x, food.z)) for (const p of food.pellets) { if (p.gone) continue; const w = far(p, mouth) + (p.by && p.by !== f && p.by.bite === p ? 1.2 : 0); if (w < top) { top = w; best = p; p.food = food; } }
       if (!best) return done(); f.bite = best; best.by = f;
     }
     const p = f.bite, gap = far(p, mouth), y = f.c.top - UNDER * f.len;
     if (f.act !== FEED) {
       if (gap < .16 + .12 * f.len && Math.abs(f.y - y) < .12 + .1 * f.len) { f.act = FEED; f.since = t; } else { const near = gap < .9 + .4 * f.len && Math.abs(wrap(yawOf(p.x - f.x, p.z - f.z) - f.yaw)) > 75; this.head(f, near ? { x: f.x - Math.sin(a) * 1.5, z: f.z + Math.cos(a) * 1.5 } : p, y, near ? RULES.pace : clamp(.016 + gap * .06, .016, RULES.hurry), t); return true; }
     }
-    if (GULPS.includes((t - f.since) % GULP_ROUND) && gap < .22 + .16 * f.len) { p.gone = true; this.on.eat?.(f, p, p.food); if (++f.ate >= RULES.food.fill) { f.ate = 0; f.full = t + RULES.food.rest; } }
+    if (GULPS.includes((t - f.since) % GULP_ROUND) && gap < .22 + .16 * f.len) { p.gone = true; this.on.eat?.(f, p, p.food); if (p.food.fills !== false && ++f.ate >= RULES.food.fill) { f.ate = 0; f.full = t + RULES.food.rest; } }
     if (gap > .7 + .5 * f.len) { f.act = SWIM; return true; }
     f.spin = lerp(f.spin, clamp(wrap(yawOf(p.x - f.x, p.z - f.z) - f.yaw) * .08, -2.6, 2.6), .2); f.yaw = wrap(f.yaw + f.spin); f.v = lerp(f.v, clamp((gap - .06) * .05, 0, .016), .15); f.vx = -Math.sin(a) * f.v; f.vz = Math.cos(a) * f.v; this.rise(f, y, .03); return true;
   }
